@@ -46,6 +46,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .spread{justify-content:space-between}
 .muted{color:var(--muted);font-size:14px}
 .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700}
+.pill.meal{background:var(--bg);color:var(--ink);border:1px solid var(--line);font-weight:600;margin-right:2px}
 .pill.ok{background:var(--okbg);color:var(--ok)}.pill.low{background:var(--lowbg);color:var(--low)}.pill.high{background:var(--highbg);color:var(--high)}
 .alert{border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px}
 .alert.low{background:var(--lowbg);color:var(--low);border:1px solid var(--low)}
@@ -156,6 +157,10 @@ select{-webkit-appearance:none;appearance:none;padding-right:40px;background-ima
         <h2>Today</h2>
         <div class="grid g3" id="todayStats"></div>
       </div>
+      <div class="card hide" id="mealCard">
+        <h2>Meals today</h2>
+        <div id="mealToday"></div>
+      </div>
       <div class="card">
         <h2>Average glucose</h2>
         <div class="grid g2" id="avgStats"></div>
@@ -199,6 +204,9 @@ select{-webkit-appearance:none;appearance:none;padding-right:40px;background-ima
           <div class="grid g2">
             <div><label for="eBG">Glucose (<span class="uLbl"></span>)</label><input id="eBG" inputmode="decimal" placeholder="optional"></div>
             <div><label for="eCarbs">Carbs (g)</label><input id="eCarbs" inputmode="decimal" placeholder="optional"></div>
+            <div style="grid-column:1/-1"><label for="eMeal">Meal</label>
+              <select id="eMeal"><option value="">—</option><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="snacks">Evening snacks</option><option value="dinner">Dinner</option><option value="post">Post-dinner</option></select>
+              <p class="hint" id="mealHint"></p></div>
           </div>
         </div>
         <div class="fgroup"><h3>Insulin &amp; context</h3>
@@ -245,6 +253,7 @@ select{-webkit-appearance:none;appearance:none;padding-right:40px;background-ima
       </div>
       <div class="card"><h2>Glucose readings</h2><div id="chartTrend"></div><p class="hint">Shaded band = your target range. Circles outlined in red/amber are outside range. Based on the finger-stick/CGM readings you logged.</p></div>
       <div class="card"><h2 id="sumTitle">Summary</h2><div class="grid g2" id="trendStats"></div></div>
+      <div class="card hide" id="mealTrendCard"><h2 id="mealTrendTitle">By meal</h2><div id="mealTrend"></div><p class="hint">Averages of the entries you tagged with each meal. Entries without a meal aren't included.</p></div>
       <div class="card"><h2>Daily insulin</h2><div id="chartInsulin"></div><p class="hint" id="insHint"></p></div>
       <div class="card hide" id="wtTrendCard"><h2>Weight</h2><div id="chartWeight"></div></div>
       <div class="card" id="shareCard">
@@ -294,7 +303,7 @@ select{-webkit-appearance:none;appearance:none;padding-right:40px;background-ima
   </section>
 
   <p class="disc"><b>Not medical advice.</b> This tool is a logbook and can make mistakes. It does not calculate insulin doses. Never use it to decide a dose. Follow your care team's plan. In an emergency (confusion, can't swallow, seizure, persistent vomiting) call your local emergency number.</p>
-  <p class="foot">© RameshVerse · All rights reserved · v2026-11-24 backup &amp; restore</p>
+  <p class="foot">© RameshVerse · All rights reserved · v2026-11-28 meal types</p>
 </div>
 
 <nav aria-label="Main"><div id="tabs"></div></nav>
@@ -345,6 +354,41 @@ function status(mg){var s=state.settings;if(mg<s.low)return "low";if(mg>s.high)r
 function statusText(k){return k==="low"?"Low":k==="high"?"High":"In range"}
 function sorted(){return state.entries.slice().sort(function(a,b){return b.t-a.t})}
 function startOfDay(t){var d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
+
+/* ---------- meals ---------- */
+var MEALS=[["breakfast","Breakfast"],["lunch","Lunch"],["snacks","Evening snacks"],["dinner","Dinner"],["post","Post-dinner"]];
+var MEAL_KEYS=MEALS.map(function(m){return m[0]}), MEAL_NAME={};
+MEALS.forEach(function(m){MEAL_NAME[m[0]]=m[1]});
+function mealName(k){return MEAL_NAME[k]||""}
+/* a suggestion only: 05:00 breakfast, 11:00 lunch, 16:00 evening snacks, 19:00 dinner, 21:30 post-dinner */
+function mealFor(t){
+  var d=new Date(t), m=d.getHours()*60+d.getMinutes();
+  if(m>=300&&m<660)return "breakfast"; if(m>=660&&m<960)return "lunch"; if(m>=960&&m<1140)return "snacks";
+  if(m>=1140&&m<1290)return "dinner"; return "post";
+}
+/* per-meal numbers for a list of entries (only entries that carry a meal tag) */
+function mealStats(list){
+  var out={};
+  MEAL_KEYS.forEach(function(k){out[k]={k:k,entries:0,n:0,sum:0,inr:0,carbs:0,cn:0,units:0,un:0,readings:[]}});
+  list.forEach(function(e){
+    var o=out[e.meal]; if(!o)return;
+    o.entries++;
+    if(e.bg!=null){o.n++;o.sum+=e.bg;o.readings.push(e.bg);if(status(e.bg)==="ok")o.inr++}
+    if(e.carbs>0){o.carbs+=e.carbs;o.cn++}
+    if(e.units>0&&e.type!=="basal"){o.units+=e.units;o.un++}
+  });
+  return MEAL_KEYS.map(function(k){return out[k]}).filter(function(o){return o.entries>0});
+}
+function mealTableToday(rows){
+  var h='<table class="tbl"><thead><tr><th>Meal</th><th>Glucose ('+uName()+')</th><th>Carbs</th><th>Rapid</th></tr></thead><tbody>';
+  rows.forEach(function(o){h+='<tr><td><b>'+esc(mealName(o.k))+'</b></td><td>'+(o.readings.length?o.readings.map(function(v){return fmtG(v)}).join(", "):"—")+'</td><td>'+(o.cn?Math.round(o.carbs)+" g":"—")+'</td><td>'+(o.un?fmtUn(o.units):"—")+'</td></tr>'});
+  return h+'</tbody></table>';
+}
+function mealTableAvg(rows){
+  var h='<table class="tbl"><thead><tr><th>Meal</th><th>Avg glucose</th><th>In range</th><th>Avg carbs</th><th>Avg rapid</th></tr></thead><tbody>';
+  rows.forEach(function(o){h+='<tr><td><b>'+esc(mealName(o.k))+'</b><div class="muted" style="font-size:12px">'+o.entries+(o.entries===1?" entry":" entries")+'</div></td><td>'+(o.n?fmtG(o.sum/o.n):"—")+'</td><td>'+(o.n?Math.round(o.inr/o.n*100)+"%":"—")+'</td><td>'+(o.cn?Math.round(o.carbs/o.cn)+" g":"—")+'</td><td>'+(o.un?fmtUn(o.units/o.un):"—")+'</td></tr>'});
+  return h+'</tbody></table>';
+}
 
 /* ---------- navigation ---------- */
 var TABS=[
@@ -422,6 +466,10 @@ function renderToday(){
   if(wl) $("wtStats").innerHTML=st(fmtW(wl.wt),"Latest · "+dayLabel(wl.t))+[7,30,90].map(function(d){var p=periodStats(d);return st(p.wchg==null?"—":fmtWChange(p.wchg),"Change · "+PLABEL[d])}).join("");
   $("wtCard").after($("shareCard"));
 
+  var mrows=mealStats(td);
+  $("mealCard").classList.toggle("hide",!mrows.length);
+  if(mrows.length) $("mealToday").innerHTML=mealTableToday(mrows);
+
   $("chartToday").innerHTML=glucoseChart(1,true);
 }
 
@@ -435,6 +483,16 @@ function tpDraw(){
   var lbl=dayLabel(t); $("tpDate").textContent=(lbl==="Today"||lbl==="Yesterday")?lbl+" · "+full:full;
   $("tpDateNative").value=dayKey(t);
   $("eTime").value=localInput(t);
+  mealHint();
+}
+/* suggest a meal from the time of day, but never choose it for the user */
+function mealHint(){
+  var box=$("mealHint"); if(!box)return;
+  if($("eMeal").value){box.textContent="";return}
+  var k=mealFor(tpT.getTime()), b=document.createElement("button");
+  b.type="button"; b.className="small"; b.textContent="Use "+mealName(k); b.style.marginLeft="6px";
+  b.onclick=function(){$("eMeal").value=k;mealHint()};
+  box.textContent="Suggested for this time:"; box.appendChild(b);
 }
 function setTime(t){tpT=new Date(t);tpT.setSeconds(0,0);tpDraw()}
 function tpStep(k,dir){
@@ -503,14 +561,19 @@ function startEdit(idStr){
   var e=null; state.entries.forEach(function(x){if(String(x.id)===idStr)e=x});
   if(!e) return;
   go("log"); resetForm(); editingId=e.id;
-  setTime(e.t); $("eCtx").value=e.ctx||"";
+  setTime(e.t); setSel("eCtx",e.ctx); $("eMeal").value=MEAL_KEYS.indexOf(e.meal)>=0?e.meal:"";
   $("eBG").value=e.bg==null?"":dispOrBlank(e.bg);
   $("eCarbs").value=e.carbs==null?"":String(e.carbs);
   $("eUnits").value=e.units==null?"":String(e.units); $("eType").value=e.type||"rapid";
-  if(e.site&&!Array.prototype.some.call($("eSite").options,function(o){return o.value===e.site})){var o=document.createElement("option");o.textContent=e.site;$("eSite").appendChild(o)}
-  $("eSite").value=e.site||""; $("eWo").value=e.wo||""; $("eWmin").value=e.wmin==null?"":String(e.wmin);
+  setSel("eSite",e.site); setSel("eWo",e.wo); $("eWmin").value=e.wmin==null?"":String(e.wmin);
   $("eNote").value=e.note||""; $("eWt").value=e.wt>0?String(wDisp(e.wt)):"";
-  setFormMode(); window.scrollTo(0,0);
+  mealHint(); setFormMode(); window.scrollTo(0,0);
+}
+/* set a dropdown, adding the saved value as an option if it isn't in the list (e.g. from an imported file) */
+function setSel(id,val){
+  var sel=$(id); val=val||"";
+  if(val&&!Array.prototype.some.call(sel.options,function(o){return o.value===val})){var o=document.createElement("option");o.textContent=val;sel.appendChild(o)}
+  sel.value=val;
 }
 function renderHistory(){
   var list=sorted(), box=$("history");
@@ -520,13 +583,14 @@ function renderHistory(){
   list.slice(0,300).forEach(function(e){
     var dk=dayKey(e.t); if(dk!==cur){cur=dk;html+='<div class="day">'+esc(dayLabel(e.t))+'</div>'}
     var parts=[], more=[];
+    if(e.meal&&mealName(e.meal)) parts.push('<span class="pill meal">'+esc(mealName(e.meal))+'</span>');
     if(e.bg!=null){var k=status(e.bg);parts.push('<b>'+fmtG(e.bg)+'</b> '+uName()+' <span class="pill '+k+'">'+statusText(k)+'</span>')}
     if(e.units>0) parts.push('<b>'+fmtUn(e.units)+'</b> '+(e.type==="basal"?"basal":"rapid"));
     if(e.carbs>0) parts.push(fmtU(e.carbs)+' g carbs');
     if(e.site) more.push("Injection: "+esc(e.site));
     if(e.wmin>0) more.push("Workout: "+(e.wo?esc(e.wo)+" · ":"")+fmtU(e.wmin)+" min");
     if(e.wt>0) more.push("Weight: "+fmtW(e.wt));
-    html+='<div class="entry"><div class="time">'+hm(e.t)+'</div><div class="body">'+(parts.length?parts.join(" · "):"")+(more.length?'<div class="muted">'+more.join(" · ")+'</div>':"")+(e.ctx?'<div class="muted">'+esc(e.ctx)+'</div>':"")+(e.note?'<div class="muted">'+esc(e.note)+'</div>':"")+'</div><div class="acts"><button class="small" data-edit="'+e.id+'" aria-label="Edit entry">Edit</button><button class="small" data-del="'+e.id+'" aria-label="Delete entry">Delete</button></div></div>';
+    html+='<div class="entry"><div class="time">'+hm(e.t)+'</div><div class="body">'+(parts.length?(e.meal&&mealName(e.meal)?parts[0]+" "+parts.slice(1).join(" · "):parts.join(" · ")):"")+(more.length?'<div class="muted">'+more.join(" · ")+'</div>':"")+(e.ctx?'<div class="muted">'+esc(e.ctx)+'</div>':"")+(e.note?'<div class="muted">'+esc(e.note)+'</div>':"")+'</div><div class="acts"><button class="small" data-edit="'+e.id+'" aria-label="Edit entry">Edit</button><button class="small" data-del="'+e.id+'" aria-label="Delete entry">Delete</button></div></div>';
   });
   box.innerHTML=html;
   Array.prototype.forEach.call(box.querySelectorAll("[data-edit]"),function(b){
@@ -622,6 +686,9 @@ function renderTrends(){
   $("wtTrendCard").classList.toggle("hide",!hasW); if(hasW) $("chartWeight").innerHTML=weightChart(range);
   $("sumTitle").textContent="Summary · "+PLABEL[range];
   $("trendStats").innerHTML=summaryTiles(periodStats(range));
+  var mrows=mealStats(state.entries.filter(function(e){return e.t>=Date.now()-range*864e5}));
+  $("mealTrendCard").classList.toggle("hide",!mrows.length);
+  if(mrows.length){$("mealTrendTitle").textContent="By meal · "+PLABEL[range];$("mealTrend").innerHTML=mealTableAvg(mrows)}
   $("trendsBody").appendChild($("shareCard"));
 }
 
@@ -637,8 +704,9 @@ function reportHTML(days,list){
   h+='<div class="rchart"><h3>Glucose readings</h3>'+glucoseChart(days,false)+'<p class="hint">Shaded band = target range. Outlined circles are outside range.</p></div>';
   if(p.wn) h+='<div class="rchart"><h3>Weight</h3>'+weightChart(days)+'</div>';
   h+='<div class="rchart"><h3>Daily insulin'+(days>30?' (most recent 30 days)':'')+'</h3>'+insulinChart(days)+'</div>';
-  var hasW=list.some(function(e){return e.wt>0});
-  h+='<h3>Entries</h3><table class="tbl"><thead><tr><th>Date</th><th>Time</th><th>Glucose ('+uName()+')</th><th>Carbs</th><th>Insulin</th><th>Injection site</th>'+(hasW?'<th>Weight</th>':'')+'<th>Workout</th><th>Context / note</th></tr></thead><tbody>';
+  var hasW=list.some(function(e){return e.wt>0}), hasM=list.some(function(e){return mealName(e.meal)});
+  var mr=mealStats(list); if(mr.length) h+='<div class="rchart"><h3>By meal</h3>'+mealTableAvg(mr)+'</div>';
+  h+='<h3>Entries</h3><table class="tbl"><thead><tr><th>Date</th><th>Time</th>'+(hasM?'<th>Meal</th>':'')+'<th>Glucose ('+uName()+')</th><th>Carbs</th><th>Insulin</th><th>Injection site</th>'+(hasW?'<th>Weight</th>':'')+'<th>Workout</th><th>Context / note</th></tr></thead><tbody>';
   var cur="";
   list.forEach(function(e){
     var dk=dayKey(e.t), first=dk!==cur; cur=dk;
@@ -646,7 +714,7 @@ function reportHTML(days,list){
     var ins=e.units>0?fmtUn(e.units)+" "+(e.type==="basal"?"basal":"rapid"):"";
     var wo=e.wmin>0?(e.wo?e.wo+" · ":"")+fmtU(e.wmin)+" min":"";
     var note=[e.ctx,e.note].filter(Boolean).join(" — ");
-    h+='<tr'+(first?' class="newday"':'')+'><td>'+(first?esc(new Date(e.t).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"})):"")+'</td><td>'+hm(e.t)+'</td><td>'+esc(g)+'</td><td>'+(e.carbs>0?fmtU(e.carbs)+" g":"")+'</td><td>'+esc(ins)+'</td><td>'+esc(e.site||"")+'</td>'+(hasW?'<td>'+(e.wt>0?esc(fmtW(e.wt)):"")+'</td>':'')+'<td>'+esc(wo)+'</td><td>'+esc(note)+'</td></tr>';
+    h+='<tr'+(first?' class="newday"':'')+'><td>'+(first?esc(new Date(e.t).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"})):"")+'</td><td>'+hm(e.t)+'</td>'+(hasM?'<td>'+esc(mealName(e.meal))+'</td>':'')+'<td>'+esc(g)+'</td><td>'+(e.carbs>0?fmtU(e.carbs)+" g":"")+'</td><td>'+esc(ins)+'</td><td>'+esc(e.site||"")+'</td>'+(hasW?'<td>'+(e.wt>0?esc(fmtW(e.wt)):"")+'</td>':'')+'<td>'+esc(wo)+'</td><td>'+esc(note)+'</td></tr>';
   });
   h+='</tbody></table>';
   h+='<p class="disc"><b>Not medical advice.</b> This report lists values typed in by the user. It can contain mistakes. Review it with the care team.</p>';
@@ -708,7 +776,7 @@ function cleanStr(v,max){return typeof v==="string"?v.slice(0,max):""}
 function cleanEntry(e){
   if(!e||typeof e!=="object")return null;
   var t=Number(e.t); if(!isFinite(t)||t<946684800000||t>Date.now()+31536e6)return null;
-  var r={t:t,bg:cleanNum(e.bg,20,800),carbs:cleanNum(e.carbs,0.1,2000),units:cleanNum(e.units,0.01,100),type:e.type==="basal"?"basal":"rapid",site:cleanStr(e.site,40),wo:cleanStr(e.wo,40),wmin:cleanNum(e.wmin,1,600),wt:cleanNum(e.wt,15,400),ctx:cleanStr(e.ctx,40),note:cleanStr(e.note,500)};
+  var r={t:t,bg:cleanNum(e.bg,20,800),carbs:cleanNum(e.carbs,0.1,2000),units:cleanNum(e.units,0.01,100),type:e.type==="basal"?"basal":"rapid",site:cleanStr(e.site,40),wo:cleanStr(e.wo,40),wmin:cleanNum(e.wmin,1,600),wt:cleanNum(e.wt,15,400),ctx:cleanStr(e.ctx,40),meal:MEAL_KEYS.indexOf(e.meal)>=0?e.meal:"",note:cleanStr(e.note,500)};
   if(r.bg==null&&r.carbs==null&&r.units==null&&r.wmin==null&&r.wt==null)return null;
   r.id=(typeof e.id==="number"&&isFinite(e.id))?e.id:Date.now()+Math.floor(Math.random()*1e6);
   return r;
@@ -769,7 +837,7 @@ $("entryForm").addEventListener("submit",function(ev){
   if(w!=null&&(w<1||w>600)){msg.textContent="Workout minutes look off — enter 1 to 600.";return}
   var wkg=wtv>0?(isLb()?wtv/LB:wtv):null;
   if(wkg!=null&&(wkg<15||wkg>400)){msg.textContent="That weight looks off — check the number and units.";return}
-  var rec={t:t,bg:bg,carbs:c>0?c:null,units:u>0?u:null,type:$("eType").value,site:$("eSite").value,wo:$("eWo").value,wmin:w>0?w:null,wt:wkg,ctx:$("eCtx").value,note:$("eNote").value.trim()};
+  var rec={t:t,bg:bg,carbs:c>0?c:null,units:u>0?u:null,type:$("eType").value,site:$("eSite").value,wo:$("eWo").value,wmin:w>0?w:null,wt:wkg,ctx:$("eCtx").value,meal:$("eMeal").value,note:$("eNote").value.trim()};
   var wasEdit=editingId!=null, firstEver=state.entries.length===0, done=false;
   if(wasEdit){state.entries.forEach(function(e,i){if(e.id===editingId){rec.id=e.id;state.entries[i]=rec;done=true}})}
   if(!done){rec.id=Date.now()+Math.floor(Math.random()*1000);state.entries.push(rec)}
@@ -778,6 +846,7 @@ $("entryForm").addEventListener("submit",function(ev){
   else{go("today");toast("Saved ✓");}
 });
 initTimePicker();
+$("eMeal").addEventListener("change",mealHint);
 ["sUnit","sWUnit","sLow","sHigh","sHome"].forEach(function(id){
   $(id).addEventListener("change",function(){
     var unitChanged=id==="sUnit"; readSettings(); if(unitChanged) fillSettings(); render();
