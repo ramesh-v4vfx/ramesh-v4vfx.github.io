@@ -52,18 +52,19 @@
     --ui: 'Rajdhani', sans-serif;
   }
 
-  html, body { height: 100%; margin: 0; }
+  html, body { margin: 0; }
+  html { min-height: 100%; }
 
   body {
     min-height: 100dvh;
     padding: 12px;
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     font-family: var(--ui);
     color: var(--text-primary);
     position: relative;
-    overflow: hidden;
+    overflow-x: hidden;
     background:
       radial-gradient(ellipse at 15% 20%, rgba(255,180,84,0.08), transparent 55%),
       radial-gradient(ellipse at 85% 80%, rgba(79,150,216,0.07), transparent 55%),
@@ -92,6 +93,7 @@
     padding: 26px;
     width: 100%;
     max-width: 430px;
+    margin: 0 auto 40px;
     border-radius: 6px;
     position: relative;
     z-index: 1;
@@ -371,6 +373,27 @@
     .row { flex-direction: column; }
     h2 { margin-bottom: 4px; }
   }
+
+  /* --- additions --- */
+  .row select { min-width: 0; }
+  .swap { flex: 0 0 46px; width: 46px; padding: 12px 0; font-size: 18px; line-height: 1; }
+  .msg { min-height: 18px; margin: -2px 0 6px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.5px; color: var(--accent-red); text-align: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .result { overflow-wrap: anywhere; word-break: break-all; line-height: 1.35; }
+  .allunits { display: none; margin-bottom: 10px; border: 1px solid var(--border-line); border-radius: 6px; background: var(--bg-well); max-height: 300px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .allunits::-webkit-scrollbar { width: 6px; }
+  .allunits::-webkit-scrollbar-thumb { background: var(--accent-amber-dim); border-radius: 3px; }
+  .unit-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; border-bottom: 1px solid rgba(255,180,84,0.1); cursor: pointer; font-size: 0.82rem; }
+  .unit-row:last-child { border-bottom: none; }
+  .unit-row:hover { background: rgba(255,180,84,0.08); }
+  .unit-row .ul { color: var(--text-dim); flex: 0 0 auto; }
+  .unit-row .uv { font-family: var(--mono); color: var(--accent-amber); text-align: right; overflow-wrap: anywhere; min-width: 0; }
+  .unit-row.sel { background: rgba(255,180,84,0.06); border-left: 2px solid var(--accent-amber); }
+  .unit-row.sel .ul { color: var(--text-primary); }
+  .allunits.stale .uv { color: var(--text-dim); }
+  .unit-row:focus-visible { outline: 2px solid var(--accent-amber); outline-offset: -2px; }
+  @media (max-width: 600px) { .swap { flex: 0 0 auto; width: 64px; height: 34px; padding: 0; align-self: center; margin: -4px 0 6px; font-size: 16px; } }
+  .hint { text-align: center; font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); margin: -2px 0 10px; letter-spacing: 0.4px; }
 </style>
 </head>
 
@@ -385,60 +408,47 @@
   <h1>Time Converter</h1>
   <span class="version-tag">TIME CONVERSION MODULE</span>
 
-  <input type="number" id="value" placeholder="Enter value" step="any" aria-label="Value to convert">
+  <input type="text" id="value" inputmode="decimal" placeholder="Enter value" aria-label="Value to convert" autocomplete="off" spellcheck="false">
 
   <div class="row">
-    <select id="from" aria-label="Convert from unit">
-      <option value="ns">Nanoseconds (ns)</option>
-      <option value="us">Microseconds (µs)</option>
-      <option value="ms">Milliseconds (ms)</option>
-      <option value="sec" selected>Seconds (s)</option>
-      <option value="min">Minutes</option>
-      <option value="hr">Hours</option>
-      <option value="day">Days</option>
-      <option value="yr">Earth Years</option>
-    </select>
-
-    <select id="to" aria-label="Convert to unit">
-      <option value="ns" selected>Nanoseconds (ns)</option>
-      <option value="us">Microseconds (µs)</option>
-      <option value="ms">Milliseconds (ms)</option>
-      <option value="sec">Seconds (s)</option>
-      <option value="min">Minutes</option>
-      <option value="hr">Hours</option>
-      <option value="day">Days</option>
-      <option value="yr">Earth Years</option>
-    </select>
+    <select id="from" aria-label="Convert from unit"></select>
+    <button type="button" class="secondary swap" id="swapBtn" title="Swap units" aria-label="Swap units">&#8646;</button>
+    <select id="to" aria-label="Convert to unit"></select>
   </div>
 
-  <div class="result" id="result" role="status" aria-live="polite">—</div>
+  <div class="msg" id="msg" role="alert"></div>
+
+  <div class="result" id="result">—</div>
+  <span class="sr" id="sr" role="status" aria-live="polite"></span>
 
   <div class="decimals">
-    <button onclick="setDecimals(3)">3 dec</button>
-    <button onclick="setDecimals(2)">2 dec</button>
-    <button onclick="setDecimals(1)">1 dec</button>
-    <button onclick="revertDecimals()" class="secondary">Raw</button>
+    <button type="button" data-dec="3">3 dec</button>
+    <button type="button" data-dec="2">2 dec</button>
+    <button type="button" data-dec="1">1 dec</button>
+    <button type="button" data-dec="raw" class="secondary">Raw</button>
   </div>
 
-  <button onclick="convert()">Convert</button>
-  <button onclick="copyResult()" class="secondary" id="copyBtn">Copy</button>
-  <button onclick="resetAll()" class="secondary">Reset</button>
+  <button type="button" id="convertBtn">Convert</button>
+  <button type="button" class="secondary" id="copyBtn">Copy</button>
+  <button type="button" class="secondary" id="resetBtn">Reset</button>
 
-  <button onclick="toggleHistory()" class="secondary" id="historyToggle" aria-expanded="false">Show history</button>
+  <button type="button" class="secondary" id="allToggle" aria-expanded="false">Show all units</button>
+  <div class="allunits" id="allUnits"></div>
+
+  <button type="button" class="secondary" id="historyToggle" aria-expanded="false">Show history</button>
 
   <div class="history" id="historyPanel">
     <h3>Last 10 calculations</h3>
     <div id="history"></div>
-    <button id="clearHistoryBtn" class="secondary" onclick="clearHistory()">Clear history</button>
+    <button type="button" id="clearHistoryBtn" class="secondary">Clear history</button>
   </div>
 
   <!-- Share This App button + panel -->
-  <button onclick="toggleShare()" class="share-btn-trigger">📤 Share This App</button>
+  <button type="button" id="shareToggle" class="share-btn-trigger">📤 Share This App</button>
 
   <div class="share-panel" id="sharePanel">
     <p>Share this tool with friends:</p>
     <div class="share-icons">
-
       <!-- WhatsApp -->
       <button class="share-icon-btn" id="shareWhatsapp">
         <svg viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.123 1.532 5.855L.057 23.885l6.194-1.623A11.944 11.944 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.693-.499-5.24-1.374l-.375-.222-3.878 1.017 1.034-3.774-.243-.386A9.959 9.959 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
@@ -499,271 +509,416 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         Copy Link
       </button>
-
     </div>
   </div>
 
   <div class="note">
-    1 s = 1,000 ms = 1,000,000 µs = 1,000,000,000 ns
+    1 s = 1,000 ms = 1,000,000 µs = 1,000,000,000 ns<br>
+    1 year = 365.2425 days · 1 month = 1 year ÷ 12
   </div>
 </div>
 
 <script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+
   // ---- Twinkling starfield ----
   (function buildStarfield() {
-    const field = document.getElementById("starfield");
-    const STAR_COUNT = 70;
+    const field = $('starfield');
     const frag = document.createDocumentFragment();
-    for (let i = 0; i < STAR_COUNT; i++) {
-      const star = document.createElement("span");
-      star.className = "star";
+    for (let i = 0; i < 70; i++) {
+      const star = document.createElement('span');
+      star.className = 'star';
       const size = (Math.random() * 1.6 + 0.6).toFixed(2);
-      star.style.width = size + "px";
-      star.style.height = size + "px";
-      star.style.top = (Math.random() * 100).toFixed(2) + "%";
-      star.style.left = (Math.random() * 100).toFixed(2) + "%";
-      star.style.animationDuration = (Math.random() * 3 + 2).toFixed(2) + "s";
-      star.style.animationDelay = (Math.random() * 5).toFixed(2) + "s";
+      star.style.width = size + 'px';
+      star.style.height = size + 'px';
+      star.style.top = (Math.random() * 100).toFixed(2) + '%';
+      star.style.left = (Math.random() * 100).toFixed(2) + '%';
+      star.style.animationDuration = (Math.random() * 3 + 2).toFixed(2) + 's';
+      star.style.animationDelay = (Math.random() * 5).toFixed(2) + 's';
       frag.appendChild(star);
     }
     field.appendChild(frag);
   })();
 
-  const resultBox = document.getElementById("result");
-  const historyBox = document.getElementById("history");
-  const historyPanel = document.getElementById("historyPanel");
-  const historyToggle = document.getElementById("historyToggle");
-  const copyBtn = document.getElementById("copyBtn");
-  const decimalButtons = document.querySelectorAll(".decimals button");
-  const valueInput = document.getElementById("value");
-  const fromSelect = document.getElementById("from");
-  const toSelect = document.getElementById("to");
+  /* ---------------- units (every factor is a whole number of nanoseconds) ---------------- */
+  const UNITS = [
+    { k: 'ns',      label: 'Nanoseconds (ns)',  short: 'ns',  f: 1n },
+    { k: 'us',      label: 'Microseconds (µs)', short: 'µs',  f: 1000n },
+    { k: 'ms',      label: 'Milliseconds (ms)', short: 'ms',  f: 1000000n },
+    { k: 'sec',     label: 'Seconds (s)',       short: 's',   f: 1000000000n },
+    { k: 'min',     label: 'Minutes',           short: 'min', f: 60000000000n },
+    { k: 'hr',      label: 'Hours',             short: 'h',   f: 3600000000000n },
+    { k: 'day',     label: 'Days',              short: 'd',   f: 86400000000000n },
+    { k: 'week',    label: 'Weeks',             short: 'wk',  f: 604800000000000n },
+    { k: 'month',   label: 'Months (avg)',      short: 'mo',  f: 2629746000000000n },
+    { k: 'yr',      label: 'Earth Years',       short: 'yr',  f: 31556952000000000n },
+    { k: 'decade',  label: 'Decades',           short: 'dec', f: 315569520000000000n },
+    { k: 'century', label: 'Centuries',         short: 'cent', f: 3155695200000000000n }
+  ];
+  const U = {}; UNITS.forEach(u => { U[u.k] = u; });
 
-  const factors = {
-    ns: 1e-9, us: 1e-6, ms: 1e-3, sec: 1,
-    min: 60, hr: 3600, day: 86400, yr: 31556952
-  };
+  const resultBox = $('result'), historyBox = $('history'), historyPanel = $('historyPanel'),
+        historyToggle = $('historyToggle'), copyBtn = $('copyBtn'), valueInput = $('value'),
+        fromSelect = $('from'), toSelect = $('to'), msgBox = $('msg'), srBox = $('sr'),
+        allUnits = $('allUnits'), allToggle = $('allToggle');
+  const decimalButtons = document.querySelectorAll('.decimals button');
 
-  // Converting by dividing by a tiny factor (e.g. 1 / 1e-9) introduces
-  // floating-point error in JS (1 / 1e-9 = 999999999.9999999, not 1e9).
-  // Using these precomputed multipliers for the "to" side avoids that.
-  const invFactors = {
-    ns: 1e9, us: 1e6, ms: 1e3, sec: 1,
-    min: 1 / 60, hr: 1 / 3600, day: 1 / 86400, yr: 1 / 31556952
-  };
+  UNITS.forEach(u => {
+    fromSelect.appendChild(new Option(u.label, u.k));
+    toSelect.appendChild(new Option(u.label, u.k));
+  });
+  fromSelect.value = 'sec'; toSelect.value = 'ns';
 
-  let rawResult = null;
-  let decimals = null;
-  let lastValue = 0;
-  let history = [];
+  /* ---------------- exact arithmetic ----------------
+     The typed number is read as a decimal string and the answer is kept as an exact fraction
+     N/D (BigInt), so nothing is lost to floating point. */
+  const POW10 = n => 10n ** BigInt(n);
+  const len = x => x.toString().length;
+  function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
 
-  function convert() {
-    const value = parseFloat(valueInput.value);
-    if (isNaN(value)) return;
-    const from = fromSelect.value;
-    const to = toSelect.value;
-    rawResult = value * factors[from] * invFactors[to];
-    decimals = null;
-    resultBox.classList.remove("stale");
-    updateDecimalButtons();
-    animateCounter(lastValue, rawResult);
-    saveHistory(value, from, rawResult, to);
-    lastValue = rawResult;
+  function parseExact(str) {
+    str = str.replace(/,/g, '');
+    const m = /^\s*([+-])?(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?\s*$/.exec(str);
+    if (!m || (!m[2] && !m[3])) return { err: 'NOT A VALID NUMBER' };
+    const ip = m[2] || '', fp = m[3] || '';
+    const exp = m[4] ? parseInt(m[4], 10) : 0;
+    if (!isFinite(exp) || Math.abs(exp) > 400) return { err: 'NUMBER IS OUT OF RANGE' };
+    const digits = (ip + fp).replace(/^0+/, '');
+    if (digits.length > 120) return { err: 'TOO MANY DIGITS (MAX 120)' };
+    return { neg: m[1] === '-', N: BigInt(digits || '0'), s: fp.length - exp };   // value = N / 10^s
+  }
+  function convertParsed(p, from, to) {
+    if (p.N === 0n) return { neg: false, N: 0n, D: 1n };
+    let num = p.N * U[from].f, den = U[to].f;
+    if (p.s > 0) den *= POW10(p.s); else if (p.s < 0) num *= POW10(-p.s);
+    const g = gcd(num, den);
+    return { neg: p.neg, N: num / g, D: den / g };
   }
 
-  // Marks the current result stale once inputs change, so the decimal
-  // rounding buttons can't silently operate on an outdated conversion.
-  function invalidateResult() {
-    if (resultBox.textContent === "—") return;
-    rawResult = null;
-    resultBox.classList.add("stale");
+  const group = ip => ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  function scaledRound(N, D, k) {                    // round-half-up of N * 10^k / D, plus whether it was exact
+    let n = N, d = D;
+    if (k >= 0) n *= POW10(k); else d *= POW10(-k);
+    return { v: (2n * n + d) / (2n * d), exact: n % d === 0n };
   }
-  valueInput.addEventListener("input", invalidateResult);
-  fromSelect.addEventListener("change", invalidateResult);
-  toSelect.addEventListener("change", invalidateResult);
+  function decExp(N, D) {                            // floor(log10(N / D))
+    const e = len(N) - len(D);
+    const lt = e >= 0 ? N < D * POW10(e) : N * POW10(-e) < D;
+    return lt ? e - 1 : e;
+  }
+  function sig(N, D, S) {                            // S significant digits
+    let e = decExp(N, D);
+    const r = scaledRound(N, D, S - 1 - e);
+    let M = r.v;
+    if (M >= POW10(S)) { M /= 10n; e++; }
+    return { digits: M.toString(), exp: e, exact: r.exact };
+  }
+  function plain(digits, exp) {
+    const ds = digits.replace(/0+$/, '') || '0';
+    if (exp >= 0) {
+      const il = exp + 1;
+      return ds.length <= il ? group(ds + '0'.repeat(il - ds.length))
+                             : group(ds.slice(0, il)) + '.' + ds.slice(il);
+    }
+    return '0.' + '0'.repeat(-exp - 1) + ds;
+  }
+  function sci(digits, exp, keepZeros) {
+    const ds = keepZeros ? digits : (digits.replace(/0+$/, '') || '0');
+    return ds[0] + (ds.length > 1 ? '.' + ds.slice(1) : '') + 'e' + (exp < 0 ? '-' : '+') + Math.abs(exp);
+  }
+  // dec === null -> "raw": exact when the decimal ends within 20 digits, otherwise 12 significant digits
+  function formatRes(res, dec) {
+    if (res.N === 0n) return dec ? '0.' + '0'.repeat(dec) : '0';
+    const sign = res.neg ? '-' : '';
+    if (dec === null) {
+      let sd = sig(res.N, res.D, 20);
+      if (!sd.exact) sd = sig(res.N, res.D, 12);
+      const useSci = sd.exp < -7 || sd.exp >= 21 || (!sd.exact && sd.exp >= 12);
+      return sign + (useSci ? sci(sd.digits, sd.exp, false) : plain(sd.digits, sd.exp));
+    }
+    const e = decExp(res.N, res.D);
+    const R = scaledRound(res.N, res.D, dec).v;
+    if (R === 0n || e >= 21) {                       // would show 0.000 or a wall of digits: use scientific
+      const sd = sig(res.N, res.D, dec + 1);
+      return sign + sci(sd.digits, sd.exp, true);
+    }
+    const t = R.toString().padStart(dec + 1, '0');
+    const ip = t.slice(0, t.length - dec), fp = t.slice(t.length - dec);
+    return sign + group(ip) + (dec ? '.' + fp : '');
+  }
+  const approx = r => (r.neg ? -1 : 1) * Number(r.N) / Number(r.D);
+  const isSmall = x => Number.isFinite(x) && (x === 0 || (Math.abs(x) >= 1e-6 && Math.abs(x) < 1e15));
 
-let animFrame = null;
+  /* ---------------- state ---------------- */
+  let rawResult = null, decimals = null, lastValue = 0;
+  let lastParsed = null, lastFrom = 'sec', lastTo = 'ns';
+  let histItems = [], animFrame = null;
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function animateCounter(start, end) {
-    if (animFrame !== null) cancelAnimationFrame(animFrame);
-    const duration = 500;
-    const startTime = performance.now();
+  function setMsg(t) { msgBox.textContent = t || ''; }
+
+  function cancelAnim() { if (animFrame !== null) { cancelAnimationFrame(animFrame); animFrame = null; } }
+  function approxText(v) {
+    return decimals !== null ? group(Math.abs(v).toFixed(decimals)).replace(/^/, v < 0 ? '-' : '')
+                             : v.toLocaleString('en-US', { maximumFractionDigits: 8 });
+  }
+  function showResult(res) {
+    cancelAnim();
+    const finalText = formatRes(res, decimals);
+    const endNum = approx(res), startNum = lastValue;
+    lastValue = Number.isFinite(endNum) ? endNum : 0;
+    srBox.textContent = finalText + ' ' + U[lastTo].short;
+    if (reduceMotion || !isSmall(startNum) || !isSmall(endNum) || startNum === endNum) {
+      resultBox.textContent = finalText; return;
+    }
+    const duration = 500, t0 = performance.now();
     function step(now) {
-      const p = Math.min((now - startTime) / duration, 1);
-      resultBox.textContent = format(start + (end - start) * p);
-      if (p < 1) {
-        animFrame = requestAnimationFrame(step);
-      } else {
-        animFrame = null;
-      }
+      const p = Math.min((now - t0) / duration, 1);
+      if (p < 1) { resultBox.textContent = approxText(startNum + (endNum - startNum) * p); animFrame = requestAnimationFrame(step); }
+      else { resultBox.textContent = finalText; animFrame = null; }
     }
     animFrame = requestAnimationFrame(step);
-}
-
-  function format(num) {
-    if (decimals !== null) return roundSafe(num, decimals).toFixed(decimals);
-    return num.toLocaleString("en-US", { maximumFractionDigits: 8 });
   }
 
-  function clearHistory() {
-    history = [];
-    renderHistory();
+  function convert() {
+    if (valueInput.validity && valueInput.validity.badInput) { setMsg('NOT A VALID NUMBER'); return; }
+    const str = valueInput.value.trim();
+    if (str === '') { setMsg('ENTER A VALUE TO CONVERT'); return; }
+    const p = parseExact(str);
+    if (p.err) { setMsg(p.err); return; }
+    setMsg('');
+    lastParsed = p; lastFrom = fromSelect.value; lastTo = toSelect.value;
+    rawResult = convertParsed(p, lastFrom, lastTo);
+    decimals = null;
+    resultBox.classList.remove('stale');
+    allUnits.classList.remove('stale');
+    updateDecimalButtons();
+    showResult(rawResult);
+    renderAllUnits();
+    saveHistory(str.slice(0, 30), lastFrom, formatRes(rawResult, null), lastTo);
   }
+
+  // Marks the result stale once inputs change, so the rounding buttons can't act on an outdated conversion.
+  function invalidateResult() {
+    setMsg('');
+    if (rawResult === null) return;
+    rawResult = null;
+    resultBox.classList.add('stale');
+    allUnits.classList.add('stale');
+  }
+  // live 1,000,000 grouping while typing (keeps the caret where you are)
+  function formatInput() {
+    const el = valueInput, raw = el.value;
+    const caret = el.selectionStart == null ? raw.length : el.selectionStart;
+    const keep = /[0-9.eE+\-]/;
+    let before = 0;
+    for (let i = 0; i < caret; i++) if (keep.test(raw[i])) before++;
+    const cleaned = raw.replace(/[^0-9.eE+\-]/g, '');
+    const ei = cleaned.search(/[eE]/);
+    let mant = ei < 0 ? cleaned : cleaned.slice(0, ei);
+    let exp = ei < 0 ? '' : cleaned.slice(ei + 1);
+    let sign = '';
+    if (/^[+-]/.test(mant)) { sign = mant[0]; mant = mant.slice(1); }
+    mant = mant.replace(/[+\-eE]/g, '');
+    const dot = mant.indexOf('.');
+    let ip = dot < 0 ? mant : mant.slice(0, dot);
+    let fp = dot < 0 ? '' : mant.slice(dot + 1).replace(/\./g, '');
+    const out = sign + group(ip) + (dot < 0 ? '' : '.' + fp) +
+                (ei < 0 ? '' : 'e' + (exp.match(/^[+-]?/)[0] + exp.replace(/[^0-9]/g, '')));
+    if (out === raw) return;
+    el.value = out;
+    let pos = 0, seen = 0;
+    while (pos < out.length && seen < before) { if (keep.test(out[pos])) seen++; pos++; }
+    while (pos < out.length && out[pos] === ',') pos++;
+    try { el.setSelectionRange(pos, pos); } catch (e) {}
+  }
+  valueInput.addEventListener('input', formatInput);
+  valueInput.addEventListener('keydown', e => {            // Backspace / Delete should eat the digit, not the comma
+    if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+    const el = valueInput;
+    if (el.selectionStart !== el.selectionEnd) return;
+    const c = el.selectionStart;
+    if (e.key === 'Backspace' && el.value[c - 1] === ',') el.setSelectionRange(c - 1, c - 1);
+    else if (e.key === 'Delete' && el.value[c] === ',') el.setSelectionRange(c + 1, c + 1);
+  });
+  valueInput.addEventListener('input', invalidateResult);
+  fromSelect.addEventListener('change', invalidateResult);
+  toSelect.addEventListener('change', invalidateResult);
+  valueInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); convert(); } });
+
+  $('swapBtn').addEventListener('click', () => {
+    const hadResult = rawResult !== null;
+    const a = fromSelect.value; fromSelect.value = toSelect.value; toSelect.value = a;
+    invalidateResult();
+    if (hadResult) convert();
+  });
 
   function setDecimals(n) {
     if (rawResult === null) return;
-    decimals = n;
+    decimals = n; cancelAnim();
     updateDecimalButtons();
-    resultBox.textContent = roundSafe(rawResult, n).toFixed(n);
+    resultBox.textContent = formatRes(rawResult, n);
+    renderAllUnits();
   }
-
-  function revertDecimals() {
-    if (rawResult === null) return;
-    decimals = null;
-    updateDecimalButtons();
-    resultBox.textContent = format(rawResult);
-  }
-
+  function revertDecimals() { setDecimals(null); }
+  decimalButtons.forEach(btn => btn.addEventListener('click', () => {
+    btn.dataset.dec === 'raw' ? revertDecimals() : setDecimals(parseInt(btn.dataset.dec, 10));
+  }));
   function updateDecimalButtons() {
-    decimalButtons.forEach(btn => btn.classList.remove("active"));
-    if (decimals !== null) {
-      decimalButtons.forEach(btn => {
-        if (btn.textContent.startsWith(decimals)) btn.classList.add("active");
-      });
-    }
+    decimalButtons.forEach(btn => btn.classList.toggle('active', decimals !== null && btn.dataset.dec === String(decimals)));
   }
 
-  function copyResult() {
-    if (resultBox.textContent === "—") return;
-    navigator.clipboard.writeText(resultBox.textContent).then(() => {
-      copyBtn.textContent = "Copied!";
-      copyBtn.classList.add("copied");
-      setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); }, 800);
-    }).catch(() => {
-      copyBtn.textContent = "Copy Failed";
-      copyBtn.classList.add("copy-failed");
-      setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copy-failed"); }, 1200);
+  /* ---------------- clipboard ---------------- */
+  function fallbackCopy(t) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(t).then(() => true, () => fallbackCopy(t));
+    }
+    return Promise.resolve(fallbackCopy(t));
+  }
+  function flashBtn(btn, text, cls, ms) {
+    const old = btn.dataset.label || btn.textContent;
+    btn.dataset.label = old;
+    btn.textContent = text; if (cls) btn.classList.add(cls);
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.textContent = old; if (cls) btn.classList.remove(cls); }, ms);
+  }
+  copyBtn.addEventListener('click', () => {
+    if (rawResult === null) { flashBtn(copyBtn, 'Convert first', 'copy-failed', 1000); return; }
+    copyText(formatRes(rawResult, decimals)).then(ok => {
+      ok ? flashBtn(copyBtn, 'Copied!', 'copied', 800) : flashBtn(copyBtn, 'Copy Failed', 'copy-failed', 1200);
+    });
+  });
+
+  /* ---------------- all units ---------------- */
+  const rowEls = {};
+  UNITS.forEach(u => {
+    const row = document.createElement('div');
+    row.className = 'unit-row'; row.tabIndex = 0; row.setAttribute('role', 'button');
+    const l = document.createElement('span'); l.className = 'ul'; l.textContent = u.label;
+    const v = document.createElement('span'); v.className = 'uv'; v.textContent = '—';
+    row.appendChild(l); row.appendChild(v);
+    const go = () => {
+      if (rawResult === null || !lastParsed) return;
+      const t = v.textContent;
+      copyText(t).then(ok => { v.textContent = ok ? 'Copied ✓' : 'Copy failed'; setTimeout(() => { v.textContent = t; }, 700); });
+    };
+    row.addEventListener('click', go);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    allUnits.appendChild(row);
+    rowEls[u.k] = { row, v };
+  });
+  function renderAllUnits() {
+    UNITS.forEach(u => {
+      const o = rowEls[u.k];
+      o.row.classList.toggle('sel', rawResult !== null && u.k === lastTo);
+      o.v.textContent = (rawResult !== null && lastParsed) ? formatRes(convertParsed(lastParsed, lastFrom, u.k), decimals) : '—';
     });
   }
+  allToggle.addEventListener('click', () => {
+    const vis = allUnits.style.display === 'block';
+    allUnits.style.display = vis ? 'none' : 'block';
+    allToggle.textContent = vis ? 'Show all units' : 'Hide all units';
+    allToggle.setAttribute('aria-expanded', vis ? 'false' : 'true');
+  });
 
-  function saveHistory(input, from, output, to) {
-    history.unshift({ text: `${input} ${from} → ${format(output)} ${to}`, value: format(output) });
-    history = history.slice(0, 10);
+  /* ---------------- history ---------------- */
+  function saveHistory(input, from, outText, to) {
+    histItems.unshift({ text: input + ' ' + U[from].short + ' → ' + outText + ' ' + U[to].short, value: outText });
+    histItems = histItems.slice(0, 10);
     renderHistory();
   }
-
   function renderHistory() {
-    historyBox.innerHTML = "";
-
-    if (history.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "history-empty";
-      empty.innerText = "No conversions yet";
-      historyBox.appendChild(empty);
-      return;
+    historyBox.textContent = '';
+    if (histItems.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'history-empty'; empty.textContent = 'No conversions yet';
+      historyBox.appendChild(empty); return;
     }
-
-    history.forEach(h => {
-      const div = document.createElement("div");
-      div.className = "history-item";
-      div.textContent = h.text;
-      div.tabIndex = 0;
-      div.setAttribute("role", "button");
-      div.setAttribute("aria-label", `Copy result ${h.value}`);
-
-      const copyThis = () => {
-        navigator.clipboard.writeText(h.value).then(() => {
-          div.textContent = "Copied ✓";
-          setTimeout(() => { div.textContent = h.text; }, 700);
-        }).catch(() => {
-          div.textContent = "Copy failed";
-          setTimeout(() => { div.textContent = h.text; }, 900);
-        });
-      };
-
+    histItems.forEach(h => {
+      const div = document.createElement('div');
+      div.className = 'history-item'; div.textContent = h.text; div.tabIndex = 0;
+      div.setAttribute('role', 'button'); div.setAttribute('aria-label', 'Copy result ' + h.value);
+      const copyThis = () => copyText(h.value).then(ok => {
+        div.textContent = ok ? 'Copied ✓' : 'Copy failed';
+        setTimeout(() => { div.textContent = h.text; }, ok ? 700 : 900);
+      });
       div.onclick = copyThis;
-      div.onkeydown = (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copyThis(); }
-      };
+      div.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyThis(); } };
       historyBox.appendChild(div);
     });
   }
-
-  function toggleHistory() {
-    const visible = historyPanel.style.display === "block";
-    historyPanel.style.display = visible ? "none" : "block";
-    historyToggle.textContent = visible ? "Show history" : "Hide history";
-    historyToggle.setAttribute("aria-expanded", visible ? "false" : "true");
-  }
+  historyToggle.addEventListener('click', () => {
+    const visible = historyPanel.style.display === 'block';
+    historyPanel.style.display = visible ? 'none' : 'block';
+    historyToggle.textContent = visible ? 'Show history' : 'Hide history';
+    historyToggle.setAttribute('aria-expanded', visible ? 'false' : 'true');
+  });
+  $('clearHistoryBtn').addEventListener('click', () => { histItems = []; renderHistory(); });
 
   // Reset clears the current input/result only — history is untouched.
-  // Use "Clear history" inside the history panel to remove saved entries.
   function resetAll() {
-    valueInput.value = "";
-    resultBox.textContent = "—";
-    resultBox.classList.remove("stale");
-    rawResult = null;
-    decimals = null;
-    lastValue = 0;
-    updateDecimalButtons();
+    cancelAnim();
+    valueInput.value = '';
+    resultBox.textContent = '—'; srBox.textContent = '';
+    resultBox.classList.remove('stale'); allUnits.classList.remove('stale');
+    rawResult = null; decimals = null; lastValue = 0; lastParsed = null;
+    setMsg('');
+    updateDecimalButtons(); renderAllUnits();
   }
-
-  function roundSafe(num, dec) {
-    const factor = Math.round(Math.pow(10, dec)); // Math.round neutralises e.g. 10**7 = 9999999.99...
-    return Math.round((num + Number.EPSILON) * factor) / factor;
-  }
+  $('resetBtn').addEventListener('click', resetAll);
+  $('convertBtn').addEventListener('click', convert);
 
   renderHistory();
 
-  // SHARE LOGIC
-  const APP_URL = window.location.href;
+  /* ---------------- share ---------------- */
+  const canon = document.querySelector('link[rel="canonical"]');
+  const APP_URL = (canon && canon.href) || window.location.href;
   const APP_TITLE = 'Time Converter – a free online tool!';
+  const open = u => window.open(u, '_blank', 'noopener,noreferrer');
 
-  function toggleShare() {
-    const panel = document.getElementById('sharePanel');
+  $('shareToggle').addEventListener('click', () => {
+    const panel = $('sharePanel');
     panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-  }
-
-  document.getElementById('shareWhatsapp').onclick = () =>
-    window.open(`https://wa.me/?text=${encodeURIComponent(APP_TITLE + '\n' + APP_URL)}`, '_blank');
-
-  document.getElementById('shareFacebook').onclick = () =>
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(APP_URL)}`, '_blank');
-
+  });
+  $('shareWhatsapp').onclick = () => open('https://wa.me/?text=' + encodeURIComponent(APP_TITLE + '\n' + APP_URL));
+  $('shareFacebook').onclick = () => open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(APP_URL));
   // Messenger: works on mobile (app deep-link) and desktop (messenger.com)
-  document.getElementById('shareMessenger').onclick = () => {
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
-      window.open(`fb-messenger://share?link=${encodeURIComponent(APP_URL)}`, '_blank');
-    } else {
-      window.open(`https://www.facebook.com/dialog/send?link=${encodeURIComponent(APP_URL)}&app_id=291494419107518&redirect_uri=${encodeURIComponent(APP_URL)}`, '_blank');
-    }
+  $('shareMessenger').onclick = () => {
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) open('fb-messenger://share?link=' + encodeURIComponent(APP_URL));
+    else open('https://www.facebook.com/dialog/send?link=' + encodeURIComponent(APP_URL) + '&app_id=291494419107518&redirect_uri=' + encodeURIComponent(APP_URL));
   };
-
-  document.getElementById('shareInstagram').onclick = () => {
-    const btn = document.getElementById('shareInstagram');
-    navigator.clipboard.writeText(APP_URL).then(() => {
-      btn.classList.add('copied');
-      btn.lastChild.textContent = 'Link copied!';
-      window.open('https://www.instagram.com/', '_blank');
-      setTimeout(() => { btn.classList.remove('copied'); btn.lastChild.textContent = 'Instagram'; }, 3000);
+  function labelFlash(btn, text, orig, cls, ms) {
+    if (cls) btn.classList.add(cls);
+    btn.lastChild.textContent = text;
+    setTimeout(() => { if (cls) btn.classList.remove(cls); btn.lastChild.textContent = orig; }, ms);
+  }
+  $('shareInstagram').onclick = () => {
+    const btn = $('shareInstagram');
+    copyText(APP_URL).then(ok => {
+      if (ok) { labelFlash(btn, 'Link copied!', 'Instagram', 'copied', 3000); open('https://www.instagram.com/'); }
+      else labelFlash(btn, 'Copy failed', 'Instagram', null, 2000);
     });
   };
-
-  document.getElementById('shareTwitter').onclick = () =>
-    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(APP_TITLE)}&url=${encodeURIComponent(APP_URL)}`, '_blank');
-
-  document.getElementById('shareTelegram').onclick = () =>
-    window.open(`https://t.me/share/url?url=${encodeURIComponent(APP_URL)}&text=${encodeURIComponent(APP_TITLE)}`, '_blank');
-
-  document.getElementById('shareCopy').onclick = () => {
-    const btn = document.getElementById('shareCopy');
-    navigator.clipboard.writeText(APP_URL).then(() => {
-      btn.classList.add('copied');
-      btn.lastChild.textContent = 'Copied!';
-      setTimeout(() => { btn.classList.remove('copied'); btn.lastChild.textContent = 'Copy Link'; }, 2000);
-    });
+  $('shareTwitter').onclick = () => open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(APP_TITLE) + '&url=' + encodeURIComponent(APP_URL));
+  $('shareTelegram').onclick = () => open('https://t.me/share/url?url=' + encodeURIComponent(APP_URL) + '&text=' + encodeURIComponent(APP_TITLE));
+  $('shareCopy').onclick = () => {
+    const btn = $('shareCopy');
+    copyText(APP_URL).then(ok => ok ? labelFlash(btn, 'Copied!', 'Copy Link', 'copied', 2000) : labelFlash(btn, 'Copy failed', 'Copy Link', null, 2000));
   };
+})();
 </script>
 
 <script src="/libraries/config.js"></script>

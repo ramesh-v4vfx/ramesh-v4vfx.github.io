@@ -284,13 +284,23 @@
   .jump { margin-bottom: 1.1rem; padding: 1rem 1.2rem 1.1rem; }
   #jp-full::before { content: attr(data-long); }
   .jump-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-  .mass-group { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
+  .mass-group { display: flex; align-items: center; gap: 6px; margin-right: 10px; position: relative; }
+  .cap-tip {
+    display: none; position: absolute; top: 100%; left: 0; margin-top: 6px; z-index: 5;
+    background: #000; border: 1px solid var(--red); color: var(--red);
+    font-size: 10px; letter-spacing: .08em; padding: 5px 9px; white-space: nowrap;
+    box-shadow: 0 0 12px rgba(255,43,43,.3);
+  }
+  .cap-tip.show { display: block; }
+  .mass-group input.over { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,43,43,.35); }
   .mass-label { white-space: nowrap; }
   .mass-group input {
     width: 84px; height: 26px; font-size: 13px; font-family: var(--mono); font-weight: 700;
     padding: 0 8px; border: 1px solid var(--line); background: #000; color: var(--text);
     outline: none; border-radius: 0; transition: border-color .2s, box-shadow .2s;
   }
+  .mass-group input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .mass-group input::-webkit-outer-spin-button, .mass-group input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   .mass-group input::placeholder { color: #3a2a2a; font-weight: 400; }
   .mass-group input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(255,43,43,.15); }
   .mass-group .unit-toggle button { height: 26px; font-size: 11px; padding: 0 9px; }
@@ -331,7 +341,7 @@
     .jump-bar .lbl { display: none; }
     .mass-label { display: none; }
     .mass-group { margin-right: 4px; }
-    .mass-group input { width: 66px; font-size: 16px; }
+    .mass-group input { width: 80px; font-size: 16px; }
     .jump-loc { flex-basis: 100%; display: flex; justify-content: space-between; align-items: baseline; margin-left: 0; }
     .jump-loc #jp-name { display: inline; }
     #jp-full::before { content: attr(data-short); }
@@ -370,6 +380,7 @@
           <button type="button" id="u-kg" aria-pressed="true">kg</button>
           <button type="button" id="u-lb" aria-pressed="false">lb</button>
         </div>
+        <span class="cap-tip" id="cap-tip" role="status"></span>
       </div>
       <button type="button" class="btn" id="jp-prev" aria-label="Previous location"><span aria-hidden="true">&larr;</span><span class="lbl"> Prev</span></button>
       <button type="button" class="btn" id="jp-next" aria-label="Next location"><span class="lbl">Next </span><span aria-hidden="true">&rarr;</span></button>
@@ -494,6 +505,10 @@
 
   const state = { mass: 50, unit: "kg", body: "Mercury" };
 
+  // Upper limit for the mass input: 1,000 kg (about 2,204.6 lb), well above the heaviest person ever recorded.
+  const MAX_KG = 1000;
+  const maxFor = u => u === "kg" ? MAX_KG : Math.round(MAX_KG / LB_TO_KG * 10) / 10;
+
   /* ---------- Formatting ---------- */
   function fmt(val, unit) {
     if (val === 0) return "0 " + unit;
@@ -593,6 +608,7 @@
     document.querySelectorAll(".chip").forEach(c =>
       c.setAttribute("aria-pressed", c.dataset.id === state.body ? "true" : "false"));
 
+    $("wval").max = maxFor(unit);
     $("u-kg").setAttribute("aria-pressed", unit === "kg");
     $("u-lb").setAttribute("aria-pressed", unit === "lb");
 
@@ -1374,11 +1390,22 @@
     if (m > 0) state.mass = m;
     if (p.get("u") === "kg" || p.get("u") === "lb") state.unit = p.get("u");
     if (BY_ID[p.get("b")]) state.body = p.get("b");
+    state.mass = Math.min(state.mass, maxFor(state.unit));      // saved / shared-link values can't exceed the cap either
     $("wval").value = state.mass;
   })();
 
+  let capTimer = 0;
+  function showCap() {
+    const tip = $("cap-tip"), inp = $("wval");
+    tip.textContent = "MAX " + maxFor(state.unit).toLocaleString("en-US") + " " + state.unit.toUpperCase();
+    tip.classList.add("show"); inp.classList.add("over");
+    clearTimeout(capTimer);
+    capTimer = setTimeout(() => { tip.classList.remove("show"); inp.classList.remove("over"); }, 2200);
+  }
   $("wval").addEventListener("input", e => {
-    const v = parseFloat(e.target.value);
+    let v = parseFloat(e.target.value);
+    const max = maxFor(state.unit);
+    if (v > max) { v = max; e.target.value = max; showCap(); }
     state.mass = v > 0 ? v : 0;
     render();
   });
