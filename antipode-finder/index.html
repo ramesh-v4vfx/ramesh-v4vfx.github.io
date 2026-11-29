@@ -103,9 +103,6 @@
   button.quiet{border-color:var(--line); color:var(--text-dim);}
   button.quiet:hover{background:var(--line); color:var(--text); border-color:var(--line);}
 
-  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;}
-  .chips .k{font-size:10px; letter-spacing:.14em; color:var(--text-dim); margin-right:2px;}
-  .chips button{padding:6px 10px; font-size:11px;}
 
   .results{list-style:none; margin-top:8px; border:1px solid var(--line); background:#0f0a0a;}
   .results[hidden]{display:none;}
@@ -114,7 +111,8 @@
   .results li:hover,.results li:focus{background:var(--red-dim); outline:0;}
   .results li small{color:var(--text-dim); font-size:10px; white-space:nowrap;}
 
-  .status{font-size:11px; letter-spacing:0.06em; color:var(--text-dim); margin-top:12px; min-height:16px; line-height:1.5;}
+  .status{font-size:11px; letter-spacing:0.06em; color:var(--text-dim); margin-top:12px; line-height:1.5;}
+  .status:empty{display:none;}
   .status.err{color:#ffb62b;}
 
   /* map */
@@ -146,6 +144,7 @@
   }
   .hover-read b{color:var(--cyan); font-weight:400;}
   .hover-read[hidden]{display:none;}
+  .map-actions{margin-bottom:10px;}
   .map-note{font-size:10px; color:var(--text-dim); letter-spacing:.08em; margin-top:8px;}
 
   /* readout */
@@ -200,7 +199,7 @@
   <div class="frame">
     <div class="corners"><span></span><span></span><span></span><span></span></div>
     <h1>Antipode <span class="dot">Finder</span></h1>
-    <p class="tagline">Dig a hole straight through the Earth from anywhere, and this is where you'd come out. Search a place, use your location, or click the map.</p>
+    <p class="tagline">Dig through the Earth and see where you'd come out.</p>
 
     <div class="controls">
       <input type="text" id="searchInput" placeholder="Search a city, or type  lat, lon" autocomplete="off" spellcheck="false" aria-label="Search a place">
@@ -208,11 +207,11 @@
       <button id="geoBtn">◎ Use My Location</button>
     </div>
     <ul class="results" id="results" hidden aria-label="Matching places"></ul>
-    <div class="chips" id="chips"><span class="k">TRY</span></div>
-    <div class="status" id="statusLine" aria-live="polite">Ready. Click anywhere on the map to begin.</div>
+    <div class="status" id="statusLine" aria-live="polite"></div>
   </div>
 
-  <div class="map-frame" id="mapFrame">
+  <div class="map-actions"><button id="flipBtn" disabled>⇄ Go to the Antipode</button></div>
+<div class="map-frame" id="mapFrame">
     <img id="worldMap" src="https://upload.wikimedia.org/wikipedia/commons/8/83/Equirectangular_projection_SW.jpg" alt="World map" draggable="false" onerror="this.style.visibility='hidden'">
     <svg class="grat" id="grat" viewBox="0 0 360 180" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div class="marker ghost" id="ghostMarker" style="display:none;">
@@ -289,7 +288,6 @@
   </div>
 
   <div class="actions">
-    <button id="flipBtn" disabled>⇄ Go to the Antipode</button>
     <button id="linkBtn" class="quiet" disabled>Copy Link</button>
     <button id="shareBtn" disabled>Download Card</button>
   </div>
@@ -450,7 +448,7 @@ async function locate(lat, lon, known){
 
   current.originName = o.name; current.originSub = o.sub || ''; current.antiName = a.name; current.antiSub = a.sub || '';
   current.originLand = o.isLand; current.antiLand = a.isLand;
-  setStatus(o.isLand === null && a.isLand === null ? 'Could not look up place names (offline?). Coordinates are still correct.' : 'Done.', o.isLand === null && a.isLand === null);
+  setStatus(o.isLand === null && a.isLand === null ? 'Could not look up place names (offline?). Coordinates are still correct.' : '', o.isLand === null && a.isLand === null);
   shareBtn.disabled = flipBtn.disabled = linkBtn.disabled = false;
 }
 
@@ -517,13 +515,6 @@ $('searchBtn').addEventListener('click', ()=>{ clearTimeout(searchTimer); doSear
 searchInput.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(searchTimer); doSearch(true); } else if(e.key === 'Escape') hideResults(); });
 searchInput.addEventListener('input', ()=>{ clearTimeout(searchTimer); searchTimer = setTimeout(()=>doSearch(false), 450); });
 document.addEventListener('click', e=>{ if(!e.target.closest('.controls') && !e.target.closest('.results')) hideResults(); });
-
-/* quick picks */
-[['Madrid',40.4168,-3.7038,'Spain'],['Beijing',39.9042,116.4074,'China'],['London',51.5074,-0.1278,'United Kingdom'],['Ayodhya',26.7922,82.1998,'India'],['Sydney',-33.8688,151.2093,'Australia']].forEach(c=>{
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'quiet'; b.textContent = c[0];
-  b.addEventListener('click', ()=>{ searchInput.value = c[0] + ', ' + c[3]; hideResults(); locate(c[1], c[2], {isLand:true, name:c[0], sub:c[3], full:c[0] + ', ' + c[3]}); });
-  $('chips').appendChild(b);
-});
 
 /* ---------- actions ---------- */
 flipBtn.addEventListener('click', ()=>{ if(current) locate(current.antiLat, current.antiLon); });

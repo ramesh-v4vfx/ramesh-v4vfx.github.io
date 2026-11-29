@@ -160,12 +160,22 @@
   @keyframes btnsweep{to{left:110%}}
   #detonate:hover{background:rgba(255,43,43,0.18);box-shadow:0 0 14px var(--red-dim);}
   #detonate:disabled{opacity:.4;cursor:default;}
+  #gotores{
+    display:block;width:100%;margin-top:10px;padding:12px;background:rgba(255,176,32,0.08);border:1px solid var(--amber);
+    color:var(--amber);font-family:'Space Mono',monospace;font-weight:700;letter-spacing:3px;font-size:12px;cursor:pointer;transition:.15s;
+  }
+  #gotores[hidden]{display:none;}
+  #gotores:hover,#gotores:focus-visible{background:rgba(255,176,32,0.18);box-shadow:0 0 14px rgba(255,176,32,.35);outline:none;}
   #livehint{margin-bottom:4px;font-size:9px;color:var(--dim);letter-spacing:.5px;line-height:1.6;margin-top:10px;}
 
   /* ---- map ---- */
   #mapwrap{position:relative;overflow:hidden;}
   #mapcanvas{width:100%;display:block;cursor:none;background:#030405;}
   #maphint{position:absolute;top:10px;left:10px;font-size:9px;color:var(--dim);letter-spacing:1px;background:rgba(5,6,8,0.6);padding:4px 8px;pointer-events:none;}
+  #mapcheck{position:absolute;top:10px;left:10px;z-index:7;display:none;cursor:pointer;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;letter-spacing:2px;
+    color:#050608;background:var(--amber);border:1px solid var(--amber);padding:6px 10px;box-shadow:0 0 14px rgba(255,176,32,.6);animation:blink 1s steps(2) infinite;}
+  #mapwrap.simdone #mapcheck{display:block;}
+  #mapwrap.simdone #maphint{display:none !important;}
   #coordreadout{position:absolute;top:10px;right:10px;font-size:9px;color:var(--amber);letter-spacing:1px;background:rgba(5,6,8,0.6);padding:4px 8px;pointer-events:none;}
   #sweep{position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(90deg, transparent 88%, rgba(255,43,43,0.05) 97%, rgba(255,43,43,0.22) 100%);
@@ -278,7 +288,7 @@
   #about ul{margin:6px 0 0 18px;color:#b8c0cc;max-width:880px;}
 
   @media (prefers-reduced-motion: reduce){
-    .impact-pulse,#sweep,#reticle .rb,#detonate::after,.dot,.ph .cur::after,.flick .stat .v{animation:none;}
+    .impact-pulse,#sweep,#reticle .rb,#detonate::after,.dot,.ph .cur::after,.flick .stat .v,#mapcheck{animation:none;}
     #sweep{display:none;}
   }
 </style>
@@ -361,6 +371,7 @@
       </div>
 
       <button id="detonate" type="button">SIMULATE IMPACT</button>
+      <button id="gotores" type="button" hidden>▼ GO TO RESULTS</button>
       <div id="livehint">Change any setting or the site, then press SIMULATE IMPACT to see the result.</div>
       <div style="height:18px"></div>
 
@@ -398,6 +409,7 @@
           <div id="sweep"></div>
           <div class="chl" id="chx"></div><div class="chl" id="chy"></div>
           <div id="reticle"><div class="rb"></div><div class="rc"></div><div class="rl" id="reticle-label">TARGET</div></div>
+          <button id="mapcheck" type="button">▼ CHECK RESULTS BELOW</button>
           <div id="maphint">CLICK MAP TO SET IMPACT COORDINATES</div>
           <div id="coordreadout">LAT 0.00 · LON 0.00</div>
           <div id="impact-hud">IMPACT</div>
@@ -1223,6 +1235,7 @@ function clearResult(){
   simResult = null; lastReport = null;
   animToken++; animating = false;
   const btn = $('detonate'); btn.disabled = false; btn.textContent = 'SIMULATE IMPACT';
+  $('gotores').hidden = true; mapwrap.classList.remove('simdone');
   if(had) $('results-body').innerHTML = '<div class="placeholder">PARAMETERS CHANGED — PRESS SIMULATE IMPACT</div>';
   redraw(); updateHash();
 }
@@ -1356,6 +1369,7 @@ function simulate(opts){
   simResult = r;
   $('gridtag').textContent = 'TARGET '+impactSite.lat.toFixed(2)+', '+impactSite.lon.toFixed(2);
   renderResults(r, opts.animate);
+  $('gotores').hidden = false; mapwrap.classList.add('simdone');
   updateHash();
   if(opts.animate) runAnimation(r);
   else redraw();
@@ -1851,6 +1865,12 @@ function copyLink(){
 
 // ---------------- DETONATE ----------------
 $('detonate').addEventListener('click', ()=> simulate({animate:true}));
+function goResults(){
+  mapwrap.classList.remove('simdone');
+  $('results').scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block:'start'});
+}
+$('gotores').addEventListener('click', goResults);
+$('mapcheck').addEventListener('click', goResults);
 
 // ---------------- INIT ----------------
 updateLabels();
