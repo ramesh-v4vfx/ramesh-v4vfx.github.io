@@ -8,9 +8,6 @@
   Copying, reproducing, redistributing or reusing any part of it without written permission is not allowed.
 -->
 
-<!-- Analytics consent: loads the Google tag only after the visitor accepts -->
-<script src="/libraries/rv-analytics.js"></script>
-
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3899,9 +3896,10 @@
   (function () {
     var hero = document.getElementById('hero');
     var slides = hero.querySelectorAll('.hero-slide');
-    var n = slides.length, closed = false, last = -1;
+    var n = slides.length, closed = true, last = -1;   // hidden by default
     try {
-      closed = localStorage.getItem('rvHeroClosed') === '1';
+      // hidden by default: the banner opens only if the visitor pressed SHOW BANNER before
+      closed = localStorage.getItem('rvHeroOpen') !== '1';
       last = parseInt(localStorage.getItem('rvHeroLastStart'), 10);
     } catch (e) { /* storage unavailable: banner shows, nothing is remembered */ }
     var quiet = false;   // closed with × during THIS visit: no SHOW BANNER button until the next visit
@@ -4535,8 +4533,7 @@
     © <span id="footerYear">2026</span> Ramesh Singh ·
     <a href="https://www.youtube.com/@v4vfx" target="_blank" rel="noopener">YouTube</a> ·
     <span id="rv-mail">contact [at] rameshverse [dot] com</span> · All rights reserved ·
-    <a href="/privacy/">Privacy Policy</a> ·
-    <a href="#" data-rv-cookie-settings>Cookie settings</a>
+    <a href="/privacy/">Privacy Policy</a>
   </p>
 
 </footer>
@@ -4644,15 +4641,6 @@
   (function() {const hero = document.getElementById("hero");
     const heroClose = document.getElementById("heroClose");
 
-    // Banner analytics: sends events to Google Analytics (the Google tag in <head>).
-    function track(name, params) {
-      try {
-        if (typeof window.gtag === 'function') {
-          window.gtag('event', name, params || {});
-        }
-      } catch (e) {}
-    }
-
     // The boot script right after the hero section already picked the first banner
     // and applied the remembered open / closed state.
     const boot = window.__rvHero || { start: 0, closed: false };
@@ -4668,12 +4656,12 @@
     const heroHide = document.getElementById("heroHide");
     const HIDDEN_KEY = 'rvHeroHidden';     // old sessionStorage flag, only cleaned up now
     function collapse(permanent) {
-      track(permanent ? 'hero_close' : 'hero_hide');
       closed = true;
       hovering = false;
       clearTimeout(timer);
       try {
         localStorage.setItem(CLOSED_KEY, '1');           // remembered for future visits (both buttons)
+        localStorage.removeItem('rvHeroOpen');           // back to the hidden default
         if (permanent) sessionStorage.setItem('rvHeroClosedNow', '1');
         else sessionStorage.removeItem('rvHeroClosedNow');
       } catch (e) { /* storage unavailable */ }
@@ -4691,9 +4679,8 @@
 
     // SHOW BANNER button: brings it back, and it shows again on later visits
     heroShow.addEventListener("click", () => {
-      track('hero_show');
       closed = false;
-      try { localStorage.removeItem(CLOSED_KEY); } catch (e) { /* storage unavailable */ }
+      try { localStorage.removeItem(CLOSED_KEY); localStorage.setItem('rvHeroOpen', '1'); } catch (e) { /* storage unavailable */ }
       try { sessionStorage.removeItem(HIDDEN_KEY); sessionStorage.removeItem('rvHeroClosedNow'); } catch (e) { /* storage unavailable */ }
       hero.classList.remove("no-show-row");
       heroShow.hidden = true;
@@ -4780,19 +4767,6 @@
     nextBtn.addEventListener("click", () => {
     goTo(current + 1);
     });
-
-    // The click that matters: "→ Open Tool" on the banner
-    ctaEl.addEventListener('click', () => {
-      track('hero_cta_click', {
-        tool_name: titleEl.textContent,
-        tool_url: ctaEl.getAttribute('href'),
-        slide_number: current + 1
-      });
-    });
-
-    // Arrow clicks show whether people browse the banner by hand
-    prevBtn.addEventListener('click', () => track('hero_arrow_click', { direction: 'prev' }));
-    nextBtn.addEventListener('click', () => track('hero_arrow_click', { direction: 'next' }));
 
     function startProgress() {
       clearTimeout(timer);
