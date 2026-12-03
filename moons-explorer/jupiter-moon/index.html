@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!--
+Jupiter's Moons Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
 
@@ -12,6 +16,7 @@
 
 <title>Jupiter's Moons Simulator – 3D Model of All 115 Moons of Jupiter | rameshverse</title>
 
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
 <link rel="canonical" href="https://rameshverse.com/jupiter-moons-simulator">
 
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -302,9 +307,10 @@
   #creditsbox a{color:#7fd6ff;}
   #creditsx{position:absolute;top:4px;right:10px;background:none;border:0;color:#aab3c4;font-size:18px;cursor:pointer;}
   #watermark{
-    position:fixed;bottom:8px;left:50%;transform:translateX(-50%);
-    font-size:9px;color:var(--dim);letter-spacing:2px;z-index:56;
-    opacity:.5;pointer-events:none;
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%);
+    font-size:10px;font-weight:400;color:#fff;letter-spacing:3px;z-index:9999;
+    opacity:.3;pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
   }
   #loading{
     position:fixed;inset:0;z-index:100;background:var(--bg);
@@ -419,7 +425,7 @@
 
   /* H: hide the whole HUD for clean screen recordings */
   body.hud-hidden #topbar, body.hud-hidden #top-controls, body.hud-hidden #panel,
-  body.hud-hidden #hint, body.hud-hidden #legend, body.hud-hidden #scale-note, body.hud-hidden #scalebar, body.hud-hidden #watermark,
+  body.hud-hidden #hint, body.hud-hidden #legend, body.hud-hidden #scale-note, body.hud-hidden #scalebar,
   body.hud-hidden #dock, body.hud-hidden #labels, body.hud-hidden #reticle, body.hud-hidden .corner,
   body.hud-hidden #scanlines, body.hud-hidden #vignette, body.hud-hidden #flight-hud{opacity:0 !important;pointer-events:none !important;}
   #btn-showhud{display:none;position:fixed;right:18px;top:18px;z-index:80;opacity:.28;}
@@ -452,7 +458,8 @@
     #bodies-row .btn{flex:none;padding:9px 11px;font-size:10.5px;letter-spacing:.5px;background:rgba(5,6,8,.78);}
     #bodies-row .body-btn[class*="k-"].active{background:var(--c);color:#050608;}
     #cat-row,#cat-open-row,#moons-row{display:none !important;}
-    #legend,#scale-note,#watermark{display:none;}
+    #legend,#scale-note{display:none;}
+    #watermark{bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;letter-spacing:2.5px;}
 
     /* bottom: hidden by default. gear = controls, info button = info panel */
     #dock{left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none;display:block;pointer-events:none;}
@@ -609,7 +616,7 @@
 <h4>CREDITS</h4>
 <p><b>MOONS</b> Catalogue of Jupiter's 115 known moons (size, mass, orbit, discovery) compiled by RameshVerse.</p>
 <p><b>ORBITS</b> Each moon's orbit size, shape, tilt and period are the catalogue values. Where a moon is along its orbit, and the orientation of its orbit, are illustrative, except that Io, Europa and Ganymede are placed so they keep their real 1 : 2 : 4 resonance. The Sun's direction comes from JPL's approximate Keplerian elements for Jupiter (Standish).</p>
-<p><b>JUPITER</b> Cassini cylindrical map of Jupiter (PIA07782), NASA/JPL/Space Science Institute. Cropped, resized and edge-filled at the poles. Not an endorsement by NASA or JPL.</p>
+<p><b>JUPITER</b> Cassini cylindrical map of Jupiter (PIA07782), NASA/JPL/Space Science Institute. Cropped, resized and edge-filled at the poles. Not an endorsement by NASA or JPL. The faint aurora and lightning on the night side are illustrative (the real aurora is mostly ultraviolet).</p>
 <p><b>MOON SURFACES</b> Painted by code; they are stylised, not photographs.</p>
 <p><b>STARS</b> Bright Star Catalogue, 5th Rev. Ed. (Hoffleit &amp; Warren, Yale). Proper motion applied to 2026.9.</p>
 <p><b>MILKY WAY</b> <a href="https://sci.esa.int/web/gaia/-/60196-gaia-s-sky-in-colour-equirectangular-projection" target="_blank" rel="noopener">Gaia's sky in colour – equirectangular projection</a>, © ESA/Gaia/DPAC. Acknowledgement: Gaia Data Processing and Analysis Consortium (DPAC); A. Moitinho, A. F. Silva, M. Barros, C. Barata (University of Lisbon); H. Savietto (Fork Research). Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener">CC BY-SA 3.0 IGO</a>. Changes made: resized and tone-adjusted.</p></div>
@@ -640,6 +647,10 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+/*!
+Jupiter's Moons Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+*/
 (function(){
 
 // ================================================================================================
@@ -1167,13 +1178,61 @@ function runTex(budgetMs){
 const bodies = [];      // everything that can be selected or labelled
 const moons = [];
 const occ = Array.from({length:8}, ()=>new THREE.Vector4());      // up to 8 moons whose shadows can fall on Jupiter
+// Jupiter's shading. The Sun is the only real light on Jupiter's clouds, so:
+//  - the ambient "fill" light is removed from Jupiter: its night side is almost black, not dark blue-grey;
+//  - a narrow, warm twilight zone softens the terminator (Jupiter's thick haze scatters light a little way past the day/night line);
+//  - on the night side only: faint aurora ovals around the magnetic poles and short lightning flashes in the storm belts.
+//    Both are illustrative (the real aurora is mostly ultraviolet). Set JUP_NIGHT_FX to false to switch them off.
+const JUP_NIGHT_FX = true;
+const jupTime = {value:0};
 const jupMat = new THREE.MeshStandardMaterial({color:0xc9a37a, roughness:1, metalness:0});
 jupMat.onBeforeCompile = sh => {
   sh.uniforms.uOcc = {value:occ}; sh.uniforms.uSunDir = {value:sunDir};
-  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec4 uOcc[8]; uniform vec3 uSunDir;')
+  sh.uniforms.uJupC = {value:jupMesh.position}; sh.uniforms.uPole = {value:POLE}; sh.uniforms.uTime = jupTime;
+  const rjE = RJ_U.toFixed(4), rjP = (RJ_POL*KM_U).toFixed(4);
+  const fx = JUP_NIGHT_FX ? `
+      if(night > 0.004){
+        vec3 op = normalize(vOP);                               // position on the planet in its own turning frame (local y = spin axis)
+        // aurora: the magnetic axis is tilted about 10 degrees from the spin axis, so the ovals wobble as Jupiter turns
+        vec3 mag = vec3(-0.1562, 0.9861, -0.0585);
+        float aN = acos(clamp(dot(op, mag), -1.0, 1.0)), aS = acos(clamp(dot(op, -mag), -1.0, 1.0));
+        float uN = (aN-0.29)/0.04, uS = (aS-0.29)/0.05;
+        float ring = exp(-uN*uN) + 0.7*exp(-uS*uS);
+        float fl = 0.35 + 0.65*jn(op*20.0 + vec3(0.0, 0.0, uTime*0.12));
+        gl_FragColor.rgb += vec3(0.95, 0.32, 0.62)*ring*fl*0.16*night;
+        // lightning: short blue-white flashes in the storm belts at mid latitudes
+        float lat = abs(op.y);
+        float band = smoothstep(0.22, 0.40, lat)*(1.0 - smoothstep(0.82, 0.95, lat));
+        vec3 q = op*16.0, id = floor(q);
+        if(jh(id + 7.3) > 0.86){
+          float per = 2.5 + 3.5*jh(id + 1.7);
+          float ph = fract(uTime/per + jh(id + 4.1)*13.0);
+          float flash = smoothstep(0.0, 0.008, ph)*(1.0 - smoothstep(0.02, 0.05, ph));
+          vec3 off = vec3(jh(id + 1.0), jh(id + 2.0), jh(id + 3.0)) - 0.5;
+          vec3 dq = fract(q) - 0.5 - 0.3*off;
+          gl_FragColor.rgb += vec3(0.70, 0.82, 1.0)*flash*exp(-dot(dq, dq)*36.0)*band*0.9*night;
+        }
+      }` : '';
+  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; varying vec3 vOP;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz; vOP=position;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>',`#include <common>
+    varying vec3 vWP; varying vec3 vOP; uniform vec4 uOcc[8]; uniform vec3 uSunDir, uJupC, uPole; uniform float uTime;
+    // sunlight on the clouds: max(0, n.l) with its sharp corner rounded off (a "soft plus"), so there is no visible line at the day/night boundary
+    float jSoft(float x){ return 0.09*log(1.0 + exp(x/0.09)); }
+    float jh(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
+    float jn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(jh(i),jh(i+vec3(1,0,0)),f.x), mix(jh(i+vec3(0,1,0)),jh(i+vec3(1,1,0)),f.x), f.y),
+                 mix(mix(jh(i+vec3(0,0,1)),jh(i+vec3(1,0,1)),f.x), mix(jh(i+vec3(0,1,1)),jh(i+vec3(1,1,1)),f.x), f.y), f.z); }`)
+    // no ambient light on Jupiter: take the stock lighting code and zero its ambient term
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getAmbientLightIrradiance( ambientLightColor )', 'vec3( 0.0 )'))
+    .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );', 'float dotNL = jSoft( dot( geometry.normal, directLight.direction ) );'))
     .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      // how far this spot is from the day/night line: the true surface normal of the squashed planet against the Sun's direction
+      vec3 dJ = vWP - uJupC; float zJ = dot(dJ, uPole);
+      vec3 nJ = normalize((dJ - zJ*uPole)/(${rjE}*${rjE}) + uPole*(zJ/(${rjP}*${rjP})));
+      float ndl = dot(nJ, uSunDir);
+      float tw = smoothstep(-0.15, 0.0, ndl)*(1.0 - smoothstep(0.0, 0.12, ndl));          // warm twilight band either side of the terminator
+      gl_FragColor.rgb += diffuseColor.rgb*(vec3(1.0, 0.80, 0.58)*tw*0.03 + 0.012);       // + a barely visible floor (starlight, ring and moon light)
       float shd = 0.0;
       for(int i=0;i<8;i++){
         vec3 c = uOcc[i].xyz - vWP; float t = dot(c, uSunDir); float r = uOcc[i].w;
@@ -1183,7 +1242,8 @@ jupMat.onBeforeCompile = sh => {
           shd = max(shd, depth*(1.0 - smoothstep(max(r-pen,0.0), r+pen+0.0001, d)));
         }
       }
-      gl_FragColor.rgb *= (1.0 - 0.93*shd);`);
+      gl_FragColor.rgb *= (1.0 - 0.93*shd);
+      float night = 1.0 - smoothstep(-0.04, 0.10, ndl);${fx}`);
 };
 const jupMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), jupMat);
 jupMesh.scale.set(RJ_U, RJ_POL*KM_U, RJ_U);
@@ -1237,7 +1297,35 @@ function moonGeo(big, ax, amp, seed, seg){
     pos.setXYZ(i, v.x*ax[0]*k, v.y*ax[1]*k, v.z*ax[2]*k);
   }
   g.computeVertexNormals();
+  if(big){                // a smooth ellipsoid: use its exact normals, so the seam where the sphere's UV wraps round cannot show up as a crease in the lighting
+    const nrm = g.attributes.normal;
+    for(let i=0;i<pos.count;i++){ v.set(pos.getX(i)/(ax[0]*ax[0]), pos.getY(i)/(ax[1]*ax[1]), pos.getZ(i)/(ax[2]*ax[2])).normalize(); nrm.setXYZ(i, v.x, v.y, v.z); }
+  }
   return g;
+}
+// Jupiter's shadow on a moon, worked out for every pixel: the edge of the shadow sweeps across the moon's disc (with the soft penumbra the Sun's size gives it)
+// instead of the whole moon switching off at once. Same squashed-planet shadow as eclipseFactor().
+const moonShadowU = {uSunDir:{value:sunDir}, uJupC:{value:jupMesh.position}, uPole:{value:POLE}};
+function moonShadowPatch(sh){
+  sh.uniforms.uSunDir = moonShadowU.uSunDir; sh.uniforms.uJupC = moonShadowU.uJupC; sh.uniforms.uPole = moonShadowU.uPole;
+  sh.uniforms.uLag = {value:0}; this.userData.lag = sh.uniforms.uLag;
+  const rj = RJ_U.toFixed(5), rp = (RJ_POL*KM_U).toFixed(5);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec3 uSunDir, uJupC, uPole; uniform float uLag;')
+    .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+      {
+        vec3 wp = vWP - uJupC; float s = dot(wp, uSunDir); float ecl = 1.0;
+        if(s < 0.0){
+          vec3 a = wp - s*uSunDir; float cz = dot(uPole, uSunDir);
+          float M = sqrt(${rj}*${rj}*cz*cz + ${rp}*${rp}*(1.0-cz*cz));
+          vec3 b = uPole - cz*uSunDir; float l1 = length(b), d = length(a);
+          if(l1 > 1e-6){ b /= l1; float p1 = dot(a, b), k = ${rj}/M; d = sqrt(p1*p1*k*k + max(0.0, dot(a,a) - p1*p1)); }
+          float pen = ${SUN_ANG}*(-s), umb = ${rj} - pen, pe = ${rj} + pen;
+          ecl = d >= pe ? 1.0 : d <= umb ? 0.03 : 0.03 + 0.97*smoothstep(umb, pe, d);
+        }
+        ecl = uLag > 0.0 ? mix(ecl, 1.0, uLag) : mix(ecl, 0.03, -uLag);       // easing in time, see updatePositions
+        gl_FragColor.rgb *= ecl;
+      }`);
 }
 function groupTint(color){ const c = new THREE.Color(color); return [0.5+c.r*0.22, 0.48+c.g*0.22, 0.46+c.b*0.22]; }
 DATA.moons.slice().sort((a,b)=>a.semiMajorAxisKm-b.semiMajorAxisKm).forEach(d=>{
@@ -1252,6 +1340,7 @@ DATA.moons.slice().sort((a,b)=>a.semiMajorAxisKm-b.semiMajorAxisKm).forEach(d=>{
   const geo = moonGeo(big, ax, d.diameterKm >= 100 ? 0.07 : 0.13, R()*10, big ? [64,48] : d.diameterKm >= 20 ? [28,20] : [16,12]);
   const baseCol = new THREE.Color().setRGB(...groupTint(gcol));
   const mat = new THREE.MeshStandardMaterial({color:baseCol.clone(), roughness:0.95, metalness:0});
+  mat.onBeforeCompile = function(sh){ moonShadowPatch.call(this, sh); };
   const mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
   // the orbit line is rebuilt every frame (see updateOrbitLine) so it always passes exactly through the moon
@@ -1295,10 +1384,17 @@ markers.frustumCulled = false; markers.renderOrder = 20;
 scene.add(markers);
 
 // ---------- positions ----------
+const RJ_POL_U = RJ_POL*KM_U, _ecA = new THREE.Vector3(), _ecB = new THREE.Vector3();
 function eclipseFactor(wp){
   const s = wp.dot(sunDir); if(s >= 0) return 1;
-  tmpA.copy(wp).addScaledVector(sunDir, -s);
-  const d = tmpA.length(), pen = SUN_ANG*(-s), umb = RJ_U - pen, pe = RJ_U + pen;
+  _ecA.copy(wp).addScaledVector(sunDir, -s);                       // offset from the shadow's axis, across the Sun's rays
+  // Jupiter is squashed (its polar radius is 6.5 % smaller), so its shadow is an ellipse: the short axis lies along Jupiter's pole as seen from the Sun
+  const cz = POLE.dot(sunDir), M = Math.sqrt(RJ_U*RJ_U*cz*cz + RJ_POL_U*RJ_POL_U*(1-cz*cz));
+  _ecB.copy(POLE).addScaledVector(sunDir, -cz);
+  let d = _ecA.length();
+  const l1 = _ecB.length();
+  if(l1 > 1e-6){ _ecB.multiplyScalar(1/l1); const p1 = _ecA.dot(_ecB), k = RJ_U/M; d = Math.sqrt(p1*p1*k*k + Math.max(0, _ecA.lengthSq()-p1*p1)); }
+  const pen = SUN_ANG*(-s), umb = RJ_U - pen, pe = RJ_U + pen;
   if(d >= pe) return 1;
   if(d <= umb) return 0.03;
   return 0.03 + 0.97*smooth(umb, pe, d);
@@ -1326,7 +1422,11 @@ function updatePositions(){
     tmpC.crossVectors(tmpA, tmpB);
     b.mesh.quaternion.setFromRotationMatrix(tmpM.makeBasis(tmpA, tmpB, tmpC));
     b.ecl = eclipseFactor(b.wp);
-    b.mat.color.copy(b.baseCol).multiplyScalar(b.ecl);
+    b.mat.color.copy(b.baseCol);          // Jupiter's shadow is applied per pixel in the moon's shader (moonShadowPatch)
+    // at fast time speeds a whole eclipse can pass between two frames: ease the light off and on over about half a second of real time, so it fades instead of blinking
+    if(b.eclS == null) b.eclS = b.ecl;
+    b.eclS += (b.ecl - b.eclS)*(1 - Math.exp(-frameDt/0.45));
+    if(b.mat.userData.lag) b.mat.userData.lag.value = b.eclS > b.ecl ? (b.eclS - b.ecl)/(1.0001 - b.ecl) : -(b.ecl - b.eclS)/(b.ecl - 0.03 + 1e-4);
   });
 }
 
@@ -1850,9 +1950,11 @@ function ln2(x,y){ const xi=Math.floor(x), yi=Math.floor(y); let fx=x-xi, fy=y-y
   const a=lh2(xi,yi), b=lh2(xi+1,yi), c=lh2(xi,yi+1), d=lh2(xi+1,yi+1); return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; }
 function lfb(x,y,o){ let t=0,a=0.5,n=0; for(let i=0;i<o;i++){ t+=a*ln2(x,y); n+=a; x*=2.03; y*=2.03; a*=0.5; } return t/n; }
 const lsm = (a,b,x)=>{ const t=Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
-const LO = {h:0, br:0, dk:0, ln:0};
-// impact craters of one size class on a jittered grid: a bowl, a raised rim, an ejecta apron and bright fresh ejecta
-function craterLayer(X, Z, cell, prob, rmin, rmax, depth, rim, fresh, seed){
+const LO = {h:0, br:0, dk:0, ln:0, a:0, b:0, c:0};
+// LO channels (what they mean depends on the moon):  br = bright frost / ray ejecta,  dk = dark floor,  ln = lineaments (Europa, Ganymede) or glowing lava (Io),
+// a, b, c = extra masks:  Io a = red sulphur deposits, b = lava flows.  Europa a = chaos matrix, b = lenticulae, c = raft shade.  Ganymede a = bright grooved terrain.  Callisto a = dust-filled lows, b = bright ice knobs.
+// impact craters of one size class on a jittered grid: a bowl (flat-floored with a central peak when cp is set), a raised rim, an ejecta apron and bright fresh ejecta
+function craterLayer(X, Z, cell, prob, rmin, rmax, depth, rim, fresh, seed, cp, dust){
   const ci = Math.floor(X/cell), cj = Math.floor(Z/cell);
   for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
     const i = ci+di, j = cj+dj;
@@ -1860,55 +1962,209 @@ function craterLayer(X, Z, cell, prob, rmin, rmax, depth, rim, fresh, seed){
     const cx = (i+lh2(i+seed*3.1, j*0.7+1.3))*cell, cz = (j+lh2(i*0.9+5.7, j+seed*2.3))*cell;
     const rad = cell*(rmin+(rmax-rmin)*lh2(i*3.3+seed, j*1.9+9.1)), d = Math.hypot(X-cx, Z-cz)/rad;
     if(d > 2.4) continue;
-    if(d < 1) LO.h -= depth*rad*(1-d*d);
+    if(d < 1){
+      LO.h -= depth*rad*(cp ? Math.min(1-d*d, 0.7) : 1-d*d);
+      if(dust) LO.a = Math.max(LO.a, dust*(1-lsm(0.5, 0.98, d)));
+    }
+    if(cp) LO.h += cp*rad*Math.exp(-(d/0.11)*(d/0.11));
     LO.h += rim*rad*Math.exp(-((d-1)/0.13)*((d-1)/0.13)) + (d > 1 ? 0.22*rim*rad*Math.exp(-(d-1)*2.4) : 0);
     if(d > 0.85) LO.br += fresh*Math.exp(-(d-0.85)*1.7)*(0.5+0.5*lh2(i+3.3, j+7.7));
   }
 }
+// nearest and second-nearest point of a jittered grid: rafts of broken ice
+const VO = {d1:0, d2:0, id:0, px:0, pz:0};
+function voro(X, Z, cs){
+  const ci = Math.floor(X/cs), cj = Math.floor(Z/cs); let d1 = 1e9, d2 = 1e9, bi = 0, bj = 0, bx = 0, bz = 0;
+  for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+    const i = ci+di, j = cj+dj, px = (i+0.15+0.7*lh2(i*1.3+0.5, j*0.7+2.1))*cs, pz = (j+0.15+0.7*lh2(i*0.9+7.7, j*1.7+3.3))*cs, d = Math.hypot(X-px, Z-pz);
+    if(d < d1){ d2 = d1; d1 = d; bi = i; bj = j; bx = px; bz = pz; } else if(d < d2) d2 = d;
+  }
+  VO.d1 = d1; VO.d2 = d2; VO.id = lh2(bi*2.9+1.1, bj*3.7+0.3); VO.px = bx; VO.pz = bz;
+}
+// --- Io's volcanoes: shield volcanoes with summit calderas, paterae (flat-floored volcanic pits), lava flows streaming away from the vents,
+//     red and white pyroclastic deposits around active vents, and one tall volcanic mountain with an erupting plume that stands in view from the first spot you land.
+const IO_C = 150000, IO_R_M = 1821600, ioCache = new Map();
+function ioCell(i, j){
+  const key = (i+200)*1000 + (j+200); let v = ioCache.get(key);
+  if(v !== undefined) return v;
+  v = null;
+  if(lh2(i*1.9+4.1, j*2.3+1.3) < 0.5){
+    const type = lh2(i*0.7+9.3, j*1.1+2.2) < 0.4 ? 0 : 1;
+    v = {type, cx:(i+0.15+0.7*lh2(i+2.2, j*0.7))*IO_C, cz:(j+0.15+0.7*lh2(i*0.6, j+8.8))*IO_C, seed:i*3.1+j*7.7, active:lh2(i+1.1, j*3.3+4.4) < 0.6,
+         Rb: type === 0 ? 42000+18000*lh2(i+5.5, j*1.7) : 20000+22000*lh2(i*2.3, j+6.6)};
+  }
+  ioCache.set(key, v); return v;
+}
+const IO_HERO = {type:2, cx:55*DEG*IO_R_M - 78000, cz:4000, seed:5.5, active:true, Rb:26000};
+function ioVolcano(X, Z, v){
+  const dx = X-v.cx, dz = Z-v.cz, dist = Math.hypot(dx, dz);
+  if(dist > v.Rb*3.4) return;
+  const ang = Math.atan2(dz, dx), ca = Math.cos(ang), sa = Math.sin(ang);
+  const d = dist/(v.Rb*(1 + 0.4*(lfb(ca*2.1+v.seed, sa*2.1+v.seed*0.7, 3)-0.5))), act = v.active ? 1 : 0;
+  if(v.type === 0){          // shield volcano: a broad, gentle dome with a caldera on top
+    if(d < 1) LO.h += 3000*Math.pow(1-d*d, 1.5);
+    const rc = 0.17;
+    if(d < rc){ LO.h -= 1100*(1-lsm(rc*0.8, rc, d)); if(d < rc*0.9){ LO.dk = 1; LO.ln = Math.max(LO.ln, act*(0.55+0.45*lsm(0.3, 0.6, lfb(X/900+v.seed, Z/900, 3)))); } else LO.dk = Math.max(LO.dk, 0.55); }
+  } else if(v.type === 1){   // patera: a steep-walled pit with a dark floor, sometimes with a lava lake
+    if(d < 1){
+      LO.h -= 1000*(1-lsm(0.8, 1.0, d));
+      if(d < 0.94){ LO.dk = 1; LO.ln = Math.max(LO.ln, act*lsm(0.3, 0.55, lfb(X/2600+v.seed, Z/2600+1.7, 3))); } else LO.dk = Math.max(LO.dk, 0.6);
+    }
+    LO.h += 70*Math.exp(-((d-1.04)/0.09)*((d-1.04)/0.09));
+  } else {                   // the volcanic mountain: a steep cone ribbed with ridges, with a small crater at the summit
+    if(d < 1){
+      const rib = 0.5+0.5*Math.cos(6.2832*2.0*lfb(ca*1.8+v.seed, sa*1.8+d*1.6, 3));
+      LO.h += 6200*Math.pow(1-d, 1.3)*(0.88+0.24*rib);
+      if(d < 0.05){ LO.h -= 450*(1-lsm(0.03, 0.05, d)); LO.dk = 1; LO.ln = Math.max(LO.ln, 1); }
+      else LO.dk = Math.max(LO.dk, 0.25*lsm(0.15, 0.7, d)*rib);
+    }
+  }
+  // lava flows: dark tongues running away from the vent, and red and white deposits laid down by the plume
+  const lobe = lsm(0.5, 0.75, lfb(ca*3.2+v.seed*1.3, sa*3.2+v.seed*0.4, 3)), fade = (1-lsm(0.6, 3.0, d))*lsm(0.1, 0.3, d);
+  LO.b = Math.max(LO.b, lobe*fade); LO.h += 18*lobe*fade;
+  if(act){
+    LO.a = Math.max(LO.a, 0.85*Math.exp(-((d-1.5)/0.7)*((d-1.5)/0.7))*(0.55+0.45*lfb(ca*2.0+v.seed*0.3, sa*2.0+4.0, 3)));
+    LO.br = Math.max(LO.br, 0.75*Math.exp(-((d-2.9)/0.9)*((d-2.9)/0.9)));
+  }
+}
 function landSample(kind, X, Z, r){
-  LO.h = 0; LO.br = 0; LO.dk = 0; LO.ln = 0;
+  LO.h = 0; LO.br = 0; LO.dk = 0; LO.ln = 0; LO.a = 0; LO.b = 0; LO.c = 0;
   const far = lsm(25, 600, r);
-  if(kind === 0){          // Io: smooth sulphur plains, tall isolated mountains, flat-floored volcanic calderas with dark lava
+  if(kind === 0){          // Io: smooth sulphur plains, tall isolated mountains, volcanoes
     LO.h += (lfb(X/180, Z/180, 4)-0.5)*70*far;
+    LO.h += (lfb(X/2200+5, Z/2200, 3)-0.5)*90*far;
     const mt = lsm(0.66, 0.84, lfb(X/90000+3, Z/90000+8, 2)), rg = 0.5+0.5*Math.cos(6.2832*lfb(X/26000+7, Z/26000+2, 2));
     LO.h += mt*rg*rg*5500*lsm(6000, 60000, r);       // a few broad massifs, well away from the observer
-    const cell = 36000, ci = Math.floor(X/cell), cj = Math.floor(Z/cell);
-    for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
-      const i = ci+di, j = cj+dj; if(lh2(i*1.9+4, j*2.3+1) > 0.32) continue;
-      const cx = (i+lh2(i+2.2, j*0.7))*cell, cz = (j+lh2(i*0.6, j+8.8))*cell, rad = cell*(0.1+0.16*lh2(i+6.1, j*1.3)), d = Math.hypot(X-cx, Z-cz)/rad;
-      if(d < 1.2){ LO.h -= 900*(1-lsm(0.78, 1.0, d)); if(d < 0.97) LO.dk = 1; else LO.dk = Math.max(LO.dk, 0.4); }
+    const ci = Math.floor(X/IO_C), cj = Math.floor(Z/IO_C);
+    for(let di=-2; di<=2; di++) for(let dj=-2; dj<=2; dj++){ const v = ioCell(ci+di, cj+dj); if(v) ioVolcano(X, Z, v); }
+    ioVolcano(X, Z, IO_HERO);
+    if(r < 40000){          // small lava pools and acidic sulphur pools dotted over the plains
+      const cell = 1800, ci2 = Math.floor(X/cell), cj2 = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci2+di, j = cj2+dj, e = lh2(i*2.1+7.7, j*1.7+3.9); if(e > 0.86) continue;
+        const cx = (i+0.15+0.7*lh2(i+1.9, j*0.9+5.1))*cell, cz = (j+0.15+0.7*lh2(i*1.3+2.2, j+6.1))*cell, rad = 150+420*lh2(i+3.1, j*2.7+1.1);
+        const w = 1 + 0.35*(lfb((X-cx)/rad*0.9+i, (Z-cz)/rad*0.9+j, 2)-0.5)*2, d = Math.hypot(X-cx, Z-cz)/(rad*w);
+        if(d > 1.6) continue;
+        if(d < 1) LO.h -= 6*(1-lsm(0.7, 1.0, d));
+        if(d < 1){ if(e < 0.4){ LO.dk = Math.max(LO.dk, 1); LO.ln = Math.max(LO.ln, 1); } else LO.c = Math.max(LO.c, 1-lsm(0.82, 1.0, d)); }
+        else if(e >= 0.4) LO.c = Math.max(LO.c, 0.35*(1-lsm(1.0, 1.6, d)));
+      }
     }
-  } else if(kind === 1){   // Europa: very flat ice crossed by long double ridges, broken "chaos" blocks and a few shallow craters
-    LO.h += (lfb(X/1500, Z/1500, 4)-0.5)*40*far;
-    const r1 = Math.abs(lfb(X/9000+9, Z/9000, 4)-0.5)*2, r2 = Math.abs(lfb(X/5200+2, Z/5200+6, 4)-0.5)*2;
-    const rd1 = 1-lsm(0, 0.05, r1), rd2 = 1-lsm(0, 0.04, r2);
-    LO.h += (rd1*70 + rd2*45)*far; LO.ln = Math.max(rd1, rd2*0.8);
-    const ch = lsm(0.62, 0.72, lfb(X/30000+1, Z/30000+4, 3));
-    LO.h += ch*(lh2(Math.floor(X/350), Math.floor(Z/350))-0.5)*140*far; LO.ln = Math.max(LO.ln, ch*0.85);
+    if(r < 16000){          // mid-size lava lakes and acid pools
+      const cell = 700, ci4 = Math.floor(X/cell), cj4 = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci4+di, j = cj4+dj, e = lh2(i*1.7+2.3, j*2.5+6.1); if(e > 0.9) continue;
+        const cx = (i+0.2+0.6*lh2(i+3.7, j*1.1+9.4))*cell, cz = (j+0.2+0.6*lh2(i*0.7+1.2, j+4.4))*cell, rad = 60+110*lh2(i+5.9, j*1.3+2.8);
+        const w = 1 + 0.3*(lfb((X-cx)/rad+i*0.7, (Z-cz)/rad+j*0.7, 2)-0.5)*2, d = Math.hypot(X-cx, Z-cz)/(rad*w);
+        if(d > 1.3) continue;
+        if(d < 1) LO.h -= 3*(1-lsm(0.7, 1.0, d));
+        if(e < 0.38){ if(d < 1){ LO.dk = Math.max(LO.dk, 1); LO.ln = Math.max(LO.ln, 1); } }
+        else LO.c = Math.max(LO.c, 1-lsm(0.85, 1.1, d));
+      }
+    }
+    if(r < 20000){          // winding rivers of lava: narrow channels with a glowing crust
+      for(let k=0; k<2; k++){
+        const S = k === 0 ? 3200 : 1700, o = k*7.3+21, e = S*0.004, f = lfb(X/S+o, Z/S, 3);
+        const g = Math.hypot((lfb((X+e)/S+o, Z/S, 3)-f)/e, (lfb(X/S+o, (Z+e)/S, 3)-f)/e) + 1e-9, sd = Math.abs(f-0.5)/g, wv = k === 0 ? 28 : 16;
+        const on = lsm(0.5, 0.62, lfb(X/9000+o, Z/9000, 2));      // only along some stretches
+        if(sd < wv*1.4){ const c = (1-lsm(wv*0.75, wv*1.4, sd))*on; LO.dk = Math.max(LO.dk, c); LO.ln = Math.max(LO.ln, c); LO.h -= 2.5*c; }
+      }
+    }
+    if(r < 1800){           // right around you: lots of little glowing vents and acid puddles
+      const cell = 100, ci5 = Math.floor(X/cell), cj5 = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci5+di, j = cj5+dj, e = lh2(i*4.1+3.3, j*3.7+1.9); if(e > 0.85) continue;
+        const cx = (i+0.2+0.6*lh2(i+7.1, j*1.7+3.3))*cell, cz = (j+0.2+0.6*lh2(i*1.9+8.2, j+5.5))*cell, rad = 12+30*lh2(i+2.9, j*2.3+7.7), d = Math.hypot(X-cx, Z-cz)/rad;
+        if(d > 1.4) continue;
+        if(e < 0.3){ LO.h += 2.5*Math.exp(-d*d*2.4) - (d < 0.35 ? 1.4 : 0); if(d < 0.7) LO.dk = Math.max(LO.dk, 1-lsm(0.5, 0.7, d)); if(d < 0.5) LO.ln = Math.max(LO.ln, 1); }
+        else { if(d < 1) LO.h -= 0.5*(1-lsm(0.6, 1.0, d)); LO.c = Math.max(LO.c, 1-lsm(0.85, 1.1, d)); }
+      }
+    }
+    if(r < 7000){           // many smaller ones close by: little spatter cones with a glowing vent, and acid ponds with a raised crust
+      const cell = 260, ci3 = Math.floor(X/cell), cj3 = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci3+di, j = cj3+dj, e = lh2(i*3.3+1.7, j*2.9+8.1); if(e > 0.85) continue;
+        const cx = (i+0.2+0.6*lh2(i+4.1, j*1.4+2.2))*cell, cz = (j+0.2+0.6*lh2(i*0.8+6.2, j+3.5))*cell, rad = 25+45*lh2(i+9.1, j*1.9+4.7), d = Math.hypot(X-cx, Z-cz)/rad;
+        if(d > 1.5) continue;
+        if(e < 0.4){            // spatter cone
+          LO.h += 7*Math.exp(-d*d*2.6) - (d < 0.3 ? 4*(1-d/0.3) : 0);
+          if(d < 0.62) LO.dk = Math.max(LO.dk, 1-lsm(0.45, 0.62, d)); if(d < 0.42) LO.ln = Math.max(LO.ln, 1);
+        } else {                 // acid pond
+          if(d < 1) LO.h -= 1.5*(1-lsm(0.6, 1.0, d)); LO.h += 1.2*Math.exp(-((d-1.1)/0.14)*((d-1.1)/0.14));
+          LO.c = Math.max(LO.c, 1-lsm(0.85, 1.05, d));
+        }
+      }
+    }
+  } else if(kind === 1){   // Europa: a young, very smooth ice shell crossed by double ridges, broken into rafts of chaos terrain, with domes and a few shallow craters
+    LO.h += (lfb(X/2500, Z/2500, 4)-0.5)*30*far;
+    const sets = r < 3500 ? 3 : 2;
+    for(let k=0; k<sets; k++){
+      const S = k === 0 ? 16000 : k === 1 ? 7000 : 2600, W = k === 0 ? 1400 : k === 1 ? 700 : 260, A = k === 0 ? 120 : k === 1 ? 60 : 25, o = k*13.7+9, e = S*0.004;
+      const f = lfb(X/S+o, Z/S, 4), g = Math.hypot((lfb((X+e)/S+o, Z/S, 4)-f)/e, (lfb(X/S+o, (Z+e)/S, 4)-f)/e) + 1e-9, s = Math.abs(f-0.5)/g;
+      const crest = Math.exp(-((s-W)/(0.45*W))*((s-W)/(0.45*W))), trough = Math.exp(-(s/(0.5*W))*(s/(0.5*W)));
+      LO.h += (A*crest - 0.3*A*trough)*(0.6+0.8*lfb(X/(S*0.4)+o, Z/(S*0.4), 2))*far;
+      LO.ln = Math.max(LO.ln, Math.exp(-(s/(1.8*W))*(s/(1.8*W)))*(k === 0 ? 1 : 0.7));
+    }
+    const chm = lsm(0.60, 0.70, lfb(X/38000+1, Z/38000+4, 3));
+    if(chm > 0 && r < 160000){
+      voro(X, Z, 1700);
+      const gap = lsm(0.0, 0.14, (VO.d2-VO.d1)/1700), tx = (lh2(VO.id*7.1, 3.3)-0.5)*0.16, tz = (lh2(VO.id*3.7, 9.9)-0.5)*0.16;
+      LO.h += chm*(gap*((VO.id-0.5)*100 + (X-VO.px)*tx + (Z-VO.pz)*tz) - (1-gap)*35);
+      LO.a = Math.max(LO.a, chm*(0.3+0.7*(1-gap))); LO.c = VO.id;
+    }
+    if(r < 120000){   // lenticulae: domes and pits a few kilometres across, stained brown
+      const cell = 9000, ci = Math.floor(X/cell), cj = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci+di, j = cj+dj; if(lh2(i*2.7+1, j*1.9+3) > 0.3) continue;
+        const cx = (i+lh2(i+0.7, j*1.3))*cell, cz = (j+lh2(i*1.1, j+3.1))*cell, rad = 900+1600*lh2(i+4.4, j*2.2), d = Math.hypot(X-cx, Z-cz)/rad;
+        if(d < 1.3){ const dome = lh2(i+8.8, j+1.1) > 0.35 ? 1 : -0.6; LO.h += dome*60*Math.exp(-d*d*2.2); LO.b = Math.max(LO.b, 0.85*(1-lsm(0.45, 1.1, d))); }
+      }
+    }
+    craterLayer(X, Z, 60000, 0.22, 0.15, 0.35, 0.09, 0.1, 1.0, 3, 0.09);
     craterLayer(X, Z, 14000, 0.14, 0.12, 0.3, 0.10, 0.12, 0.8, 1);
     if(r < 80000) craterLayer(X, Z, 2400, 0.10, 0.1, 0.28, 0.10, 0.10, 0.7, 2);
-  } else if(kind === 2){   // Ganymede: dark old cratered plains next to bright, finely grooved terrain
+  } else if(kind === 2){   // Ganymede: dark, ancient, cratered terrain next to bright terrain cut by crossing sets of grooves
     const gr = lsm(0.45, 0.60, lfb(X/60000+1, Z/60000+3, 4));
-    LO.h += (lfb(X/4000, Z/4000, 4)-0.5)*500*far*(1-0.5*gr);
-    LO.h += gr*55*Math.sin((X*0.8+Z*0.6)/260 + lfb(X/8000, Z/8000, 3)*10)*far; LO.ln = gr;
-    craterLayer(X, Z, 80000, 0.28, 0.1, 0.3, 0.1, 0.05, 0.8, 3);
-    craterLayer(X, Z, 16000, 0.34, 0.1, 0.3, 0.11, 0.05, 0.9, 4);
-    if(r < 150000) craterLayer(X, Z, 3000, 0.36, 0.1, 0.3, 0.11, 0.05, 0.9, 5);
-    if(r < 36000) craterLayer(X, Z, 600, 0.40, 0.1, 0.3, 0.11, 0.05, 0.9, 6);
-    if(r < 7200) craterLayer(X, Z, 120, 0.45, 0.1, 0.3, 0.11, 0.05, 0.9, 7);
-  } else {                 // Callisto: saturated with craters of every size, over a lumpy, dark, dusty crust
-    LO.h += (lfb(X/2500, Z/2500, 5)-0.5)*450*far;
-    craterLayer(X, Z, 100000, 0.55, 0.1, 0.32, 0.11, 0.05, 0.9, 8);
-    craterLayer(X, Z, 20000, 0.60, 0.1, 0.32, 0.11, 0.05, 0.9, 9);
-    if(r < 240000) craterLayer(X, Z, 4000, 0.62, 0.1, 0.32, 0.11, 0.05, 0.9, 10);
-    if(r < 48000) craterLayer(X, Z, 800, 0.66, 0.1, 0.32, 0.11, 0.05, 0.9, 11);
-    if(r < 9600) craterLayer(X, Z, 160, 0.70, 0.1, 0.32, 0.11, 0.05, 0.9, 12);
-    if(r < 2400) craterLayer(X, Z, 40, 0.70, 0.1, 0.32, 0.11, 0.05, 0.9, 13);
+    LO.h += (lfb(X/4000, Z/4000, 4)-0.5)*320*far*(1-0.6*gr);
+    LO.a = gr; LO.ln = gr;
+    if(gr > 0.02){
+      const calm = 1-lsm(2000, 9000, r), warp = lfb(X/8000, Z/8000, 3)*10;
+      const p1 = (X*0.8+Z*0.6)/620 + warp*0.1, p2 = (-X*0.5+Z*0.87)/1500 + warp*0.05;
+      LO.h += gr*calm*(34*Math.abs(2*(p1-Math.floor(p1))-1) + 55*Math.abs(2*(p2-Math.floor(p2))-1)*lsm(0.4, 0.7, lfb(X/20000+2, Z/20000, 2)));
+    }
+    craterLayer(X, Z, 80000, 0.28, 0.1, 0.3, 0.1, 0.03, 0.8, 3, 0.03);
+    craterLayer(X, Z, 16000, 0.34, 0.1, 0.3, 0.11, 0.03, 0.9, 4, 0.025);
+    if(r < 150000) craterLayer(X, Z, 3000, 0.36, 0.1, 0.3, 0.22, 0.07, 0.9, 5);
+    if(r < 36000) craterLayer(X, Z, 600, 0.40, 0.1, 0.3, 0.28, 0.09, 0.9, 6);
+    if(r < 7200) craterLayer(X, Z, 120, 0.45, 0.1, 0.3, 0.30, 0.10, 0.9, 7);
+  } else {                 // Callisto: saturated with craters of every size, crater chains, bright ice knobs, and dark dust filling the lows
+    const n = lfb(X/2500, Z/2500, 5);
+    LO.h += (n-0.5)*150*far;
+    LO.a = (1-lsm(0.38, 0.52, n))*0.7;
+    const kn = lsm(0.72, 0.82, lfb(X/1800+4, Z/1800+9, 3));
+    LO.h += kn*110*far; LO.b = kn;
+    craterLayer(X, Z, 100000, 0.55, 0.1, 0.32, 0.07, 0.025, 0.9, 8, 0.015, 0.8);
+    craterLayer(X, Z, 20000, 0.60, 0.1, 0.32, 0.12, 0.03, 0.9, 9, 0.012, 0.8);
+    if(r < 240000) craterLayer(X, Z, 4000, 0.62, 0.1, 0.32, 0.26, 0.09, 0.9, 10, 0, 0.7);
+    if(r < 48000) craterLayer(X, Z, 800, 0.66, 0.1, 0.32, 0.30, 0.10, 0.9, 11, 0, 0.6);
+    if(r < 9600) craterLayer(X, Z, 160, 0.70, 0.1, 0.32, 0.32, 0.12, 0.9, 12);
+    if(r < 2400) craterLayer(X, Z, 40, 0.70, 0.1, 0.32, 0.32, 0.12, 0.9, 13);
+    if(r < 160000){          // catenae: straight chains of small craters, where a comet broke up before it hit
+      const cell = 50000, ci = Math.floor(X/cell), cj = Math.floor(Z/cell);
+      for(let di=-1; di<=1; di++) for(let dj=-1; dj<=1; dj++){
+        const i = ci+di, j = cj+dj; if(lh2(i*3.3+0.4, j*1.7+5.1) > 0.3) continue;
+        const cx = (i+lh2(i+1.7, j*0.3+2.2))*cell, cz = (j+lh2(i*0.5+4.4, j+1.9))*cell, ph = lh2(i+6.6, j*2.2)*6.2832, ux = Math.cos(ph), uz = Math.sin(ph);
+        const along = (X-cx)*ux + (Z-cz)*uz, across = -(X-cx)*uz + (Z-cz)*ux;
+        if(Math.abs(across) > 1400 || Math.abs(along) > 13500) continue;
+        const k = Math.round(along/1500), px = k*1500, rad = 500+280*lh2(i*1.9+k, j+k*0.7), d = Math.hypot(along-px, across)/rad;
+        if(d < 2){ if(d < 1) LO.h -= 0.5*rad*(1-d*d); LO.h += 0.07*rad*Math.exp(-((d-1)/0.2)*((d-1)/0.2)); }
+      }
+    }
   }
   return LO.h;
 }
-const L_NR = 110, L_NS = 170, L_RMAX = 220000;
-const landPos = new Float32Array(L_NR*L_NS*3), landCol = new Float32Array(L_NR*L_NS*3), landAux = new Float32Array(L_NR*L_NS*3);
+const L_NR = 150, L_NS = 170, L_RMAX = 220000;
+const landPos = new Float32Array(L_NR*L_NS*3), landCol = new Float32Array(L_NR*L_NS*3), landAux = new Float32Array(L_NR*L_NS*3), landAux2 = new Float32Array(L_NR*L_NS*3);
 const landR = new Float32Array(L_NR), landCs = new Float32Array(L_NS), landSn = new Float32Array(L_NS);
 const landGeo = new THREE.BufferGeometry();
 (function(){
@@ -1916,20 +2172,20 @@ const landGeo = new THREE.BufferGeometry();
   for(let i=0;i<L_NR;i++) landR[i] = i === 0 ? 0 : 3 + L_RMAX*Math.pow(i/(L_NR-1), 3.4);
   for(let j=0;j<L_NS;j++){ const a = j/L_NS*TWO_PI; landCs[j] = Math.cos(a); landSn[j] = Math.sin(a); }
   for(let i=0;i<L_NR-1;i++) for(let j=0;j<L_NS;j++){ const a=i*L_NS+j, b=i*L_NS+(j+1)%L_NS, c=(i+1)*L_NS+j, d=(i+1)*L_NS+(j+1)%L_NS; idx.push(a,b,c,b,d,c); }
-  landGeo.setAttribute('position', new THREE.BufferAttribute(landPos,3)); landGeo.setAttribute('aCol', new THREE.BufferAttribute(landCol,3)); landGeo.setAttribute('aAux', new THREE.BufferAttribute(landAux,3));
+  landGeo.setAttribute('position', new THREE.BufferAttribute(landPos,3)); landGeo.setAttribute('aCol', new THREE.BufferAttribute(landCol,3)); landGeo.setAttribute('aAux', new THREE.BufferAttribute(landAux,3)); landGeo.setAttribute('aAux2', new THREE.BufferAttribute(landAux2,3));
   landGeo.setIndex(idx);
 })();
 const landMat = new THREE.ShaderMaterial({
   extensions:{derivatives:true},
-  uniforms:{ uSun:{value:new THREE.Vector3(0,1,0)}, uJup:{value:new THREE.Vector3(0,1,0)}, uJupK:{value:0}, uEcl:{value:1}, uPal:{value:0} },
+  uniforms:{ uObs:{value:new THREE.Vector3(0,1.7,0)}, uQ:{value:new THREE.Vector2(0,0)}, uFade:{value:1}, uSign:{value:1}, uSun:{value:new THREE.Vector3(0,1,0)}, uJup:{value:new THREE.Vector3(0,1,0)}, uJupK:{value:0}, uEcl:{value:1}, uPal:{value:0}, uRise:{value:1}, uTime:{value:0} },
   vertexShader:`
     #include <common>
 #include <logdepthbuf_pars_vertex>
 
-    attribute vec3 aCol; attribute vec3 aAux;
-    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux;
+    attribute vec3 aCol; attribute vec3 aAux; attribute vec3 aAux2;
+    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux; varying vec3 vAux2;
     void main(){
-      vP = position; vNrm = normal; vCol = aCol; vAux = aAux;
+      vP = position; vNrm = normal; vCol = aCol; vAux = aAux; vAux2 = aAux2;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
 #include <logdepthbuf_vertex>
 
@@ -1938,17 +2194,21 @@ const landMat = new THREE.ShaderMaterial({
     #include <common>
 #include <logdepthbuf_pars_fragment>
 
-    uniform vec3 uSun, uJup; uniform float uJupK, uEcl, uPal;
-    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux;
+    uniform vec3 uObs, uSun, uJup; uniform vec2 uQ; uniform float uFade, uSign; uniform float uJupK, uEcl, uPal, uRise, uTime;
+    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux; varying vec3 vAux2;
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
     void main(){
 #include <logdepthbuf_fragment>
 
+      if(uFade < 1.0){          // while the ground is changing over, the old and new ground dissolve into each other pixel by pixel (they never share a pixel)
+        float nz = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if(uSign > 0.0 ? nz > uFade : nz <= uFade) discard;
+      }
       vec3 n = normalize(vNrm);
-      vec2 q = vP.xz;
-      float d = length(vP - vec3(0.0, 1.7, 0.0));
+      vec2 q = vP.xz + uQ;
+      float d = length(vP - uObs);
       float near = 1.0 - smoothstep(40.0, 900.0, d), mid = 1.0 - smoothstep(300.0, 6000.0, d);
       // fine bumps from screen-space derivatives: pebbles, ripples and small craters that the mesh is too coarse to carry
       float hb = vn(q*0.6)*1.0 + vn(q*2.3)*0.5 + vn(q*7.0)*0.25;
@@ -1958,65 +2218,228 @@ const landMat = new THREE.ShaderMaterial({
       float m1 = vn(q*0.004), m2 = vn(q*0.05), m3 = vn(q*0.5), m4 = vn(q*3.2), m5 = vn(q*13.0);
       vec3 col = vCol * (0.9 + 0.2*m2) * mix(1.0, 0.78 + 0.45*(m4*0.6 + m5*0.4), mid);
       float slope = 1.0 - n.y;
-      if(uPal < 0.5){          // Io: sulphur and sulphur dioxide, dark lava, white frost
-        col = mix(col, vec3(0.10, 0.07, 0.05), vAux.y*0.9);
+      vec3 emis = vec3(0.0);
+      if(uPal < 0.5){          // Io: pale sulphur and sulphur dioxide, dark silicate lava, red sulphur around vents, glowing lava lakes
+        float L0 = dot(col, vec3(0.30, 0.59, 0.11)); col = mix(vec3(L0), col, 0.74); col = mix(col, vec3(0.93, 0.86, 0.64), 0.22);
         float fl = smoothstep(0.64, 0.72, vn(q*0.004 + vn(q*0.02)*2.0));
-        col = mix(col, vec3(0.22, 0.10, 0.06), fl*0.55*(1.0 - vAux.y));
-        col = mix(col, vec3(0.98, 0.96, 0.84), smoothstep(0.68, 0.82, m1)*0.55);
-      } else if(uPal < 1.5){   // Europa: pale ice stained brown along cracks and ridges
+        col = mix(col, vec3(0.22, 0.10, 0.06), fl*0.4*(1.0 - vAux.y));
+        col = mix(col, vec3(0.97, 0.95, 0.84), smoothstep(0.68, 0.82, m1)*0.45);
+        float dn = vn(q*0.0007 + 3.0)*0.6 + vn(q*0.012)*0.4;
+        col = mix(col, vec3(0.62, 0.19, 0.08), vAux2.x*smoothstep(0.2, 0.65, dn + 0.2)*0.8);   // red short-chain sulphur laid down by plumes
+        col = mix(col, vec3(0.96, 0.93, 0.82), vAux.x*0.6);                                    // fresh sulphur dioxide frost
+        float flow = vAux2.y*(0.75 + 0.25*m2);
+        col = mix(col, vec3(0.11, 0.075, 0.055), flow*0.82);                                   // lava flows
+        col = mix(col, vec3(0.62, 0.70, 0.10), clamp(vAux2.z, 0.0, 1.0)*(0.75 + 0.25*m3));          // acidic sulphur pools
+        col = mix(col, vec3(0.07, 0.058, 0.05), vAux.y*0.93);                                  // cooled lava floors of calderas and paterae
+        float cr = abs(vn(q*0.006 + vn(q*0.03)*1.7) - 0.5), cr2 = abs(vn(q*0.05 + vn(q*0.2)*1.5) - 0.5);
+        float crack = max(1.0 - smoothstep(0.0, 0.05, cr), (1.0 - smoothstep(0.0, 0.07, cr2))*0.7);
+        float flick = 0.75 + 0.25*sin(uTime*1.7 + vn(q*0.02)*20.0);
+        emis = vec3(1.0, 0.34, 0.05)*vAux.z*(0.16 + 1.25*crack)*flick*(0.85 + 0.3*m4);        // glowing cracks in the crust of active lava lakes
+      } else if(uPal < 1.5){   // Europa: bright water ice, stained red-brown along cracks, ridges, in the matrix between rafts and at lenticulae
         float cr = 1.0 - smoothstep(0.0, 0.035, abs(vn(q*0.012 + vn(q*0.04)*3.0) - 0.5));
-        col = mix(col, vec3(0.50, 0.28, 0.17), clamp(vAux.z*0.75 + cr*0.45, 0.0, 1.0));
-        col = mix(col, vec3(0.92, 0.9, 0.86), vAux.x*0.5);
-      } else if(uPal < 2.5){   // Ganymede: grooves in the bright terrain, bright ray craters on the dark
+        col = mix(col, vec3(0.80, 0.82, 0.85)*(0.92 + 0.16*m2), 0.62);                          // water ice is nearly white
+        col = mix(col, vec3(0.52, 0.34, 0.25), clamp(vAux.z*0.5 + cr*0.3, 0.0, 1.0));
+        col = mix(col, vec3(0.58, 0.38, 0.27), clamp(vAux2.x, 0.0, 1.0)*0.78);
+        col *= mix(1.0, 0.8 + 0.5*vAux2.z, step(0.01, vAux2.x));
+        col = mix(col, vec3(0.50, 0.30, 0.21), vAux2.y*0.75);
+        col = mix(col, vec3(0.93, 0.92, 0.89), vAux.x*0.5);
+      } else if(uPal < 2.5){   // Ganymede: dark, dusty old terrain; bright grooved terrain; bright ray craters
         float st = 0.5 + 0.5*sin(dot(q, vec2(0.8, 0.6))/5.0 + m2*6.0);
+        col = mix(col, col*vec3(1.05, 0.98, 0.9)*0.9, 1.0 - vAux2.x);
+        col = mix(col, vec3(0.76, 0.73, 0.68), vAux2.x*0.45);
         col *= 1.0 - vAux.z*0.14*st;
-        col = mix(col, vec3(0.86, 0.85, 0.82), vAux.x*0.65);
-      } else {                 // Callisto: dark dust with bright frost on rims and steep slopes
-        col = mix(col, vec3(0.78, 0.78, 0.76), vAux.x*0.8);
-        col = mix(col, vec3(0.62, 0.62, 0.6), smoothstep(0.22, 0.5, slope)*0.55);
+        col = mix(col, vec3(0.88, 0.87, 0.84), vAux.x*0.65);
+      } else {                 // Callisto: very dark dust, bright ice on knobs, rims and steep slopes
+        col *= 1.0 - 0.42*vAux2.x;
+        col = mix(col, vec3(0.80, 0.80, 0.78), vAux.x*0.8);
+        col = mix(col, vec3(0.82, 0.82, 0.8), vAux2.y*0.85);
+        col = mix(col, vec3(0.64, 0.64, 0.62), smoothstep(0.22, 0.5, slope)*0.5);
       }
-      float sunL = max(dot(n, uSun), 0.0) * uEcl * 1.3;
+      float sunL = max(dot(n, uSun), 0.0) * uRise * 1.3;      // uRise: daylight easing in and out (see landFrame)
       vec3 light = sunL*vec3(1.0, 0.95, 0.88) + vec3(0.95, 0.75, 0.55)*max(dot(n, uJup), 0.0)*uJupK + vec3(0.09, 0.105, 0.14);
-      gl_FragColor = vec4(col*light, 1.0);
+      gl_FragColor = vec4(col*light + emis, 1.0);
     }`
 });
 const landMesh = new THREE.Mesh(landGeo, landMat); landMesh.frustumCulled = false; landMesh.visible = false; landMesh.scale.setScalar(1e-6);   // the mesh is in metres; one metre = 1e-6 scene units
 scene.add(landMesh);
+
+// --- Io's plumes: dust and gas thrown up on ballistic arcs. In Io's gravity (1.8 m/s²) and almost no air every grain follows a parabola, which draws the
+//     fountain or umbrella shape by itself. The motion runs about 15x faster than real time so you can see it flow.
+const PLUME_N = 14000, plumeSeed = new Float32Array(PLUME_N*4);
+for(let i=0;i<PLUME_N;i++){ plumeSeed[i*4] = Math.random(); plumeSeed[i*4+1] = Math.random(); plumeSeed[i*4+2] = Math.random(); plumeSeed[i*4+3] = Math.random(); }
+const plumeGeo = new THREE.BufferGeometry(); plumeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PLUME_N*3), 3)); plumeGeo.setAttribute('aSeed', new THREE.BufferAttribute(plumeSeed, 4));
+const plumes = [];
+for(let k=0;k<2;k++){
+  const m = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    uniforms:{ uTime:{value:0}, uVent:{value:new THREE.Vector3()}, uE1:{value:new THREE.Vector3(1,0,0)}, uE2:{value:new THREE.Vector3(0,0,1)}, uUp:{value:new THREE.Vector3(0,1,0)}, uV0:{value:350}, uG:{value:1.796}, uVH:{value:900}, uSize:{value:700}, uLight:{value:1}, uAlpha:{value:0.1} },
+    vertexShader:`
+      #include <common>
+#include <logdepthbuf_pars_vertex>
+
+      attribute vec4 aSeed;
+      uniform float uTime, uV0, uG, uVH, uSize; uniform vec3 uVent, uE1, uE2, uUp;
+      varying float vA; varying float vH;
+      void main(){
+        float v = uV0*(0.45 + 0.55*aSeed.z), th = aSeed.w*0.7;
+        float vy = v*cos(th), vh = v*sin(th), Tf = 2.0*vy/uG;
+        float ph = fract(uTime*15.0/Tf + aSeed.x), t = ph*Tf, az = aSeed.y*6.2831853;
+        float up = vy*t - 0.5*uG*t*t;
+        vec3 p = uVent + uE1*(vh*t*cos(az)) + uE2*(vh*t*sin(az)) + uUp*up;
+        vec4 mv = modelViewMatrix*vec4(p, 1.0);
+        gl_Position = projectionMatrix*mv;
+        gl_PointSize = clamp(uSize*1e-6/max(-mv.z, 1e-9)*projectionMatrix[1][1]*0.5*uVH, 2.0, 26.0);
+        vA = sin(3.14159*ph); vH = up/(uV0*uV0/(2.0*uG));
+#include <logdepthbuf_vertex>
+
+      }`,
+    fragmentShader:`
+      #include <common>
+#include <logdepthbuf_pars_fragment>
+
+      uniform float uLight, uAlpha; varying float vA; varying float vH;
+      void main(){
+#include <logdepthbuf_fragment>
+
+        vec2 c = gl_PointCoord - 0.5; float a = 1.0 - smoothstep(0.0, 1.0, dot(c,c)*4.0);
+        vec3 col = mix(vec3(0.95, 0.86, 0.70), vec3(0.62, 0.72, 1.0), clamp(vH*1.3, 0.0, 1.0));
+        gl_FragColor = vec4(col, a*vA*uAlpha*uLight*smoothstep(0.0, 0.06, vH));
+      }`
+  });
+  const p = new THREE.Points(plumeGeo, m); p.frustumCulled = false; p.visible = false; landMesh.add(p); plumes.push(p);
+}
 const L_TMP = [0,0,0], lq = new THREE.Vector3(), lE = new THREE.Vector3(), lT = new THREE.Vector3();
 let landKey = '', landBuilt = 0, landDirty = false;
-function buildLand(b, lat, lon){
-  const kind = LAND_KIND[b.name], texFn = LAND_TEX[b.name], R = b.rad*1e6;       // radius in metres
+const landHor = new Float32Array(L_NS);       // for each compass direction, how high the ground's skyline rises above the level horizon (radians)
+let landHorOn = false;
+// The ground is rebuilt in slices: a job fills spare buffers a few milliseconds per frame, and the finished ground is swapped in at once, so flying and running never stall a frame.
+const jobPos = new Float32Array(L_NR*L_NS*3), jobCol = new Float32Array(L_NR*L_NS*3), jobAux = new Float32Array(L_NR*L_NS*3), jobAux2 = new Float32Array(L_NR*L_NS*3);
+let landHC = 0, landHorDirty = false;
+let landQx = 0, landQz = 0, landH0 = 0;       // landH0: the height of the landing spot, which the gentle-start relief is scaled about
+const landRelief = rl => 0.12 + 0.88*lsm(80, 1600, rl);       // where the middle of the drawn ground is, in metres east / south of the landing spot: the ground's fine pattern and relief are tied to the world, not to the mesh, so recentring changes nothing you can see
+function landJobStart(b, lat, lon, cx, cz){
+  cx = cx || 0; cz = cz || 0;
+  const kind = LAND_KIND[b.name], R = b.rad*1e6;       // radius in metres
   const la = lat*DEG, lo = lon*DEG, cl = Math.cos(la), sl = Math.sin(la);
-  const ox = lo*R*cl, oz = -la*R;
-  const nlx = cl*Math.cos(lo), nly = sl, nlz = -cl*Math.sin(lo), elx = -Math.sin(lo), elz = -Math.cos(lo), tlx = -sl*Math.cos(lo), tly = cl, tlz = sl*Math.sin(lo);
-  const hC = landSample(kind, ox, oz, 0);
-  for(let i=0;i<L_NR;i++){
-    const r = landR[i];
+  const job = { b, lat, lon, kind, R, texFn: LAND_TEX[b.name], i: 0, ox: lo*R*cl, oz: -la*R,
+    nlx: cl*Math.cos(lo), nly: sl, nlz: -cl*Math.sin(lo), elx: -Math.sin(lo), elz: -Math.cos(lo), tlx: -sl*Math.cos(lo), tly: cl, tlz: sl*Math.sin(lo), cx: cx, cz: cz, qx: landQx + cx, qz: landQz + cz };
+  const rq = Math.hypot(job.qx, job.qz), s0 = landSample(kind, job.ox, job.oz, rq);
+  if(landQx === 0 && landQz === 0 && cx === 0 && cz === 0) landH0 = s0;       // a fresh landing
+  job.hL = kind >= 2 ? landH0 : 0;
+  job.hC = (s0 - job.hL)*(kind >= 2 ? landRelief(rq) : 1);
+  return job;
+}
+function landJobRun(job, budgetMs){      // does as many rings as fit in the time given; true when the whole ground is done
+  const t0 = performance.now(), { kind, R, ox, oz, hC, qx, qz, hL, texFn, nlx, nly, nlz, elx, elz, tlx, tly, tlz } = job;
+  while(job.i < L_NR){
+    const i = job.i, r = landR[i];
+    // Far away the rings are wide apart. Each point there is the average of four samples spread over its own patch, so a thin ridge or lava lake fades and
+    // grows smoothly as the ground is rebuilt around you, instead of popping in or out depending on whether a ring happened to land on it.
+    const far = false, ns = far ? 4 : 1;
+    const dr = far ? 0.5*(landR[Math.min(L_NR-1, i+1)] - landR[i-1])*0.5 : 0, da = far ? r*Math.PI/L_NS*0.5 : 0;
     for(let j=0;j<L_NS;j++){
-      const x = r*landCs[j], z = r*landSn[j], k = (i*L_NS+j)*3;
-      const h = i === 0 ? 0 : landSample(kind, x+ox, z+oz, r) - hC;
-      landPos[k] = x; landPos[k+1] = h + (Math.sqrt(Math.max(0, R*R - r*r)) - R); landPos[k+2] = z;       // the ground bends away with the curve of the moon
-      landAux[k] = Math.min(1, LO.br); landAux[k+1] = LO.dk; landAux[k+2] = Math.min(1, LO.ln);
-      // the painted map's colour at the true place on the globe
-      const px = nlx*R + elx*x + tlx*(-z), py = nly*R + tly*(-z), pz = nlz*R + elz*x + tlz*(-z), pl = Math.hypot(px,py,pz);
-      const X = px/pl, Y = py/pl, Zc = pz/pl;
-      texFn(X, Y, Zc, Math.asin(Y), Math.atan2(Zc, -X), L_TMP);       // the globe's own axes: the mesh's local frame
-      landCol[k] = L_TMP[0]; landCol[k+1] = L_TMP[1]; landCol[k+2] = L_TMP[2];
+      const cs = landCs[j], sn = landSn[j], k = (i*L_NS+j)*3;
+      let h = 0, a0 = 0, a1 = 0, a2 = 0, b0 = 0, b1 = 0, b2 = 0, c0 = 0, c1 = 0, c2 = 0;
+      for(let m=0;m<ns;m++){
+        const rr = r + (far ? (m & 1 ? dr : -dr) : 0), tt = far ? (m & 2 ? da : -da) : 0;
+        const x = rr*cs - tt*sn, z = rr*sn + tt*cs;
+        const rl = Math.hypot(x+qx, z+qz);       // distance from the landing spot
+        h += i === 0 ? 0 : (landSample(kind, x+ox, z+oz, rl) - hL)*(kind >= 2 ? landRelief(rl) : 1) - hC;       // you land on a gentle spot, not inside a crater: the relief builds up with distance
+        a0 += Math.min(1, LO.br); a1 += LO.dk; a2 += Math.min(1, LO.ln);
+        b0 += Math.min(1, LO.a); b1 += Math.min(1, LO.b); b2 += LO.c;
+        // the painted map's colour at the true place on the globe
+        const px = nlx*R + elx*x + tlx*(-z), py = nly*R + tly*(-z), pz = nlz*R + elz*x + tlz*(-z), pl = Math.hypot(px,py,pz);
+        const X = px/pl, Y = py/pl, Zc = pz/pl;
+        texFn(X, Y, Zc, Math.asin(Y), Math.atan2(Zc, -X), L_TMP);       // the globe's own axes: the mesh's local frame
+        c0 += L_TMP[0]; c1 += L_TMP[1]; c2 += L_TMP[2];
+      }
+      const inv = 1/ns, x = r*cs, z = r*sn;
+      jobPos[k] = x; jobPos[k+1] = h*inv + (Math.sqrt(Math.max(0, R*R - r*r)) - R); jobPos[k+2] = z;       // the ground bends away with the curve of the moon
+      jobAux[k] = a0*inv; jobAux[k+1] = a1*inv; jobAux[k+2] = a2*inv;
+      jobAux2[k] = b0*inv; jobAux2[k+1] = b1*inv; jobAux2[k+2] = b2*inv;
+      jobCol[k] = c0*inv; jobCol[k+1] = c1*inv; jobCol[k+2] = c2*inv;
     }
+    job.i++;
+    if(performance.now() - t0 > budgetMs) break;
   }
-  landGeo.attributes.position.needsUpdate = true; landGeo.attributes.aCol.needsUpdate = true; landGeo.attributes.aAux.needsUpdate = true;
+  return job.i >= L_NR;
+}
+function landSkyline(){
+  for(let j=0;j<L_NS;j++){      // the skyline the ground actually draws: the highest angle to any ground point in this direction, from eye height
+    let m = -1.5; for(let i=1;i<L_NR;i++){ const e = Math.atan2(landPos[(i*L_NS+j)*3+1] - 1.7, landR[i]); if(e > m) m = e; }
+    landHor[j] = m;
+  }
+  landHorOn = true; landHorDirty = false;
+}
+// When the ground is rebuilt around you, the old ground stays for about a second and the new one dissolves in over it (a second mesh, drawn in the same place),
+// so nothing pops: whatever differs between the two fades instead of snapping.
+const oGeo = new THREE.BufferGeometry();
+const oPos = new Float32Array(L_NR*L_NS*3), oCol = new Float32Array(L_NR*L_NS*3), oAux = new Float32Array(L_NR*L_NS*3), oAux2 = new Float32Array(L_NR*L_NS*3), oNrm = new Float32Array(L_NR*L_NS*3);
+oGeo.setAttribute('position', new THREE.BufferAttribute(oPos,3)); oGeo.setAttribute('aCol', new THREE.BufferAttribute(oCol,3)); oGeo.setAttribute('aAux', new THREE.BufferAttribute(oAux,3)); oGeo.setAttribute('aAux2', new THREE.BufferAttribute(oAux2,3)); oGeo.setAttribute('normal', new THREE.BufferAttribute(oNrm,3));
+oGeo.setIndex(landGeo.index);
+const oMat = landMat.clone(); oMat.uniforms = Object.assign({}, landMat.uniforms, { uObs:{value:new THREE.Vector3()}, uQ:{value:new THREE.Vector2()}, uFade:{value:0}, uSign:{value:-1} });
+const oldMesh = new THREE.Mesh(oGeo, oMat); oldMesh.frustumCulled = false; oldMesh.visible = false;
+landMesh.add(oldMesh);
+let landFade = 1, landOffX = 0, landOffY = 0, landOffZ = 0;       // where the old ground's middle sits in the new ground's frame
+function landFadeStep(dt){
+  if(landFade >= 1){ if(oldMesh.visible){ oldMesh.visible = false; landMat.uniforms.uFade.value = 1; } return; }
+  landFade = Math.min(1, landFade + dt/0.9);
+  landMat.uniforms.uFade.value = landFade; oMat.uniforms.uFade.value = landFade;
+  if(landFade >= 1){ oldMesh.visible = false; landMat.uniforms.uFade.value = 1; }
+}
+function landJobFinish(job, skipHor, fade){     // swap the finished ground in
+  if(fade){
+    oPos.set(landPos); oCol.set(landCol); oAux.set(landAux); oAux2.set(landAux2); oNrm.set(landGeo.attributes.normal.array);
+    for(const k of ['position','aCol','aAux','aAux2','normal']) oGeo.attributes[k].needsUpdate = true;
+    oMat.uniforms.uQ.value.set(landQx, landQz);
+    landOffX = -job.cx; landOffY = landHC - job.hC; landOffZ = -job.cz;
+  }
+  landPos.set(jobPos); landCol.set(jobCol); landAux.set(jobAux); landAux2.set(jobAux2);
+  landGeo.attributes.position.needsUpdate = true; landGeo.attributes.aCol.needsUpdate = true; landGeo.attributes.aAux.needsUpdate = true; landGeo.attributes.aAux2.needsUpdate = true;
   landGeo.computeVertexNormals();
-  landMat.uniforms.uPal.value = kind;
+  landMat.uniforms.uPal.value = job.kind;
+  landHC = job.hC; landQx = job.qx; landQz = job.qz; landMat.uniforms.uQ.value.set(landQx, landQz);
+  if(skipHor){ landHorOn = false; landHorDirty = true; } else landSkyline();
+  setupPlumes(job.kind, job.R, job.ox, job.oz, job.hC);
+  landFade = 1; oldMesh.visible = false; landMat.uniforms.uFade.value = 1;
+  if(fade){ landFade = 0; oldMesh.visible = true; landMat.uniforms.uFade.value = 0; oMat.uniforms.uFade.value = 0; }
+}
+function buildLand(b, lat, lon){ landQx = landQz = 0; const job = landJobStart(b, lat, lon); landJobRun(job, 1e9); landJobFinish(job, false); }
+// Io only: the volcanic mountain always erupts, and so does the nearest active volcano that is within reach
+function setupPlumes(kind, R, ox, oz, hC){
+  plumes.forEach(p => p.visible = false);
+  return;   // Io's eruption plumes are switched off
+  const srcs = [{v:IO_HERO, v0:330, alpha:0.10}];
+  let best = null, bd = 1e12; const ci = Math.floor(ox/IO_C), cj = Math.floor(oz/IO_C);
+  for(let di=-2; di<=2; di++) for(let dj=-2; dj<=2; dj++){
+    const v = ioCell(ci+di, cj+dj); if(!v || !v.active || v.type === 2) continue;
+    const dd = Math.hypot(v.cx-ox, v.cz-oz); if(dd < bd && dd < 230000 && Math.hypot(v.cx-IO_HERO.cx, v.cz-IO_HERO.cz) > 60000){ bd = dd; best = v; }
+  }
+  if(best) srcs.push({v:best, v0:250, alpha:0.08});
+  srcs.forEach((s, k) => {
+    const p = plumes[k], u = p.material.uniforms, x = s.v.cx-ox, z = s.v.cz-oz, r = Math.hypot(x, z);
+    const y = landSample(0, s.v.cx, s.v.cz, r) - hC + (Math.sqrt(Math.max(0, R*R - r*r)) - R);
+    u.uVent.value.set(x, y, z);
+    u.uUp.value.set(x, y+R, z).normalize();                                                   // straight up at the vent: the moon is round
+    u.uE1.value.crossVectors(Math.abs(u.uUp.value.z) < 0.9 ? new THREE.Vector3(0,0,1) : new THREE.Vector3(1,0,0), u.uUp.value).normalize();
+    u.uE2.value.crossVectors(u.uUp.value, u.uE1.value).normalize();
+    u.uV0.value = s.v0; u.uAlpha.value = s.alpha; p.visible = true;
+  });
 }
 const sfBasis = new THREE.Matrix4();
 function landFrame(b){       // place the ground patch under the camera and light it
-  const key = b.name + '|' + surf.lat.toFixed(2) + '|' + surf.lon.toFixed(2);
+  const key = b.name + '|' + surf.lat.toFixed(5) + '|' + surf.lon.toFixed(5);
   if(key !== landKey){
     const now = performance.now();
     if(landKey.split('|')[0] !== b.name || now - landBuilt > 70){ landKey = key; landBuilt = now; buildLand(b, surf.lat, surf.lon); }
   }
   landMesh.visible = true;
-  landMesh.position.copy(sfN).multiplyScalar(-WALK_H);
+  landFadeStep(frameDt);
+  // you may have walked away from the spot the mesh was built around (surf.wx east, surf.wz south, in metres) and may be in the air (surf.jy): slide the ground under the camera
+  const gy = walkGround(b), eyeY = gy + surf.jy;
+  landMesh.position.copy(sfN).multiplyScalar(-(WALK_H + eyeY*1e-6)).addScaledVector(sfE, -surf.wx*1e-6).addScaledVector(sfT, surf.wz*1e-6);
+  landMat.uniforms.uObs.value.set(surf.wx, eyeY + 1.7, surf.wz);
+  if(oldMesh.visible){ oldMesh.position.set(landOffX, landOffY, landOffZ); oMat.uniforms.uObs.value.set(surf.wx - landOffX, eyeY + 1.7 - landOffY, surf.wz - landOffZ); }
   landMesh.quaternion.setFromRotationMatrix(sfBasis.makeBasis(sfE, sfN, sfS.copy(sfT).negate()));
   const u = landMat.uniforms;
   u.uSun.value.set(sunDir.dot(sfE), sunDir.dot(sfN), -sunDir.dot(sfT));
@@ -2025,7 +2448,75 @@ function landFrame(b){       // place the ground patch under the camera and ligh
   const phase = 0.5*(1 - sunDir.dot(sfD)), ang = RJ_U/dist;      // how much of Jupiter is lit, and how big it looks
   u.uJupK.value = Math.min(0.12, 1.6*ang*ang*phase);
   u.uEcl.value = b.ecl;
+  // Daylight eases in and out over about a second of real time. Jupiter's shadow swallows the Sun in a few minutes, so at fast time speeds
+  // an eclipse would otherwise snap the ground from full daylight to black. (A sunset already fades by itself: the light follows the Sun's height.)
+  const T = b.ecl*smooth(-0.03, -0.005, sunDir.dot(sfN));
+  surf.rise = surf.rise == null ? T : surf.rise + (T - surf.rise)*(1 - Math.exp(-frameDt/1.2));
+  u.uRise.value = surf.rise;
+  u.uTime.value = performance.now()/1000;
+  if(b.name === 'IO') for(const p of plumes){ if(!p.visible) continue; const pu = p.material.uniforms; pu.uTime.value = u.uTime.value; pu.uVH.value = renderer.domElement.height; pu.uLight.value = 0.2 + 0.8*surf.rise; }
 }
+
+// ---------------- walking: WASD to walk, Space to jump, Shift to run (Shift + Space jumps high) ----------------
+const walkKeys = {};
+const MOON_G = {IO:1.796, EUROPA:1.314, GANYMEDE:1.428, CALLISTO:1.235};          // surface gravity, m/s²
+const WALK_SPEED = 4.0, RUN_SPEED = 14.0;                                          // metres per second
+function groundAt(wx, wz){      // height of the ground at a point (metres east, south of the mesh centre), read from the mesh that is drawn, so nothing sinks into it
+  const r = Math.hypot(wx, wz);
+  const f = r <= 3 ? 0 : Math.min(L_NR-1.001, (L_NR-1)*Math.pow((r-3)/L_RMAX, 1/3.4));
+  const i0 = Math.min(L_NR-2, Math.floor(f)), t = f - i0;
+  let a = Math.atan2(wz, wx); if(a < 0) a += TWO_PI;
+  const jf = a/TWO_PI*L_NS, j0 = Math.floor(jf)%L_NS, j1 = (j0+1)%L_NS, u = jf - Math.floor(jf);
+  const H = (i, j) => landPos[(i*L_NS+j)*3+1];
+  const h0 = H(i0, j0)*(1-u) + H(i0, j1)*u, h1 = H(i0+1, j0)*(1-u) + H(i0+1, j1)*u;
+  return h0*(1-t) + h1*t + 0.25;
+}
+function walkGround(b){ return groundAt(surf.wx, surf.wz); }
+
+function walkReset(){ surf.job = null; surf.wx = surf.wz = surf.jy = surf.vx = surf.vy = surf.vz = 0; }
+function walkStep(b, dt){
+  if(surf.wx == null) walkReset();
+  {
+    const k = walkKeys, run = !!(k.ShiftLeft || k.ShiftRight);
+    const fw = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), rt = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+    const sy = Math.sin(surf.yaw), cy = Math.cos(surf.yaw);
+    let dx = fw*sy + rt*cy, dz = -fw*cy + rt*sy; const n = Math.hypot(dx, dz); if(n > 0){ dx /= n; dz /= n; }
+    const grounded = surf.jy <= 0 && surf.vy <= 0, speed = run ? RUN_SPEED : WALK_SPEED;
+    if(grounded){ const a = 1 - Math.exp(-dt*9); surf.vx += (dx*speed - surf.vx)*a; surf.vz += (dz*speed - surf.vz)*a; }
+    else if(n > 0){ const a = 1 - Math.exp(-dt*0.9); surf.vx += (dx*speed - surf.vx)*a; surf.vz += (dz*speed - surf.vz)*a; }   // a little steering in the air
+    if(k.Space && grounded && !walkKeys.jumpHeld){ surf.vy = run ? 10 : 3.2; walkKeys.jumpHeld = true; }
+    if(!k.Space) walkKeys.jumpHeld = false;
+    const g = MOON_G[b.name] || 1.5;
+    if(!grounded){ surf.vy -= g*dt; surf.jy += surf.vy*dt; if(surf.jy <= 0){ surf.jy = 0; surf.vy = 0; } }
+    else if(surf.vy > 0){ surf.jy += surf.vy*dt; surf.vy -= g*dt; }
+    surf.wx += surf.vx*dt; surf.wz += surf.vz*dt;
+  }
+  const thr = 60;
+  if(!surf.job && landFade >= 1 && Math.hypot(surf.wx, surf.wz) > thr){        // you have moved off the middle of the ground: start building new ground around where you are now
+    const R = b.rad*1e6, cl = Math.max(0.02, Math.cos(surf.lat*DEG));
+    const lat = Math.max(-89, Math.min(89, surf.lat - surf.wz/R/DEG));
+    let lon = surf.lon + surf.wx/(R*cl)/DEG; if(lon > 180) lon -= 360; else if(lon < -180) lon += 360;
+    surf.job = landJobStart(b, lat, lon, surf.wx, surf.wz);
+  }
+  if(surf.job){
+    if(landJobRun(surf.job, Math.hypot(surf.wx - surf.job.cx, surf.wz - surf.job.cz) > 250 || Math.hypot(surf.wx, surf.wz) > 2.5*thr ? 14 : 5)){          // done: swap it in, and re-express where you are relative to the new centre (you have moved on meanwhile)
+      const job = surf.job; surf.job = null;
+      landJobFinish(job, false, true);
+      surf.lat = job.lat; surf.lon = job.lon; surf.wx -= job.cx; surf.wz -= job.cz;
+      landKey = b.name + '|' + surf.lat.toFixed(5) + '|' + surf.lon.toFixed(5); landBuilt = performance.now();
+      setObserverUI();
+    }
+  }
+}
+window.addEventListener('keydown', e=>{
+  if(!surf || !surf.land) return;
+  if(e.target && (e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.target.tagName === 'SELECT')) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' || e.code === 'ShiftLeft' || e.code === 'ShiftRight'){ walkKeys[e.code] = true; }
+  else if(e.code === 'Space'){ e.preventDefault(); walkKeys.Space = true; }
+});
+window.addEventListener('keyup', e=>{ if(e.code in walkKeys || e.code === 'Space') walkKeys[e.code] = false; });
+window.addEventListener('blur', ()=>{ for(const c in walkKeys) walkKeys[c] = false; });
 
 // ---------------- where you stand: a latitude and longitude on a moon, or on Jupiter's cloud tops ----------------
 function surfFrame(){
@@ -2054,7 +2545,7 @@ function surfaceCamera(){
   camera.lookAt(sfDir.x, sfDir.y, sfDir.z);
   const nearP = land ? 2e-7 : Math.max(1e-8, b.rad*2e-4);
   if(Math.abs(camera.near-nearP) > nearP*0.02 || camera.far < 4e6){ camera.near = nearP; camera.far = 6e6; camera.updateProjectionMatrix(); }
-  if(land) landFrame(b); else landMesh.visible = false;
+  if(land){ walkStep(b, frameDt); landFrame(b); } else landMesh.visible = false;
   camera.updateMatrixWorld();
 }
 const ZERO3 = new THREE.Vector3();
@@ -2070,6 +2561,7 @@ function faceJupiter(){
   if(surf.b === jupiter){ surf.yaw = Math.PI/2; surf.pitch = 0.45; return; }       // on Jupiter: look east, where the moons come up
   surfFrame(); sfD.copy(surf.b.wp).negate().normalize();
   surf.yaw = Math.atan2(sfD.dot(sfRight), sfD.dot(sfFwd)); surf.pitch = Math.max(-0.2, Math.min(1.5, Math.asin(clampN(sfD.dot(sfN)))));
+  if(LAND_KIND[surf.b.name] !== undefined) surf.pitch = Math.min(surf.pitch, 0.30);       // keep the horizon and some ground in view, with Jupiter still above it
 }
 function updateSurfCap(){
   const b = surf.b, la = Math.round(surf.lat), lo = Math.round(surf.lon);
@@ -2082,7 +2574,7 @@ function updateSurfCap(){
   }
   surfFrame(); sfD.copy(b.wp).negate().normalize();
   const alt = Math.asin(clampN(sfD.dot(sfN)))/DEG;
-  surfCap.innerHTML = '<div class="tg">STANDING ON</div><h3>'+b.name+'</h3><p>'+place+' · '+(alt > 0.5 ? 'JUPITER STANDS '+Math.round(alt)+'° ABOVE THE HORIZON' : alt < -0.5 ? 'JUPITER IS BELOW THE HORIZON · THIS IS THE FAR SIDE' : 'JUPITER SITS ON THE HORIZON')+'</p><small>DRAG TO LOOK · SCROLL TO ZOOM · ESC TO LEAVE</small>';
+  surfCap.innerHTML = '<div class="tg">STANDING ON</div><h3>'+b.name+'</h3><p>'+place+' · '+(alt > 0.5 ? 'JUPITER STANDS '+Math.round(alt)+'° ABOVE THE HORIZON' : alt < -0.5 ? 'JUPITER IS BELOW THE HORIZON · THIS IS THE FAR SIDE' : 'JUPITER SITS ON THE HORIZON')+'</p><small>'+(LAND_KIND[b.name] !== undefined ? 'WASD WALK · SPACE JUMP · SHIFT RUN / HIGH JUMP · ' : 'DRAG TO LOOK · SCROLL TO ZOOM · ')+'ESC LEAVE</small>';
 }
 function setObserverUI(){ surfLat.value = surf.lat; surfLon.value = surf.lon; updateSurfCap(); }
 function enterSurface(b){
@@ -2090,6 +2582,8 @@ function enterSurface(b){
   const fromTour = !surf;
   if(!surf){ surf = {b, lat:0, lon:0, yaw:0, pitch:0, fov0:camera.fov}; }
   else surf.b = b;
+  surf.rise = null;
+  walkReset();
   if(b === jupiter){ surf.lat = 0; surf.lon = 0; } else { surf.lat = 0; surf.lon = 55; }       // a moon starts with Jupiter 35 degrees up in the sky
   landKey = ''; find = null; surfFind.value = '';
   document.body.classList.add('surf');
@@ -2111,8 +2605,8 @@ function exitSurface(quiet){
 }
 $('btn-exit-surf').addEventListener('click', ()=>exitSurface());
 $('surf-face').addEventListener('click', ()=>{ if(surf){ find = null; surfFind.value = ''; faceJupiter(); } });
-surfLat.addEventListener('input', ()=>{ if(surf){ surf.lat = +surfLat.value; find = null; updateSurfCap(); } });
-surfLon.addEventListener('input', ()=>{ if(surf){ surf.lon = +surfLon.value; find = null; updateSurfCap(); } });
+surfLat.addEventListener('input', ()=>{ if(surf){ walkReset(); surf.lat = +surfLat.value; find = null; updateSurfCap(); } });
+surfLon.addEventListener('input', ()=>{ if(surf){ walkReset(); surf.lon = +surfLon.value; find = null; updateSurfCap(); } });
 surfGoto.addEventListener('change', ()=>{ const b = surfGoto.value === 'JUPITER' ? jupiter : moonByName[surfGoto.value]; if(b && surf){ enterSurface(b); } });
 
 // ---------------- LOOK AT: point at a moon or Jupiter, and travel to where it is above the horizon if it is not ----------------
@@ -2138,7 +2632,7 @@ function updateFind(){
   if(find.trav){
     const T = find.trav, t = Math.min(1, (performance.now()-T.t0)/2300), e = -(Math.cos(Math.PI*t)-1)/2, a = T.ang*e, sa = Math.sin(T.ang);
     if(sa < 1e-6) fO.copy(T.P); else fO.copy(T.O).multiplyScalar(Math.sin(T.ang-a)/sa).addScaledVector(T.P, Math.sin(a)/sa);
-    surf.lat = Math.max(-89.5, Math.min(89.5, Math.asin(clampN(fO.y))/DEG)); surf.lon = Math.atan2(-fO.z, fO.x)/DEG;
+    walkReset(); surf.lat = Math.max(-89.5, Math.min(89.5, Math.asin(clampN(fO.y))/DEG)); surf.lon = Math.atan2(-fO.z, fO.x)/DEG;
     surfLat.value = surf.lat; surfLon.value = surf.lon; updateSurfCap();
     const ar = aimAt(); surf.yaw = ar.az; surf.pitch = Math.max(0.03, ar.el);
     if(t >= 1) find.trav = null;
@@ -2177,6 +2671,20 @@ function updateScreenSpace(){
       tmpA.copy(camera.position).sub(_jc);
       const bq = tmpA.dot(_dv), cq = tmpA.lengthSq() - RJ_U*RJ_U*0.99, disc = bq*bq - cq;
       if(disc > 0){ const t = -bq - Math.sqrt(disc); if(t > 0 && t < L) b.hid = true; }
+      // standing on a moon: anything below that moon's horizon is out of sight. The dots and names are drawn over the scene, so hide them explicitly
+      if(!b.hid && surf && surf.b !== jupiter && b !== surf.b){
+        const dd = _rel.length();
+        if(dd > 0 && _rel.dot(sfN)/dd < -Math.min(0.02, b.rad/dd)) b.hid = true;
+        else if(landHorOn && landMesh.visible && !(surf.jy > 3) && Math.hypot(surf.wx||0, surf.wz||0) < 40){
+          // behind the hills? compare the moon's height in the sky with the skyline of the ground drawn in that direction
+          tmpA.copy(_rel).sub(camera.position); const vl = tmpA.length();
+          if(vl > 0){
+            const el = Math.asin(clampN(tmpA.dot(sfN)/vl)); let az = Math.atan2(-tmpA.dot(sfT), tmpA.dot(sfE)); if(az < 0) az += TWO_PI;
+            const f = az/TWO_PI*L_NS, j0 = Math.floor(f)%L_NS, j1 = (j0+1)%L_NS, w = f - Math.floor(f), hor = landHor[j0]*(1-w) + landHor[j1]*w;
+            if(el < hor - Math.min(0.02, b.rad/vl)) b.hid = true;
+          }
+        }
+      }
     }
     // in front of the camera? (behind the camera projects to a mirrored point)
     tmpB.copy(_rel).sub(camera.position);
@@ -2259,7 +2767,7 @@ window.addEventListener('keydown', e=>{
   if(e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
   if(k === 'Escape'){ if(creditsBox.classList.contains('show')) creditsBox.classList.remove('show'); else if(tour.active) closeTour(); else if(surf) exitSurface(); else if(locked) deselect(); }
-  else if(k === ' '){ e.preventDefault(); togglePause(); }
+  else if(k === ' '){ e.preventDefault(); if(!(surf && surf.land)) togglePause(); }
   else if(k === 'r' || k === 'R') setReverse(timeDir > 0);
   else if(k === 'h' || k === 'H') toggleHud();
   else if(k === 'o' || k === 'O'){ orbitMode = (orbitMode+1)%3; setHighlight(locked); }
@@ -2302,6 +2810,7 @@ function animate(){
   if(!surf && orbitMode < 2){ for(const m of moons){ if(orbitMode===0 || m===locked || m===follow) updateOrbitLine(m); } }
   starGroup.position.copy(camera.position);
   starGroup.scale.setScalar(Math.max(1, camera.near*3/2800));
+  jupTime.value = performance.now()/1000;
   updateSun();
   // up to 8 moons throw shadows on Jupiter's clouds
   for(let i=0;i<8;i++){ const m = moons[i]; occ[i].set(m.mesh.position.x, m.mesh.position.y, m.mesh.position.z, m.rad); }
@@ -2344,7 +2853,7 @@ window.addEventListener('resize', ()=>{
     const ld = $('loading'); ld.style.transition = 'opacity .4s'; ld.style.opacity = '0';
     setTimeout(()=>ld.remove(), 450);
   }, 500);
-  window.__sim = {info(){ if(!surf) return null; const b=surf.b; surfFrame(); sfD.copy(b.wp).negate(); const d=sfD.length(); sfD.multiplyScalar(1/d); return {distKm:d*1000, angDiamDeg:2*Math.atan(RJ_U/d)/DEG, altDeg:Math.asin(sfD.dot(sfN))/DEG, phasePct:100*0.5*(1-sunDir.dot(sfD)), sunAltDeg:Math.asin(sunDir.dot(sfN))/DEG, fov:camera.fov, h:innerHeight}; }, setView(y,p){ if(surf){ surf.yaw=y; surf.pitch=p; } }, setLL(a,o){ if(surf){ surf.lat=a; surf.lon=o; } }, setCam(r,ph,th){ targetRadius=camRadius=r; targetPhi=camPhi=ph; if(th!=null) targetTheta=camTheta=th; }, lookSun(){ if(!surf) return; surfFrame(); surf.yaw = Math.atan2(sunDir.dot(sfRight), sunDir.dot(sfFwd)); surf.pitch = Math.asin(Math.max(-1,Math.min(1,sunDir.dot(sfN)))); },
+  window.__sim = {walkState(){ return surf ? {wx:surf.wx,wz:surf.wz,jy:surf.jy,lat:surf.lat,lon:surf.lon,gy:groundAt(surf.wx,surf.wz),qx:landQx,qz:landQz,hc:landHC} : null; }, info(){ if(!surf) return null; const b=surf.b; surfFrame(); sfD.copy(b.wp).negate(); const d=sfD.length(); sfD.multiplyScalar(1/d); return {distKm:d*1000, angDiamDeg:2*Math.atan(RJ_U/d)/DEG, altDeg:Math.asin(sfD.dot(sfN))/DEG, phasePct:100*0.5*(1-sunDir.dot(sfD)), sunAltDeg:Math.asin(sunDir.dot(sfN))/DEG, fov:camera.fov, h:innerHeight}; }, setView(y,p){ if(surf){ surf.yaw=y; surf.pitch=p; } }, setLL(a,o){ if(surf){ surf.lat=a; surf.lon=o; } }, setCam(r,ph,th){ targetRadius=camRadius=r; targetPhi=camPhi=ph; if(th!=null) targetTheta=camTheta=th; }, lookSun(){ if(!surf) return; surfFrame(); surf.yaw = Math.atan2(sunDir.dot(sfRight), sunDir.dot(sfFwd)); surf.pitch = Math.asin(Math.max(-1,Math.min(1,sunDir.dot(sfN)))); },
     focusSun(){ follow=null; deselect(true); camFocus.copy(sunDir).multiplyScalar(jupSunAU*AU_U); targetRadius=camRadius=4000; }, moons, bodies, selectBody, get camRadius(){return camRadius;}, enterSurface, exitSurface, setSimJD, get simJD(){return simJD;}};
 })();
 
