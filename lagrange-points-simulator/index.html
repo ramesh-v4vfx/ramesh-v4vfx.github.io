@@ -10,7 +10,7 @@
 
 <title>Lagrange Point Visualizer — L1 to L5 Orbital Simulator | rameshverse</title>
 
-<link rel="canonical" href="https://rameshverse.com/lagrange-points-simulator">
+<link rel="canonical" href="https://rameshverse.com/lagrange-points-simulator/">
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
@@ -183,6 +183,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-vi
         <button class="tb-btn" id="playBtn" type="button">PAUSE</button>
         <button class="tb-btn" id="reBtn" type="button">RE-RELEASE</button>
         <button class="tb-btn" id="frameBtn" type="button">FRAME: ROTATING</button>
+        <button class="tb-btn" id="copyBtn" type="button" title="Copy a link that opens this system, point and frame">COPY LINK</button>
       </div>
 
       <div class="hint">
@@ -534,14 +535,14 @@ function placeTest(key, opts){
   lastPlace = { kind:'lp', key };
   setActiveButton(key);
   setStatus('TRACKING', 'test mass released near '+key+' with a small perturbation.');
-  refreshNote(); updateHash();
+  refreshNote();
 }
 function placeAt(xr, yr){
   newTest({ kind:'free', key:null, x:xr, y:yr, eps:0, ref:{x:xr, y:yr}, thresh:Infinity });
   lastPlace = { kind:'free', x:xr, y:yr };
   setActiveButton(null);
   setStatus('TRACKING', 'free-drop test mass released at rest in the rotating frame at ('+xr.toFixed(4)+', '+yr.toFixed(4)+').');
-  refreshNote(); updateHash();
+  refreshNote();
 }
 function clearTest(){
   test = null; lastPlace = null;
@@ -550,7 +551,7 @@ function clearTest(){
   $('stateLbl').textContent = 'NO TEST MASS';
   ['driftV','timeV','jacV','dcV'].forEach(id => $(id).textContent = '--');
   ['driftS','timeS','jacS'].forEach(id => $(id).textContent = '');
-  refreshNote(); updateHash();
+  refreshNote();
 }
 function rerelease(){
   if(!lastPlace){ return; }
@@ -568,7 +569,6 @@ function setFrame(f){
   $('frameBtn').textContent = 'FRAME: ' + (f === 'rot' ? 'ROTATING' : 'INERTIAL');
   $('frameBtn').classList.toggle('on', f !== 'rot');
   $('frameLbl').textContent = f === 'rot' ? 'ROTATING FRAME — EFFECTIVE POTENTIAL' : 'INERTIAL FRAME — BARYCENTRIC';
-  updateHash();
 }
 
 /* ============================================================
@@ -641,15 +641,60 @@ document.addEventListener('keydown', ev => {
 });
 
 /* ---------- shareable URL state ---------- */
-function updateHash(){
-  try{
-    const p = new URLSearchParams();
-    if(presetKey !== 'custom') p.set('system', presetKey); else p.set('mu', mu.toPrecision(4));
-    if(test && test.kind === 'lp') p.set('point', test.key);
-    if(frameMode !== 'rot') p.set('frame', 'inertial');
-    history.replaceState(null, '', '#'+p.toString());
-  }catch(e){}
+// The page never changes its own URL while running: every history.replaceState() can be counted
+// as a page view by Cloudflare's soft-navigation tracking. A link is built only when the user
+// presses COPY LINK, and readHash() still opens shared links (#system=...&point=...&frame=...).
+function buildHash(){
+  const p = new URLSearchParams();
+  if(presetKey !== 'custom') p.set('system', presetKey); else p.set('mu', mu.toPrecision(4));
+  if(test && test.kind === 'lp') p.set('point', test.key);
+  if(frameMode !== 'rot') p.set('frame', 'inertial');
+  return p.toString();
 }
+function shareUrl(){
+  return location.origin + location.pathname + '#' + buildHash();
+}
+
+// Fallback for browsers or contexts without the async Clipboard API.
+function copyWithTextarea(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+let copyResetTimer = null;
+function flashCopyBtn(text){
+  const btn = $('copyBtn');
+  btn.textContent = text;
+  btn.classList.add('on');
+  if(copyResetTimer) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    btn.textContent = 'COPY LINK';
+    btn.classList.remove('on');
+  }, 1600);
+}
+
+function copyLink(){
+  const url = shareUrl();
+  // The status line is rewritten ~10x/s by the telemetry, so success is shown on the button itself.
+  const done = () => flashCopyBtn('LINK COPIED ✓');
+  // Last resort: show the link in a box the user can copy from by hand.
+  const fail = () => { window.prompt('Copy this link:', url); };
+  if(navigator.clipboard && window.isSecureContext){
+    navigator.clipboard.writeText(url).then(done, () => (copyWithTextarea(url) ? done() : fail()));
+  } else {
+    copyWithTextarea(url) ? done() : fail();
+  }
+}
+$('copyBtn').addEventListener('click', copyLink);
 function readHash(){
   try{
     const p = new URLSearchParams(location.hash.slice(1));
@@ -932,7 +977,7 @@ requestAnimationFrame(frame);
 <script src="/tools-data.js"></script>
 <script src="/related-modules.js"></script>
 
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
 
 </body>
 </html>
