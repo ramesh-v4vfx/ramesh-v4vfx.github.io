@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<!--
+Didymos Moon Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<script src="/libraries/sky-stars.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Fly around the asteroid Didymos and its moon Dimorphos in 3D, drawn fully to scale: the real shapes and orbit, the change NASA’s DART spacecraft made to it in 2022, eclipses, and the view from the ground on both.">
+
+<title>Didymos Moon Simulator – 3D Model of Didymos and Dimorphos (DART) | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/didymos-moon-simulator">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Space Mono',monospace;
+    overflow:hidden;
+    height:100%;
+    width:100%;
+  }
+  #canvas-wrap{position:fixed;inset:0;touch-action:none;cursor:grab;}
+  #canvas-wrap.dragging{cursor:grabbing;}
+  canvas{display:block;touch-action:none;}
+
+  /* scanlines */
+  #scanlines{
+    position:fixed;inset:0;pointer-events:none;z-index:50;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.02) 0px,
+      rgba(255,255,255,0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode:overlay;
+  }
+  #vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:49;
+    box-shadow: inset 0 0 180px rgba(0,0,0,0.85);
+  }
+
+  /* corner brackets */
+  .corner{
+    position:fixed;width:26px;height:26px;border:2px solid var(--red);
+    z-index:60;pointer-events:none;opacity:.85;
+  }
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* top hud bar */
+  #topbar{
+    position:fixed;top:0;left:0;right:0;z-index:55;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:18px 40px;
+    pointer-events:none;
+  }
+  #logo{
+    font-weight:400;font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;
+    text-decoration:none;pointer-events:auto;cursor:pointer;
+    transition:.15s;
+  }
+  #logo:hover{color:var(--text);opacity:1;}
+  #clock{
+    font-size:12px;color:var(--dim);letter-spacing:2px;
+  }
+  /* paused: the date readout turns red and says so */
+  #clock.paused{color:var(--red);text-shadow:0 0 8px var(--red-dim);}
+
+  /* top HUD: one row of the Sun + planets, a search drawer for everything else, and a moons row that only appears when it is relevant */
+  body.has-panel #top-controls{padding-right:410px;}
+  #top-controls{
+  transition:padding .25s ease;
+    position:fixed;top:52px;left:0;right:0;z-index:56;
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+    pointer-events:none;
+    padding:0 14px;
+  }
+  .body-row{
+    display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;
+    max-width:100%;
+    pointer-events:auto;
+    padding-bottom:2px;
+    scrollbar-width:thin;
+  }
+  .body-row::-webkit-scrollbar{height:3px;}
+  .body-row::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .body-row .btn{padding:8px 11px;font-size:10.5px;}
+  .body-row .row-tag{font-size:9px;letter-spacing:2px;color:var(--dim);opacity:.85;padding-right:2px;white-space:nowrap;flex:none;}
+  #moons-row{display:none;}
+  #moons-row.show{display:flex;}
+  #moons-row .btn{font-size:10px;padding:6px 9px;}
+  #moons-row .btn.k-moon{border-color:var(--c);}
+  #moons-row .row-tag{color:#82FFE0;opacity:.9;}
+  .btn.moon{border-color:rgba(255,255,255,.18);}
+  #planet-buttons{display:contents;}
+  .btn{
+    background:rgba(5,6,8,.55);
+    border:1px solid var(--dim);
+    color:var(--text);
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    letter-spacing:1px;
+    padding:8px 12px;
+    cursor:pointer;
+    transition:.15s;
+    white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour,#surf-tour{border-color:#4fd8ff;color:#4fd8ff;}
+  #btn-tour:hover,#surf-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+  #btn-reset:hover{box-shadow:0 0 10px var(--red-dim);}
+
+  /* every body on screen at once (about three rows), colour-coded by kind */
+  #bodies-row{flex-wrap:wrap;justify-content:center;overflow:visible;max-width:min(940px,100%);row-gap:6px;}
+  .btn.k-star{--c:#ffb347;}
+  .btn.k-planet{--c:#6fd3ff;}
+  .btn.k-dwarf{--c:#b69cff;}
+  .btn.k-distant{--c:#C8F542;}
+  .btn.k-craft{--c:#ff8fcf;}
+  .btn.k-moon{--c:#82FFE0;}
+  .body-btn[class*="k-"]{color:var(--c);border-color:color-mix(in srgb, var(--c) 55%, transparent);}
+  .body-btn[class*="k-"]:hover{border-color:var(--c);color:#fff;box-shadow:0 0 8px color-mix(in srgb, var(--c) 50%, transparent);}
+  .body-btn[class*="k-"].active{background:var(--c);border-color:var(--c);color:#050608;box-shadow:0 0 10px color-mix(in srgb, var(--c) 60%, transparent);}
+  #cat-row{flex-wrap:wrap;justify-content:center;overflow:visible;}
+  #cat-open-row{display:none;flex-wrap:wrap;justify-content:center;overflow:visible;row-gap:6px;max-width:min(940px,100%);}
+  #cat-open-row.show{display:flex;}
+  .cat-btn{color:var(--c);border-color:color-mix(in srgb, var(--c) 55%, transparent);border-style:dashed;}
+  .cat-btn .n{opacity:.6;}
+  .cat-btn .car{display:inline-block;transition:transform .15s;}
+  .cat-btn:hover{border-color:var(--c);color:#fff;}
+  .cat-btn.active{color:var(--c);border-style:solid;border-color:var(--c);background:color-mix(in srgb, var(--c) 18%, transparent);}
+  .cat-btn.active .car{transform:rotate(180deg);}
+
+  /* bottom dock: time controls + view controls */
+  #dock{
+    position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;
+    display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;
+    width:max-content;max-width:calc(100vw - 24px);
+    transition:opacity .5s;
+  }
+  .dock-group{
+    display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;
+    background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;
+    backdrop-filter:blur(6px);
+  }
+  #dock-toggle{display:none;}
+  #speedwrap{flex:0 0 auto;max-width:100%;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:700;color:var(--text);letter-spacing:2px;padding:4px 12px;border:1px solid var(--red-dim);background:rgba(255,43,43,.07);box-shadow:0 0 12px rgba(255,43,43,.18);}
+  #speed{-webkit-appearance:none;width:240px;height:4px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  #speed::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;background:var(--red);cursor:pointer;box-shadow:0 0 10px var(--red);}
+  /* Firefox: same red square thumb and thin track as the other browsers */
+  #speed::-moz-range-thumb{width:20px;height:20px;background:var(--red);border:none;border-radius:0;cursor:pointer;box-shadow:0 0 6px var(--red);}
+  #speed::-moz-range-track{height:4px;background:linear-gradient(90deg,var(--red-dim),var(--red));}
+  #speed-val{min-width:112px;color:#fff;font-size:12.5px;letter-spacing:1px;text-shadow:0 0 8px rgba(255,43,43,.6);}
+  #date-input{
+    background:transparent;border:1px solid var(--dim);color:var(--text);
+    font-family:inherit;font-size:11px;padding:7px 8px;letter-spacing:1px;color-scheme:dark;
+  }
+  #date-input:hover,#date-input:focus{border-color:var(--red);outline:none;}
+
+  /* info panel: Terminator-style target readout */
+  #panel{
+    --c:#6fd3ff;
+    position:fixed;top:52px;right:20px;width:366px;max-height:calc(100vh - 168px);
+    display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);
+    border:1px solid var(--red-dim);
+    box-shadow:0 0 24px rgba(255,43,43,.10), inset 0 0 40px rgba(255,43,43,.05);
+    z-index:58;
+    opacity:0;
+    transform:translateX(20px);
+    pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+    backdrop-filter:blur(8px);
+  }
+  #panel.show{opacity:1;transform:translateX(0);pointer-events:auto;}
+  /* corner brackets + faint scan lines + a slow sweep */
+  #panel::before{
+    content:'';position:absolute;inset:0;pointer-events:none;z-index:3;
+    background:
+      linear-gradient(var(--red),var(--red)) top left/14px 2px no-repeat,
+      linear-gradient(var(--red),var(--red)) top left/2px 14px no-repeat,
+      linear-gradient(var(--red),var(--red)) top right/14px 2px no-repeat,
+      linear-gradient(var(--red),var(--red)) top right/2px 14px no-repeat,
+      linear-gradient(var(--red),var(--red)) bottom left/14px 2px no-repeat,
+      linear-gradient(var(--red),var(--red)) bottom left/2px 14px no-repeat,
+      linear-gradient(var(--red),var(--red)) bottom right/14px 2px no-repeat,
+      linear-gradient(var(--red),var(--red)) bottom right/2px 14px no-repeat;
+  }
+  #panel::after{
+    content:'';position:absolute;left:0;right:0;top:0;height:90px;pointer-events:none;z-index:2;
+    background:linear-gradient(180deg,transparent,rgba(255,43,43,.07),transparent);
+    animation:panelSweep 5s linear infinite;
+  }
+  @keyframes panelSweep{0%{transform:translateY(-100px);}100%{transform:translateY(520px);}}
+  #panel-head{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex:none;
+    padding:14px 16px 12px;border-bottom:1px solid var(--red-dim);
+    background:linear-gradient(90deg,rgba(255,43,43,.14),transparent 75%);
+  }
+  #panel-acq{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:3px;color:var(--red);opacity:.9;}
+  #panel-acq i{width:6px;height:6px;background:var(--red);box-shadow:0 0 8px var(--red);animation:acqBlink 1.1s steps(2,end) infinite;}
+  @keyframes acqBlink{50%{opacity:.15;}}
+  #panel-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;}
+  #panel-name{color:#fff;font-weight:700;font-size:21px;letter-spacing:3px;text-shadow:0 0 12px rgba(255,43,43,.45);line-height:1.15;}
+  #panel-tag{
+    display:inline-block;padding:2px 8px;font-size:9.5px;letter-spacing:2px;
+    color:var(--c);border:1px solid var(--c);background:color-mix(in srgb, var(--c) 12%, transparent);
+  }
+  #panel-close{cursor:pointer;color:var(--dim);font-size:15px;padding:2px 6px;flex:none;}
+  #panel-close:hover{color:var(--red);}
+  #panel-body{padding:4px 16px 16px;font-size:12px;line-height:1.5;overflow-y:auto;flex:1;position:relative;z-index:1;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;}
+  #panel-body::-webkit-scrollbar{width:4px;}
+  #panel-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .sec{display:flex;align-items:center;gap:10px;margin:16px 0 4px;font-size:9.5px;letter-spacing:3px;color:var(--red);}
+  .sec::before{content:'▸';font-size:9px;}
+  .sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--red-dim),transparent);}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid #ffffff0d;padding:6px 0;}
+  .row .k{color:var(--dim);letter-spacing:1.2px;font-size:10px;white-space:nowrap;}
+  .row .v{color:#f1f4f9;text-align:right;font-size:12px;letter-spacing:.2px;}
+  .row.live .v{color:#ffd9d9;text-shadow:0 0 8px rgba(255,43,43,.4);}
+  #panel-brief .sec{margin-top:14px;}
+  #panel-desc{
+    position:relative;margin-top:8px;padding:11px 12px 11px 16px;font-size:12px;color:#ffc9c9;line-height:1.75;
+    min-height:64px;letter-spacing:.3px;
+    border:1px solid var(--red-dim);border-left:3px solid var(--red);
+    background:linear-gradient(90deg,rgba(255,43,43,.12),rgba(255,43,43,.03));
+    text-shadow:0 0 6px rgba(255,43,43,.35);
+  }
+  #panel-desc::before{content:'> ';position:absolute;left:5px;top:11px;color:var(--red);}
+  #panel-desc .cur{display:inline-block;width:7px;height:12px;margin-left:2px;vertical-align:-1px;background:var(--red);box-shadow:0 0 8px var(--red);animation:acqBlink .8s steps(2,end) infinite;}
+  #panel-actions{position:sticky;bottom:0;z-index:2;margin-top:16px;padding-top:8px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,transparent,rgba(7,8,11,.95) 14px);}
+  #btn-fly,#btn-surf{
+    width:100%;padding:9px 10px;border-color:var(--red);color:var(--red);
+    letter-spacing:2px;font-size:11px;background:#1a090c;
+  }
+  #btn-fly span,#btn-surf span{font-size:9px;margin-right:6px;}
+  #btn-surf:hover{box-shadow:0 0 14px var(--red-dim);background:rgba(255,43,43,.16);color:#fff;}
+  #btn-fly:hover{box-shadow:0 0 14px var(--red-dim);background:rgba(255,43,43,.16);color:#fff;}
+
+  /* target reticle for locked planet - drawn via canvas overlay div */
+  #reticle{
+    position:fixed;width:52px;height:52px;z-index:57;pointer-events:none;
+    display:none;
+  }
+  #reticle::before,#reticle::after{
+    content:'';position:absolute;border:1px solid var(--red);
+  }
+  #reticle::before{inset:0;border-radius:50%;opacity:.6;}
+  #reticle::after{inset:12px;border-radius:50%;opacity:.9;}
+  #reticle .tick{position:absolute;background:var(--red);}
+  #reticle .tick.top{top:-10px;left:50%;width:1px;height:8px;transform:translateX(-50%);}
+  #reticle .tick.bot{bottom:-10px;left:50%;width:1px;height:8px;transform:translateX(-50%);}
+  #reticle .tick.l{left:-10px;top:50%;height:1px;width:8px;transform:translateY(-50%);}
+  #reticle .tick.r{right:-10px;top:50%;height:1px;width:8px;transform:translateY(-50%);}
+
+  #hint{
+    position:fixed;bottom:156px;left:50%;transform:translateX(-50%);
+    font-size:10px;color:var(--dim);letter-spacing:1px;z-index:56;
+    text-align:center;width:max-content;max-width:calc(100vw - 30px);
+    pointer-events:none;transition:opacity .8s;
+  }
+  #hint.fade{opacity:0;}
+  #hint .keys{display:block;margin-top:5px;opacity:.9;}
+  #hint kbd{font-family:inherit;font-size:9.5px;color:var(--text);border:1px solid var(--dim);padding:0 4px;margin-right:3px;}
+  #scale-note{
+    position:fixed;bottom:20px;left:20px;
+    font-size:9.5px;color:var(--dim);letter-spacing:1px;z-index:56;
+    opacity:.85;pointer-events:none;max-width:300px;transition:opacity .5s;
+  }
+  /* HELP and CREDITS: rounded pills with a round icon, so they read as "info" buttons, not controls */
+  #btn-tour,#surf-tour,#btn-credits,#surf-credits{border-radius:999px;padding:4px 11px 4px 8px !important;min-height:0 !important;height:auto !important;font-size:9px !important;line-height:1.3;font-weight:600;letter-spacing:.12em;align-self:center;width:auto;}
+  #btn-tour::before,#surf-tour::before,#btn-credits::before,#surf-credits::before{content:'?';display:inline-block;width:12px;height:12px;line-height:11px;margin-right:6px;border:1px solid currentColor;border-radius:50%;font-size:8px;text-align:center;vertical-align:0;letter-spacing:0;}
+  #btn-credits::before,#surf-credits::before{content:'©';}
+  #btn-tour,#surf-tour{background:rgba(79,216,255,.14);}
+  #btn-credits,#surf-credits{border-color:#4fd8ff;color:#4fd8ff;background:rgba(79,216,255,.14);}
+  #btn-credits:hover,#surf-credits:hover{background:rgba(79,216,255,.28);color:#fff;box-shadow:0 0 12px rgba(79,216,255,.45);}
+  #creditsbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-height:82vh;overflow:auto;width:min(560px,92vw);box-sizing:border-box;z-index:90;display:none;background:rgba(6,8,12,.95);border:1px solid rgba(255,70,70,.55);padding:16px 22px 12px;font-size:10.5px;line-height:1.6;letter-spacing:.05em;color:#aab3c4;}
+  #creditsbox.show{display:block;}
+  #creditsbox h4{margin:0 0 8px;font-size:10px;letter-spacing:.3em;color:#ff4d4d;font-weight:normal;}
+  #creditsbox p{margin:0 0 8px;}
+  #creditsbox b{color:#cfd8e8;letter-spacing:.14em;margin-right:6px;}
+  #creditsbox a{color:#7fd6ff;}
+  #creditsx{position:absolute;top:4px;right:10px;background:none;border:0;color:#aab3c4;font-size:18px;cursor:pointer;}
+  #watermark{
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%);
+    font-size:10px;font-weight:400;color:#fff;letter-spacing:3px;z-index:9999;
+    opacity:.3;pointer-events:none;user-select:none;-webkit-user-select:none;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
+  }
+  #loading{
+    position:fixed;inset:0;z-index:100;background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;
+  }
+  #loading .bar{width:220px;height:2px;background:#222;position:relative;overflow:hidden;}
+  #loading .fill{position:absolute;left:0;top:0;height:100%;width:30%;background:var(--red);
+    animation:load 1.1s ease-in-out infinite;}
+  @keyframes load{
+    0%{left:-30%;}
+    100%{left:100%;}
+  }
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+
+
+  /* COMPARE ORBIT */
+  #cmp-panel{position:fixed;left:20px;top:168px;width:356px;z-index:57;padding:10px 12px 11px;font-size:10.5px;letter-spacing:1.2px;line-height:1.65;color:var(--text);
+    background:rgba(7,8,11,.9);border:1px solid var(--red-dim);box-shadow:0 0 18px rgba(255,43,43,.12);backdrop-filter:blur(8px);
+    opacity:0;transform:translateX(-14px);pointer-events:none;transition:opacity .25s ease, transform .25s ease;}
+  #cmp-panel.show{opacity:1;transform:none;pointer-events:auto;}
+  #cmp-panel .cmp-h{display:flex;justify-content:space-between;align-items:center;color:var(--red);font-size:10px;letter-spacing:3px;margin-bottom:6px;}
+  #cmp-panel .cmp-h button{background:none;border:1px solid var(--red-dim);color:var(--dim);font:inherit;font-size:11px;padding:0 6px;cursor:pointer;}
+  #cmp-panel .cmp-h button:hover{color:var(--red);border-color:var(--red);}
+  #cmp-panel table{width:100%;border-collapse:collapse;}
+  #cmp-panel th,#cmp-panel td{text-align:left;padding:1px 6px 1px 0;font-weight:400;white-space:nowrap;}
+  #cmp-panel td:first-child{color:var(--dim);}
+  #cmp-panel th{font-size:9px;letter-spacing:2px;}
+  #cmp-panel th.b,#cmp-panel .b{color:#39d0ff;} #cmp-panel th.o,#cmp-panel .o{color:#ffa028;}
+  #cmp-panel .cmp-d{margin-top:6px;padding-top:6px;border-top:1px solid var(--red-dim);}
+  #cmp-panel .cmp-gap{margin-top:6px;padding-top:6px;border-top:1px solid var(--red-dim);min-height:3.3em;}
+  #cmp-panel .cmp-gap b,#cmp-panel .cmp-d b{color:#fff;font-weight:700;}
+  #cmp-panel .cmp-k{margin-top:6px;padding-top:6px;border-top:1px solid var(--red-dim);font-size:9px;color:var(--dim);}
+  #cmp-panel .cmp-k i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 8px;} #cmp-panel .cmp-k i:first-child{margin-left:0;}
+  #cmp-panel .cmp-k i.b{background:#39d0ff;} #cmp-panel .cmp-k i.o{background:#ffa028;}
+  @media (max-width:760px){ #cmp-panel{left:10px;right:10px;width:auto;top:auto;bottom:112px;font-size:9.5px;} #cmp-panel .cmp-k{display:none;} }
+  body.hud-hidden #cmp-panel, body.surf #cmp-panel{display:none;}
+  /* name labels (HTML overlay) */
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:54;overflow:hidden;transition:opacity .6s;}
+  .lbl{
+    position:absolute;left:0;top:0;display:none;
+    font-size:10px;letter-spacing:1.2px;color:var(--c,#cfd5dc);opacity:.95;
+    padding:2px 3px;white-space:nowrap;cursor:pointer;pointer-events:auto;
+    text-shadow:0 0 4px #000,0 0 2px #000,0 0 8px #000;will-change:transform;
+  }
+  .lbl:hover{color:#fff;}
+  .lbl.moon{font-size:9px;letter-spacing:1px;opacity:1;}
+  .lbl.craft{font-size:9.5px;}
+  .lbl.sel{color:var(--red);}
+  #scalebar{
+    position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;
+    font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;transition:opacity .5s;
+  }
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin:4px auto 0;}
+
+  /* cinematic intro */
+  #caption{
+    position:fixed;left:50%;bottom:20%;transform:translateX(-50%);z-index:70;
+    text-align:center;pointer-events:none;opacity:0;transition:opacity .7s;
+    max-width:92vw;
+  }
+  #caption.on{opacity:1;}
+  #caption .c1{font-size:22px;letter-spacing:6px;color:#fff;text-shadow:0 0 18px #000,0 0 6px #000;}
+  #caption .c2{margin-top:8px;font-size:11px;letter-spacing:3px;color:var(--red);text-shadow:0 0 10px #000;}
+  #btn-skip-intro{display:none;position:fixed;right:24px;bottom:56px;z-index:80;}
+  body.intro #top-controls, body.intro #legend, body.intro #dock, body.intro #hint, body.intro #scale-note,
+  body.intro #scalebar, body.intro #clock{opacity:0;pointer-events:none;}
+  body.intro #top-controls *, body.intro #dock *{pointer-events:none;}
+
+  /* light-speed flight */
+  #flight-hud{
+    position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:60;
+    min-width:min(460px,calc(100vw - 24px));text-align:center;
+    background:rgba(8,9,12,.82);border:1px solid var(--red-dim);padding:12px 16px;
+    backdrop-filter:blur(8px);display:none;
+  }
+  #flight-hud.show{display:block;}
+  #fl-title{font-size:11px;letter-spacing:3px;color:var(--red);}
+  #fl-time{font-size:26px;letter-spacing:2px;margin:6px 0 2px;color:#fff;}
+  #fl-dist{font-size:11px;color:var(--dim);letter-spacing:1px;}
+  .fl-row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px;}
+  #fl-warp{font-size:10.5px;color:var(--dim);letter-spacing:1px;margin-right:4px;}
+  #fl-real.active{border-color:var(--red);color:var(--red);}
+  body.flying #dock, body.flying #hint, body.flying #legend{opacity:0;pointer-events:none;}
+
+  /* first-visit tour */
+  #tour-hl{
+    position:fixed;z-index:89;display:none;pointer-events:none;
+    border:2px solid var(--red);box-shadow:0 0 0 9999px rgba(0,0,0,.55),0 0 16px var(--red-dim);
+    transition:left .25s,top .25s,width .25s,height .25s;
+  }
+  #tour{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;
+    width:min(430px,calc(100vw - 28px));
+    background:rgba(8,9,12,.96);border:1px solid var(--red);padding:16px 18px;
+    display:none;box-shadow:0 0 30px rgba(255,43,43,.18);
+  }
+  #tour.show{display:block;}
+  #starthl,#starthint{position:fixed;z-index:70;display:none;pointer-events:none;}
+  #starthl.show,#starthint.show{display:block;}
+  #starthl{border:1px solid var(--red);overflow:hidden;animation:shpulse 1.4s ease-in-out infinite;}
+  #starthl b{position:absolute;top:50%;left:-40px;width:26px;height:26px;margin-top:-13px;border-right:3px solid var(--red);border-top:3px solid var(--red);
+    transform:rotate(45deg) scale(.7);opacity:0;animation:shsweep 2.4s linear infinite;filter:drop-shadow(0 0 6px rgba(255,43,43,.9));}
+  #starthl b:nth-child(2){animation-delay:.25s;} #starthl b:nth-child(3){animation-delay:.5s;}
+  #starthint{transform:translateX(-50%);padding:6px 14px;font-size:11px;letter-spacing:3px;font-weight:700;color:var(--red);background:rgba(8,9,12,.94);border:1px solid var(--red);
+    box-shadow:0 0 18px rgba(255,43,43,.45),inset 0 0 10px rgba(255,43,43,.15);text-shadow:0 0 8px rgba(255,43,43,.7);animation:shbob 1.2s ease-in-out infinite;white-space:nowrap;}
+  @keyframes shpulse{0%,100%{box-shadow:0 0 0 rgba(255,43,43,0);}50%{box-shadow:0 0 18px rgba(255,43,43,.65),inset 0 0 12px rgba(255,43,43,.22);}}
+  @keyframes shsweep{0%{left:-40px;opacity:0;}15%{opacity:1;}85%{opacity:1;}100%{left:100%;opacity:0;}}
+  @keyframes shbob{0%,100%{margin-top:0;}50%{margin-top:5px;}}
+  #tour .tn{font-size:10px;letter-spacing:2px;color:var(--dim);}
+  #tour .tt{margin:6px 0 8px;font-size:14px;letter-spacing:2px;color:var(--red);font-weight:700;}
+  #tour .tb{font-size:12px;line-height:1.75;color:var(--text);}
+  #tour .tbtn{display:flex;justify-content:space-between;gap:10px;margin-top:14px;}
+
+  /* view from a surface */
+  #surfcap{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:60;width:min(560px,90vw);text-align:center;pointer-events:none;text-shadow:0 0 12px #000,0 0 4px #000;}
+  #surfcap[hidden],#btn-exit-surf[hidden]{display:none;}
+  #surfcap .tg{font-size:9.5px;letter-spacing:3px;color:var(--red);}
+  #surfcap h3{margin:6px 0 8px;font-size:24px;letter-spacing:4px;color:#fff;font-weight:700;}
+  #surfcap p{margin:3px 0;font-size:11px;letter-spacing:1.2px;color:#d6dcdf;}
+  #surfcap small{display:block;margin-top:8px;font-size:8.5px;letter-spacing:2px;color:var(--dim);}
+  #btn-exit-surf{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:80;padding:13px 26px;font-size:13px;font-weight:700;letter-spacing:3px;color:#fff;
+    border:2px solid var(--red);background:rgba(255,43,43,.22);box-shadow:0 0 22px rgba(255,43,43,.45), inset 0 0 14px rgba(255,43,43,.18);}
+  #btn-exit-surf:hover{background:var(--red);color:#050608;box-shadow:0 0 30px rgba(255,43,43,.7);}
+  body.surf #top-controls, body.surf #dock, body.surf #hint, body.surf #scale-note, body.surf #scalebar, body.surf #panel,
+  body.surf #btn-info, body.surf #dock-toggle, body.surf #reticle, body.surf #labels{opacity:0 !important;pointer-events:none !important;}
+  #toast{
+    position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;
+    background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);
+    font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;
+    max-width:calc(100vw - 24px);text-align:center;
+  }
+  #toast.on{opacity:1;}
+
+  /* H: hide the whole HUD for clean screen recordings */
+  body.hud-hidden #topbar, body.hud-hidden #top-controls, body.hud-hidden #panel,
+  body.hud-hidden #hint, body.hud-hidden #legend, body.hud-hidden #scale-note, body.hud-hidden #scalebar,
+  body.hud-hidden #dock, body.hud-hidden #reticle, body.hud-hidden .corner,
+  body.hud-hidden #scanlines, body.hud-hidden #vignette, body.hud-hidden #flight-hud,
+  body.hud-hidden #surfnav, body.hud-hidden #surfcap, body.hud-hidden #btn-exit-surf{opacity:0 !important;pointer-events:none !important;}       /* surface view too: the LOOK AT / latitude bar, the caption and the exit button */
+  #btn-showhud{display:none;position:fixed;right:18px;top:18px;z-index:80;opacity:.28;}
+  body.hud-hidden.surf #btn-showhud{opacity:0;}
+  #btn-showhud:hover{opacity:1;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:pointer;}
+
+  .mob-only{display:none;}
+  #btn-info{display:none;}
+
+  /* ================= PHONES =================
+     one scrolling row of bodies on top, nothing at the bottom until you ask for it:
+     the gear opens the time / view controls, the info button opens the info panel. */
+  @media (max-width:760px), (max-height:500px) and (pointer:coarse){
+    html,body{overscroll-behavior:none;}
+    .mob-only{display:inline-block;}
+    .corner{display:none;}
+    #topbar{padding:12px 16px;}
+    #logo{font-size:11px;letter-spacing:1px;}
+    #logo .bk{display:none;}
+    #clock{display:block;font-size:10px;letter-spacing:1px;}
+
+    /* the one top row: swipe sideways for the rest */
+    #top-controls{top:42px;padding:0;gap:0;align-items:stretch;}
+    body.has-panel #top-controls{padding-right:0;}
+    #bodies-row{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;max-width:100%;padding:2px 14px 6px;gap:6px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;}
+    #bodies-row::-webkit-scrollbar{display:none;}
+    #bodies-row:not(.at-end){-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);}
+    #bodies-row .btn{flex:none;padding:9px 11px;font-size:10.5px;letter-spacing:.5px;background:rgba(5,6,8,.78);}
+    #bodies-row .body-btn[class*="k-"].active{background:var(--c);color:#050608;}
+    #moons-row{display:none !important;}
+    #legend,#scale-note{display:none;}
+    #watermark{bottom:calc(6px + env(safe-area-inset-bottom));font-size:10px;letter-spacing:2.5px;}
+
+    /* bottom: hidden by default. gear = controls, info button = info panel */
+    #dock{left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none;display:block;pointer-events:none;}
+    #dock .dock-group{display:none;margin-top:8px;pointer-events:auto;gap:6px;justify-content:flex-start;background:rgba(8,9,12,.9);}
+    #dock.open .dock-group{display:flex;}
+    #dock .dock-group .btn{flex:1 0 auto;min-height:40px;font-size:11px;padding:8px 10px;}
+    #dock-toggle{display:flex;align-items:center;justify-content:center;position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:46px;height:46px;padding:0;font-size:19px;pointer-events:auto;background:rgba(5,6,8,.82);}
+    #dock-toggle.active{border-color:var(--red);color:var(--red);}
+    #speedwrap{flex:1 1 100%;width:auto;margin-top:8px;pointer-events:auto;background:rgba(8,9,12,.9);}
+    #dock:not(.open) #speedwrap{display:none;}
+    #speed{flex:1;width:auto;margin:11px 0;}
+    #speed::-webkit-slider-thumb{width:22px;height:22px;}
+    #speed::-moz-range-thumb{width:22px;height:22px;}
+    #speed-val{display:inline-block;min-width:62px;text-align:right;}
+    #date-input{font-size:16px;padding:8px;flex:1 1 130px;min-height:40px;}
+    #btn-info{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:59;height:46px;padding:0 14px;align-items:center;background:rgba(5,6,8,.82);border-color:var(--red);color:var(--red);}
+    #btn-info.avail{display:flex;}
+    #btn-info.active{background:rgba(255,43,43,.16);}
+    body.intro #btn-info,body.flying #btn-info,body.hud-hidden #btn-info{display:none;}
+    #scalebar{right:auto;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));}
+
+    /* info panel: a bottom sheet that only appears when asked for */
+    #panel{left:10px;right:10px;width:auto;top:auto;bottom:calc(68px + env(safe-area-inset-bottom));max-height:55vh;max-height:55dvh;transform:translateY(16px);}
+    #panel.show{transform:none;}
+    #panel::after{display:none;}
+    #panel-head{padding:10px 14px;}
+    #panel-name{font-size:18px;letter-spacing:2px;}
+    #panel-body{padding:2px 14px 12px;}
+
+    #hint{bottom:calc(74px + env(safe-area-inset-bottom));font-size:9.5px;}
+    #hint .keys{display:none;}
+    #toast{top:104px;}
+    #caption{bottom:22%;}
+    #caption .c1{font-size:17px;letter-spacing:4px;}
+    #btn-skip-intro{right:14px;bottom:24px;}
+    #flight-hud{left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));transform:none;min-width:0;padding:10px 12px;}
+    #fl-time{font-size:22px;}
+    #flight-hud .btn{flex:1 0 auto;min-height:38px;}
+    #tour .btn{min-height:40px;}
+  }
+
+  /* ================= Didymos Moon Simulator additions ================= */
+  /* labels and the 3D view are not selectable text: no blue highlight when double-clicking or dragging across the page */
+  body, #labels, .lbl, #canvas-wrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  input, textarea, #creditsbox, #creditsbox *{-webkit-user-select:text;user-select:text;}
+  #labels ::selection, .lbl::selection, #canvas-wrap ::selection{background:transparent;}
+  #bodies-row{max-width:min(1240px,100%);}
+  #btn-surf-top{border-color:var(--red);color:var(--red);margin-left:8px;}
+  #btn-surf-top span{font-size:9px;margin-right:5px;}
+  #btn-surf-top:not(:disabled):hover{background:rgba(255,43,43,.16);color:#fff;box-shadow:0 0 14px var(--red-dim);}
+  #btn-surf-top:disabled{opacity:1;cursor:not-allowed;border-color:rgba(255,43,43,.6);color:rgba(255,160,160,.85);background:rgba(255,43,43,.07);}
+  #moon-search{width:140px;font-size:10.5px;padding:8px 10px;color-scheme:dark;letter-spacing:1px;}
+  #moon-search::placeholder{color:var(--dim);}
+  #mob-pick{max-width:150px;font-size:11px;padding:8px 8px;color-scheme:dark;cursor:pointer;background:rgba(5,6,8,.78);}
+  #mob-pick option,#mob-pick optgroup{background:#0a0c10;color:#d8dde3;}
+  @media (max-width:760px){ #moon-search{display:none;} }
+  .btn.k-nep{--c:#6f8fe0;}
+  body.surf #labels{opacity:1 !important;}
+  #surfnav{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:81;display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;max-width:calc(100vw - 20px);}
+  #surfnav[hidden]{display:none;}
+  #surfnav label{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:2px;color:#4fd8ff;font-weight:600;text-shadow:0 0 8px rgba(79,216,255,.4);}
+  #surfnav select.btn{max-width:170px;font-size:12px;padding:8px 10px;color:#fff;border-color:rgba(79,216,255,.55);color-scheme:dark;cursor:pointer;background:rgba(5,6,8,.82);}
+  #surfnav select option,#surfnav select optgroup{background:#0a0c10;color:#d8dde3;}
+  #surfnav input[type=range]{width:190px;accent-color:var(--red);cursor:pointer;}
+  #surf-ll{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:center;padding:6px 12px;border:1px solid rgba(79,216,255,.4);background:rgba(5,6,8,.5);}
+  #surfnav #surf-ll input[type=range]{accent-color:#4fd8ff;width:150px;}
+  #surfnav #surf-ll b{color:#4fd8ff;min-width:44px;}
+  #surf-ll.blink{animation:llblink .9s ease-out;}       /* the position changed by itself (travel, or the ground moving on as you walk): the sliders flash so you can see it */
+  @keyframes llblink{
+    0%,40%,80%{border-color:#4fd8ff;background:rgba(79,216,255,.28);box-shadow:0 0 18px rgba(79,216,255,.85);}
+    20%,60%,100%{border-color:rgba(79,216,255,.4);background:rgba(5,6,8,.5);box-shadow:none;}
+  }
+  #find-ring{position:fixed;left:0;top:0;display:none;border:2px solid var(--red);border-radius:50%;pointer-events:none;z-index:60;box-shadow:0 0 14px rgba(255,40,40,.6);}
+  #surfnav b{font-weight:400;color:var(--red);min-width:62px;letter-spacing:1px;}
+  #surf-time{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:10px;font-size:9.5px;letter-spacing:2px;color:var(--dim);}
+  #surf-time .btn{font-size:10.5px;padding:7px 11px;}
+  #surf-time input{width:240px;height:6px;accent-color:var(--red);cursor:pointer;}
+  #surf-time b{font-weight:400;color:var(--red);min-width:96px;text-align:left;letter-spacing:1.5px;}
+  #btn-exit-surf{left:auto;top:auto;right:30px;bottom:30px;transform:none;padding:11px 18px;font-size:12px;letter-spacing:2.5px;}
+  @media (max-width:760px){ #surfnav{top:12px;} #surfnav input[type=range]{width:120px;} #surf-time input{width:120px;} #btn-exit-surf{right:12px;bottom:12px;padding:9px 12px;font-size:10px;letter-spacing:1.5px;} #surfcap{bottom:64px;} }
+  /* messages sit in the middle of the screen, clear of the button rows at the top and the controls at the bottom */
+  #toast, body.surf #toast{top:50%;bottom:auto;left:50%;transform:translate(-50%,-50%);max-width:min(90vw,560px);text-align:center;line-height:1.6;font-size:13px;padding:14px 22px;background:rgba(5,6,8,.92);z-index:120;}
+  @media (max-width:760px){ #toast, body.surf #toast{top:42%;} }
+  #toast{color:#ff4a4a;border-color:#ff4a4a;text-shadow:0 0 8px rgba(255,60,60,.5);box-shadow:0 0 14px rgba(255,60,60,.25);}
+  .lbl.nep{font-size:11px;letter-spacing:2px;}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="txt">INITIALIZING DIDYMOS SYSTEM</div>
+  <div class="bar"><div class="fill"></div></div>
+</div>
+
+<div id="scanlines"></div>
+<div id="vignette"></div>
+<div class="corner tl"></div>
+<div class="corner tr"></div>
+<div class="corner bl"></div>
+<div class="corner br"></div>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="clock"></div>
+</div>
+
+<div id="top-controls">
+  <div class="body-row" id="bodies-row"></div>
+  </div>
+
+<div id="canvas-wrap"></div>
+<div id="labels"></div>
+
+<div id="panel">
+  <div id="panel-head">
+    <div id="panel-id">
+      <div id="panel-acq"><i></i>TARGET LOCKED</div>
+      <div id="panel-title"><div id="panel-name">—</div><div id="panel-tag"></div></div>
+    </div>
+    <div id="panel-close">&#10005;</div>
+  </div>
+  <div id="panel-body"></div>
+</div>
+
+<button class="btn" id="btn-info" aria-label="Show or hide the info panel">ⓘ INFO</button>
+
+<div id="reticle"><span class="tick top"></span><span class="tick bot"></span><span class="tick l"></span><span class="tick r"></span></div>
+
+<div id="tour-hl"></div>
+<div id="tour">
+  <div class="tn" id="tour-n"></div>
+  <div class="tt" id="tour-t"></div>
+  <div class="tb" id="tour-b"></div>
+  <div class="tbtn">
+    <button class="btn" id="tour-skip">SKIP TOUR</button>
+    <button class="btn active" id="tour-next">NEXT ▸</button>
+  </div>
+</div>
+
+<div id="surfcap" hidden></div>
+<button class="btn" id="btn-exit-surf" hidden>✕ EXIT SURFACE VIEW</button>
+<div id="surfnav" hidden>
+  <label>GO TO <select id="surf-goto" class="btn" aria-label="Hop to another world without leaving the surface view"></select></label>
+  <label>LOOK AT <select id="surf-find" class="btn" aria-label="Point at Didymos, the Sun or Dimorphos, travelling to where it is above the horizon"></select></label>
+  <div id="surf-ll" title="Where you stand"><label>LATITUDE <input type="range" id="surf-lat" min="-89" max="89" step="1" value="0" aria-label="Latitude"><b id="surf-lat-val"></b></label><label>LONGITUDE <input type="range" id="surf-lon" min="-180" max="180" step="1" value="0" aria-label="Longitude"><b id="surf-lon-val"></b></label></div>
+  <div id="surf-time"><button class="btn" id="surf-pause">PAUSE</button><span>SPEED</span><input type="range" id="surf-speed" min="0" max="100" step="0.01" value="40" aria-label="Time speed"><b id="surf-speed-val"></b><button class="btn" id="surf-face" title="Turn back to the other world">◎ FACE DIMORPHOS</button><button class="btn" id="surf-now" title="Jump back to today">NOW</button></div>
+</div>
+
+<div id="cmp-panel"></div>
+<div id="toast"></div>
+
+<div id="hint">DRAG TO ROTATE · SCROLL / PINCH TO ZOOM · CLICK A WORLD TO FLY TO IT
+  <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH WORLDS &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>O</kbd>ORBITS &nbsp; <kbd>L</kbd>LABELS &nbsp; <kbd>H</kbd>HIDE HUD &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
+<div id="scale-note">TO SCALE — TRUE DISTANCES &amp; SIZES</div>
+<div id="scalebar"><div class="txt"></div><div class="bar"></div></div>
+<div id="watermark">rameshverse.com</div>
+<div id="creditsbox" role="dialog" aria-label="Data and image credits"><button id="creditsx" type="button" aria-label="Close">×</button>
+<h4>CREDITS</h4>
+<p><b>THE PAIR</b> Sizes, shapes and masses come from NASA's DART mission (Johns Hopkins APL) and the papers that followed it: the shapes of Didymos (849 × 851 × 620 m) and Dimorphos (177 × 174 × 116 m before the impact, about 192 × 148 × 118 m after), the 2.26 hour spin, and the orbit change. The catalogue of the two bodies is compiled by RameshVerse. Dimorphos is measured about Didymos's centre; the real centre of mass of the pair is only a few metres from it, inside Didymos, so the difference is ignored.</p>
+<p><b>ORBITS</b> Dimorphos circled Didymos at 1.189 km every 11.92 hours until the DART impact on 26 September 2022 at 23:14 UTC, and afterwards in a slightly oval orbit at 1.152 km every 11.37 hours. The orbit's pole is ecliptic longitude 320.6°, latitude −78.6°, and Dimorphos is drawn exactly where it was seen at the moment of impact. Its position is only reliable for a few years either side of 2022: the further you go in time, the more the real moon would have drifted from where it is drawn (the orbit also turns slowly, which is not modelled). Didymos's path round the Sun uses the elements of the JPL Small-Body Database; the Sun's size and the lighting follow from it. Both bodies are drawn spinning or locked as they really are: Didymos turns every 2.26 hours, Dimorphos keeps its long axis pointing at Didymos. The ejecta tail and the later Hera mission results are not modelled.</p>
+<p><b>SURFACES</b> Nobody has a full map of either asteroid, so both surfaces are painted by code, following what DART and its companion LICIACube showed: dark grey-brown rock, almost completely covered in boulders of every size, with a few shallow, worn craters and some smoother patches of fine dust. The boulders and craters are placed by noise, so they are not the real ones. The shapes are smooth versions of the measured ones, with some lumpiness added.</p>
+<p><b>SURFACE VIEWS</b> The ground you can walk on is generated, and it is the whole body, wrapped over the real shape and turning with it. The real gravity here is only about 1/40,000 of Earth's, so you would float away on a gentle hop; the walking and jumping use a "play gravity" so they feel like a game. There is no air, so the sky is black, with the Sun a very bright disc and the other body large in the sky.</p>
+<p><b>STARS</b> Bright Star Catalogue, 5th Rev. Ed. (Hoffleit &amp; Warren, Yale). Proper motion applied to 2026.9.</p>
+<p><b>MILKY WAY</b> <a href="https://sci.esa.int/web/gaia/-/60196-gaia-s-sky-in-colour-equirectangular-projection" target="_blank" rel="noopener">Gaia's sky in colour – equirectangular projection</a>, © ESA/Gaia/DPAC. Acknowledgement: Gaia Data Processing and Analysis Consortium (DPAC); A. Moitinho, A. F. Silva, M. Barros, C. Barata (University of Lisbon); H. Savietto (Fork Research). Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener">CC BY-SA 3.0 IGO</a>. Changes made: resized and tone-adjusted.</p></div>
+
+<div id="dock">
+  <button class="btn" id="dock-toggle" aria-label="Time and view controls" aria-expanded="false">⚙</button>
+  <div id="speedwrap">SPEED <input type="range" id="speed" min="0" max="100" step="0.5" value="40"><span id="speed-val"></span></div><div style="flex:0 0 100%;height:0"></div>
+  <div class="dock-group" id="time-group">
+    <button class="btn" id="btn-rev" title="Run time backwards (R)">◀ REVERSE</button>
+    <button class="btn" id="btn-pause" title="Pause / resume (Space)">PAUSE</button>
+    <input type="date" id="date-input" min="1950-01-01" max="2150-12-31" title="Jump to any date, 1950–2150">
+    <button class="btn" id="btn-now" title="Jump back to today">NOW</button>
+    <button class="btn" id="btn-dart" title="Jump to 25 minutes before NASA’s DART spacecraft hit Dimorphos (26 September 2022) and watch it happen">DART IMPACT</button>
+    <button class="btn" id="btn-compare" title="Draw the orbit Dimorphos had before the DART impact next to the one it has now, and show where it would be without the impact">COMPARE ORBIT</button>
+    <button class="btn" id="btn-equinox" title="Jump to the next eclipse season, when the Sun lies in the plane of Dimorphos’s orbit and the two bodies eclipse each other">ECLIPSE SEASON</button>
+  </div>
+  <div class="dock-group" id="view-group">
+    <button class="btn" id="btn-orbits" title="Orbit lines: all / selected only / off (O)">ORBITS: ALL</button>
+    <button class="btn" id="btn-labels" title="Names: smart / major moons only / off (L)">LABELS: SMART</button>
+
+    <button class="btn" id="btn-share" title="Copy a link to this exact view and date">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-reset">RESET</button>
+    <button class="btn" id="btn-tour" title="Guided tour: how to use the simulator">HELP</button>
+    <button class="btn" id="btn-credits" title="Data and image credits">CREDITS</button>
+  </div>
+</div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+
+<datalist id="moon-list"></datalist>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*!
+Didymos Moon Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+*/
+fetch('data/didymos-moons.json').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(DATA){
+(function(){
+
+// ================================================================================================
+//  DIDYMOS MOON SIMULATOR — everything is drawn TRUE TO SCALE.
+//  1 scene unit = 1000 km (the same as the other moon simulators). Didymos is a spinning top about 850 m across, and Dimorphos, a moon about 150 m across, circles it at 1.19 km
+//  (1.15 km since NASA's DART spacecraft hit it on 26 September 2022). Everything is placed relative to Didymos's centre (the real centre of mass of the pair is only a few metres from it, inside Didymos).
+//  Measured, not guessed: the sizes and shapes, the pole of the orbit, Dimorphos's position at the moment of the DART impact, and the orbit before and after it.
+//  Painted by code: the surfaces (nobody has a full map). Dimorphos's position along its orbit is only reliable for a few years either side of 2022: the further you go, the more it drifts.
+// ================================================================================================
+const $ = id => document.getElementById(id);
+const DEG = Math.PI/180, TWO_PI = Math.PI*2;
+const KM_U = 1/1000;                           // scene units per km
+const HX = 0.425, HY = 0.310, HZ = 0.425;       // Didymos's radii, km: about 850 m across the equator and 620 m from pole to pole (DART's measurement). y is its spin axis.
+const RP_EQ = HX, RP_POL = HY;
+const RP_U = RP_EQ*KM_U;
+const J2000 = 2451545.0;
+const C_KM_S = 299792.458, AU_KM = 149597870.7;
+const G_CONST = 6.6743e-11, EARTH_G = 9.80665, MOON_M = 7.342e22, MOON_D = 3474.8;
+let SUN_ANG = 0.0031;                         // the Sun's angular radius seen from Didymos, rad (about 0.18 degrees at 1.5 AU); worked out again every frame
+const sunAngU = {value:SUN_ANG};              // the same number, for the shaders
+const OBLIQ = 23.43928*DEG;
+const DIDY_SPIN_H = 2.26, DIDY_MASS = 5.2e11;  // Didymos's spin period in hours, and its mass in kg
+const DIDY_R_EQ = 0.3825;                      // radius of a ball with the same volume as Didymos (km); used for its size, gravity and escape speed
+const JD_IMP = Date.parse('2022-09-26T23:14:24Z')/86400000 + 2440587.5;     // the moment DART hit Dimorphos
+// Didymos's orbit round the Sun: JPL Small-Body Database elements at JD 2459600.5 (a in AU, angles in degrees, n = mean motion in degrees per day)
+const DIDY_EL_RAW = {jd0:2459600.5, a:1.6442, e:0.38385, i:3.4079, om:73.196, w:319.32, M0:232.01, n:0.4673*DEG};
+const DIDY_EL = makeElements(DIDY_EL_RAW);
+const jdNow = () => Date.now()/86400000 + 2440587.5;
+const jdOfDate = s => Date.parse(s+'T00:00:00Z')/86400000 + 2440587.5;
+const dateOfJD = jd => new Date((jd-2440587.5)*86400000);
+const isMobile = () => window.matchMedia('(max-width:760px)').matches;
+
+// ---------- DATA: the catalogue of the two asteroids is loaded from data/didymos-moons.json (see the fetch at the top of this script) ----------
+const GROUPS = DATA.meta.groups, GROUP_ORDER = DATA.meta.groupOrder;
+const SKY_STARS=window.RV_SKY_STARS||[];   // shared file: /libraries/sky-stars.js
+const NOTES = {
+  DIDYMOS:"The bigger of a pair of asteroids that goes round the Sun every 2.11 years, swinging from just outside Earth’s orbit to well beyond Mars. It is a rubble pile held together only by its own faint gravity, and it spins once every 2.26 hours, close to the fastest a loose pile can turn without throwing itself apart. The spin has pulled it into a spinning-top shape with a ridge round the equator, where the ground moves at about three quarters of the speed needed to leave it. Dust and rocks shed from that spin probably built Dimorphos. Didymos is no danger to Earth, which is why it was a safe place to practise: in 2022 NASA hit its moon, and in November 2026 ESA’s Hera spacecraft arrived to see the result up close.",
+  DIMORPHOS:"A moon about 150 m across, a loose heap of boulders with almost no gravity of its own. It circled Didymos every 11 hours 55 minutes until 26 September 2022, when NASA’s DART spacecraft, a 580 kg machine travelling at 6.1 km/s, flew into it head-on. The orbit became 33 minutes shorter, a bit oval, and the impact seems to have reshaped Dimorphos from a squashed ball into something more like a watermelon. It was the first time humans changed the motion of a natural object in space."
+};
+
+// ---------- ORBITAL MECHANICS ----------
+function makeElements(o){
+  const i=o.i*DEG, om=o.om*DEG, w=o.w*DEG;
+  const cw=Math.cos(w), sw=Math.sin(w), co=Math.cos(om), so=Math.sin(om), ci=Math.cos(i), si=Math.sin(i);
+  return { jd0:o.jd0, a:o.a, e:o.e, M0:o.M0*DEG, n:o.n,
+    P11:cw*co-sw*so*ci, P12:-sw*co-cw*so*ci, P21:cw*so+sw*co*ci, P22:-sw*so+cw*co*ci, P31:sw*si, P32:cw*si };
+}
+function standishElements(r, jd){
+  const T=(jd-J2000)/36525;
+  const a=r[0]+r[1]*T, e=r[2]+r[3]*T, I=r[4]+r[5]*T, L=r[6]+r[7]*T, vp=r[8]+r[9]*T, Om=r[10]+r[11]*T;
+  return makeElements({jd0:jd, a, e, i:I, om:Om, w:vp-Om, M0:L-vp, n:(r[7]-r[9])/36525*DEG});
+}
+function solveE(M, e){
+  M = ((M % TWO_PI) + TWO_PI) % TWO_PI;
+  let E = e < 0.8 ? M : Math.PI;
+  for(let k=0;k<12;k++){ E -= (E - e*Math.sin(E) - M)/(1 - e*Math.cos(E)); }
+  return E;
+}
+// Didymos's heliocentric position in AU, in the scene's ecliptic frame (ecliptic X,Y,Z -> X, Z, -Y)
+function didymosHelio(jd, out){
+  const el = DIDY_EL, E = solveE(el.M0 + el.n*(jd-el.jd0), el.e);
+  const xp = el.a*(Math.cos(E)-el.e), yp = el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E);
+  const X = el.P11*xp+el.P12*yp, Y = el.P21*xp+el.P22*yp, Z = el.P31*xp+el.P32*yp;
+  return out.set(X, Z, -Y);
+}
+function poleVec(ra, dec){
+  ra*=DEG; dec*=DEG;
+  const x=Math.cos(dec)*Math.cos(ra), y=Math.cos(dec)*Math.sin(ra), z=Math.sin(dec);
+  return new THREE.Vector3(x, z*Math.cos(OBLIQ)-y*Math.sin(OBLIQ), -(y*Math.cos(OBLIQ)+z*Math.sin(OBLIQ))).normalize();
+}
+function eq2scene(raDeg, decDeg, out){
+  const ra = raDeg*DEG, dec = decDeg*DEG, x = Math.cos(dec)*Math.cos(ra), y = Math.cos(dec)*Math.sin(ra), z = Math.sin(dec);
+  return out.set(x, -y*Math.sin(OBLIQ)+z*Math.cos(OBLIQ), -(y*Math.cos(OBLIQ)+z*Math.sin(OBLIQ))).normalize();
+}
+// a direction given by ecliptic longitude and latitude, in the scene's axes (ecliptic X,Y,Z -> X, Z, -Y)
+const eclDir = (lon, lat) => { lon *= DEG; lat *= DEG; return new THREE.Vector3(Math.cos(lat)*Math.cos(lon), Math.sin(lat), -Math.cos(lat)*Math.sin(lon)); };
+// Didymos's spin axis, and the pole of Dimorphos's orbit: ecliptic longitude 320.6°, latitude -78.6° (Scheirich & Pravec 2022; the same pole is used in NASA's SPICE data for the system).
+// Dimorphos orbits in Didymos's equator, the same way round as Didymos spins.
+const POLE = eclDir(320.6, -78.6).normalize();
+const NORTH = POLE;
+// Where Dimorphos was seen from Didymos at the moment of the DART impact: ecliptic longitude 222.8°, latitude -1.6°. The orbit's phase is tied to that moment (U_AX points there).
+const U_AX = eclDir(222.8, -1.6); U_AX.addScaledVector(POLE, -U_AX.dot(POLE)).normalize();
+const V_AX = new THREE.Vector3().crossVectors(POLE, U_AX).normalize();
+// the mesh's own axes: y = the spin axis (up). This turns them to the real spin axis (the turning about it is added every frame, see updatePositions).
+const DIDY_QBASE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(U_AX, POLE, new THREE.Vector3().crossVectors(U_AX, POLE)));
+// the angle between Didymos's spin axis and the pole of its orbit round the Sun (about 170°: it spins "upside down" compared with its path round the Sun)
+const DIDY_TILT = (()=>{ const a = didymosHelio(J2000, new THREE.Vector3()), b = didymosHelio(J2000+100, new THREE.Vector3()), n = new THREE.Vector3().crossVectors(a, b).normalize(); return Math.acos(Math.max(-1, Math.min(1, n.dot(POLE))))/DEG; })();
+
+// ---------- FORMATTING ----------
+const fmt = n => n.toLocaleString('en-US');
+function sup(n){ const m={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻'}; return String(n).split('').map(c=>m[c]||c).join(''); }
+function fmtMass(kg){ const e=Math.floor(Math.log10(kg)); return (kg/Math.pow(10,e)).toFixed(2)+' × 10'+sup(e)+' kg'; }
+function sig(x, n){
+  if(x===0) return '0';
+  const a=Math.abs(x);
+  if(a>=1e6 || a<1e-3){ const e=Math.floor(Math.log10(a)); return (x/Math.pow(10,e)).toFixed(n-1)+' × 10'+sup(e); }
+  return fmt(Number(x.toPrecision(n)));
+}
+function fmtLight(s){
+  if(s < 60) return s.toFixed(s < 10 ? 2 : 1) + ' s';
+  if(s < 3600) return Math.floor(s/60) + ' min ' + Math.round(s%60) + ' s';
+  return Math.floor(s/3600) + ' h ' + Math.round((s%3600)/60) + ' min';
+}
+function fmtLen(km){ return km < 1 ? (km*1000 < 10 ? (km*1000).toFixed(1) : Math.round(km*1000)) + ' m' : km < 100 ? (km < 10 ? km.toFixed(2) : km.toFixed(1)) + ' km' : fmt(Math.round(km)) + ' km'; }
+function fmtPeriod(d){
+  if(d < 1) return (d*24).toFixed(1) + ' hours';
+  const s = (d < 10 ? d.toFixed(3) : d < 100 ? d.toFixed(2) : d.toFixed(1)) + ' days';
+  return d >= 365 ? s + ' (' + (d/365.25).toFixed(2) + ' yr)' : s;
+}
+function nice125(x){
+  const ex = Math.pow(10, Math.floor(Math.log10(x))), f = x/ex;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * ex;
+}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const clamp01 = v => v<0?0:v>1?1:v;
+const mix = (a,b,t) => a+(b-a)*t;
+function smooth(a,b,x){ const t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); }
+
+// ---------- THREE SETUP ----------
+const wrap = $('canvas-wrap');
+const scene = new THREE.Scene();
+const skyScene = new THREE.Scene();          // stars and Milky Way are drawn first, in their own pass, so Didymos and the moon are always solid in front of them
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.01, 5e6);
+let renderer;
+try { renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true}); }
+catch(err){
+  const ld = $('loading');
+  ld.querySelector('.txt').textContent = '3D VIEW UNAVAILABLE — THIS BROWSER OR DEVICE DOES NOT SUPPORT WEBGL';
+  ld.querySelector('.bar').style.display = 'none';
+  return;
+}
+renderer.autoClear = false;
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.matchMedia('(pointer:coarse)').matches ? 1.5 : 2));
+wrap.appendChild(renderer.domElement);
+
+const Y_AXIS = new THREE.Vector3(0,1,0), Z_AXIS = new THREE.Vector3(0,0,1), X_AXIS = new THREE.Vector3(1,0,0);
+const tmpQ = new THREE.Quaternion(), tmpM = new THREE.Matrix4();
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3();
+const camFocus = new THREE.Vector3(0,0,0);     // the point the camera looks at, in Didymos-centred coordinates (doubles)
+const sunDir = new THREE.Vector3(1,0,0);       // unit vector from Didymos towards the Sun
+
+// ---------- LIGHT ----------
+const sunLight = new THREE.DirectionalLight(0xfff3e0, 1.3);
+scene.add(sunLight); scene.add(sunLight.target);
+scene.add(new THREE.AmbientLight(0x2a3040, 0.55));
+
+// ---------- STARFIELD (real stars + the Gaia Milky Way, same data as the Solar System Simulator) ----------
+const SKY_R = 2800, MW_K = 0.30, MW_GAMMA = 1.5;
+let starGroup;
+function makeStars(){
+  const grp = new THREE.Group();
+  const n = SKY_STARS.length/4, pos = new Float32Array(n*3), col = new Float32Array(n*3), siz = new Float32Array(n), alp = new Float32Array(n), v = new THREE.Vector3();
+  const ramp = [[-0.3,0.58,0.72,1],[0.0,0.7,0.8,1],[0.3,0.94,0.95,1],[0.6,1,0.95,0.84],[1.0,1,0.8,0.56],[1.5,1,0.63,0.42],[2.0,1,0.55,0.35]];
+  for(let i=0;i<n;i++){
+    const ra = SKY_STARS[i*4]/100, dec = SKY_STARS[i*4+1]/100, mag = SKY_STARS[i*4+2]/10, bv = SKY_STARS[i*4+3]/100;
+    eq2scene(ra, dec, v).multiplyScalar(SKY_R);
+    pos[i*3] = v.x; pos[i*3+1] = v.y; pos[i*3+2] = v.z;
+    let k = 0; while(k < ramp.length-2 && bv > ramp[k+1][0]) k++;
+    const a = ramp[k], b = ramp[k+1], t = Math.max(0, Math.min(1, (bv-a[0])/(b[0]-a[0])));
+    col[i*3] = a[1]+(b[1]-a[1])*t; col[i*3+1] = a[2]+(b[2]-a[2])*t; col[i*3+2] = a[3]+(b[3]-a[3])*t;
+    siz[i] = 1.7 + Math.max(0, 5.7-mag)*0.95;
+    alp[i] = Math.max(0.32, Math.min(1, 0.38+(5.7-mag)*0.17));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(siz,1));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alp,1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{ uPx:{value:Math.min(window.devicePixelRatio||1, 2)} },
+    vertexShader:`attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; uniform float uPx;
+      void main(){ vC=color; vA=aAlpha; gl_PointSize=aSize*uPx; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`varying vec3 vC; varying float vA;
+      void main(){ float d=length(gl_PointCoord-0.5)*2.0; if(d>1.0) discard; float a=pow(1.0-d,1.6); gl_FragColor=vec4(vC*(0.55+0.7*a), vA*(0.25+0.75*a)); }`,
+    transparent:true, depthWrite:false, depthTest:false, vertexColors:true
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; grp.add(pts);
+  const ngp = eq2scene(192.85948, 27.12825, new THREE.Vector3()), gc = eq2scene(266.40499, -28.93617, new THREE.Vector3());
+  const gy = new THREE.Vector3().crossVectors(ngp, gc).normalize();
+  // the Gaia Milky Way picture is loaded from the site's textures folder, the same file as the Solar System Simulator (black until it arrives, or if it is missing)
+  const mwTex = new THREE.DataTexture(new Uint8Array([0,0,0,255]), 1, 1, THREE.RGBAFormat); mwTex.needsUpdate = true;
+  const mw = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({
+    uniforms:{ uN:{value:ngp}, uC:{value:gc}, uY:{value:gy}, uT:{value:mwTex}, uK:{value:MW_K} },
+    vertexShader:`varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`varying vec3 vD; uniform vec3 uN,uC,uY; uniform sampler2D uT; uniform float uK;
+      void main(){
+        vec3 d=normalize(vD);
+        float l=atan(dot(d,uY),dot(d,uC)), b=asin(clamp(dot(d,uN),-1.0,1.0));
+        vec3 c=texture2D(uT,vec2(0.5-l/6.2831853,0.5+b/3.1415927)).rgb;
+        c=max(c-0.05,0.0)*1.05;
+        c=pow(c,vec3(MW_G));
+        gl_FragColor=vec4(c*uK,1.0);
+      }`.replace(/MW_G/g, MW_GAMMA.toFixed(2)),
+    side:THREE.BackSide, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false
+  }));
+  new THREE.TextureLoader().load('/earth-rotation-live/textures/milkyway_gaia.png', t=>{
+    t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+    const old = mw.material.uniforms.uT.value; mw.material.uniforms.uT.value = t; if(old) old.dispose();
+  }, undefined, ()=>{});
+  mw.scale.setScalar(SKY_R*1.15); mw.frustumCulled = false; mw.renderOrder = -5; grp.add(mw);
+  pts.renderOrder = -4;
+  skyScene.add(grp);
+  return grp;
+}
+starGroup = makeStars();
+
+function radialTexture(stops, size){
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  stops.forEach(s=>gr.addColorStop(s[0], s[1]));
+  g.fillStyle = gr; g.fillRect(0,0,size,size);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---------- THE SUN: the same granulation shader, corona and glow as the Solar System Simulator, placed at its true distance (about 5.2 AU) ----------
+const SUN_R_U = 696000*KM_U, AU_U = AU_KM*KM_U, CORONA_HALF = 8;
+const sunRadius = SUN_R_U;
+const sunMat = new THREE.ShaderMaterial({
+  uniforms:{ uTime:{value:0}, uGran:{value:12} },
+  vertexShader:`
+    #include <common>
+#include <logdepthbuf_pars_vertex>
+
+    varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+    void main(){
+      vObj = position;
+      vN = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position,1.0);
+      vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+
+#include <logdepthbuf_vertex>
+
+    }`,
+  fragmentShader:`
+    #include <common>
+#include <logdepthbuf_pars_fragment>
+
+    uniform float uTime; uniform float uGran;
+    varying vec3 vObj; varying vec3 vN; varying vec3 vV;
+    float hash(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float noise(vec3 x){
+      vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(hash(i+vec3(0,0,0)),hash(i+vec3(1,0,0)),f.x), mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x), f.y),
+                 mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x), mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x), f.y), f.z);
+    }
+    float fbm(vec3 p){ float s = 0.0, a = 0.5; for(int k=0;k<5;k++){ s += a*noise(p); p *= 2.03; a *= 0.5; } return s; }
+    vec3 hash3(vec3 p){
+      p = vec3(dot(p,vec3(127.1,311.7,74.7)), dot(p,vec3(269.5,183.3,246.1)), dot(p,vec3(113.5,271.9,124.6)));
+      return fract(sin(p)*43758.5453);
+    }
+    // cellular noise: x = distance to the nearest cell centre, y = to the second nearest (y-x is small along cell edges)
+    vec2 worley(vec3 x){
+      vec3 i = floor(x), f = fract(x); float d1 = 8.0, d2 = 8.0;
+      for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) for(int c=-1;c<=1;c++){
+        vec3 g = vec3(float(a),float(b),float(c));
+        vec3 o = hash3(i+g); o = 0.5 + 0.45*sin(uTime*0.35 + 6.2831*o);   // cells slowly boil
+        vec3 r = g + o - f; float d = dot(r,r);
+        if(d < d1){ d2 = d1; d1 = d; } else if(d < d2){ d2 = d; }
+      }
+      return vec2(sqrt(d1), sqrt(d2));
+    }
+    // ---- sunspots: bipolar groups in the two active belts (about 8-28 deg north and south), each a dark umbra in a streaky penumbra ----
+    vec3 latlon(float la, float lo){ return vec3(cos(la)*cos(lo), sin(la), cos(la)*sin(lo)); }
+    // returns x = umbra mask, y = penumbra brightness (1 = none), z = facular glow around the spots
+    vec3 spots(vec3 p){
+      float umb = 0.0, pen = 1.0, fac = 0.0;
+      for(int g=0; g<9; g++){
+        vec3 h = hash3(vec3(float(g)*1.37, 5.3, 2.1));
+        float la = (h.x < 0.5 ? -1.0 : 1.0)*(0.14 + 0.34*h.y), lo = 6.2832*h.z;
+        float big = 0.026 + 0.040*h.y*h.x*2.0;
+        for(int k=0;k<4;k++){
+          vec3 hk = hash3(vec3(float(g)*1.37 + float(k)*0.71, 9.1, float(k)+0.3));
+          vec3 c; float s;
+          if(k==0){ c = latlon(la, lo); s = big; }                                         // leader spot
+          else if(k==1){ c = latlon(la + (hk.x-0.5)*0.05, lo - 0.10 - 0.10*hk.y); s = big*0.62; }   // follower, to the east
+          else { c = latlon(la + (hk.x-0.5)*0.16, lo - (hk.y-0.35)*0.22); s = big*(0.16 + 0.18*hk.z); }   // small satellites
+          float d = distance(p, c);
+          if(d > s*2.6) continue;
+          // ragged edge and radial penumbral filaments
+          vec3 up = abs(c.y) > 0.95 ? vec3(1,0,0) : vec3(0,1,0);
+          vec3 t1 = normalize(cross(c, up)), t2 = cross(c, t1);
+          vec3 q = p - c*dot(p, c);
+          float ang = atan(dot(q,t2), dot(q,t1));
+          float rag = noise(p*48.0 + float(g)*3.1 + float(k)*7.7) - 0.5;
+          float nd = d*(1.0 + 0.45*rag);
+          float rU = s*0.40, rP = s;
+          float um = 1.0 - smoothstep(rU*0.80, rU*1.08, nd);
+          float pm = 1.0 - smoothstep(rP*0.92, rP*1.04, nd);
+          float streak = noise(vec3(cos(ang), sin(ang), 0.0)*6.0 + vec3(0.0, 0.0, d*30.0));
+          streak = 0.5*streak + 0.5*noise(vec3(cos(ang), sin(ang), 1.7)*13.0 + vec3(0.0, 0.0, d*45.0));
+          float rad = clamp((nd - rU)/(rP - rU), 0.0, 1.0);
+          float pb = mix(0.50, 0.92, rad)*(0.72 + 0.50*streak);                            // darker next to the umbra, streaky, brighter at the rim
+          pen = min(pen, mix(1.0, pb, pm));
+          umb = max(umb, um);
+          fac = max(fac, smoothstep(s*2.5, s*1.05, nd)*(1.0 - pm));
+        }
+      }
+      return vec3(umb, pen, fac);
+    }
+    void main(){
+      #include <logdepthbuf_fragment>
+      vec3 p = normalize(vObj);
+      float t = uTime*0.05;
+      // two layers of convection cells: bright granule centres, dark lanes between them
+      vec2 w1 = worley(p*uGran + vec3(0.0, t*2.0, 0.0));
+      vec2 w2 = worley(p*uGran*2.7 - vec3(t*3.0, 0.0, 0.0));
+      float cell1 = smoothstep(0.0, 0.55, w1.y-w1.x), cell2 = smoothstep(0.0, 0.6, w2.y-w2.x);
+      float gran = 0.55*cell1 + 0.45*cell2;
+      float warp = fbm(p*2.5 + vec3(t, 0.0, -t));
+      float heat = 0.30 + 0.45*gran + 0.35*warp;
+      vec3 sp = spots(p);
+      vec3 cool = vec3(0.90,0.30,0.04), mid = vec3(1.0,0.66,0.16), hot = vec3(1.0,0.95,0.70);
+      float spotAmt = max(sp.x, 1.0 - sp.y);
+      heat = mix(heat, 0.42 + 0.12*warp, spotAmt*0.8);               // convection is suppressed inside a spot: the granules fade
+      vec3 col = mix(cool, mid, smoothstep(0.20,0.55,heat));
+      col = mix(col, hot, smoothstep(0.55,0.95,heat));
+      float mu0 = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
+      col += vec3(1.0,0.88,0.62)*sp.z*(0.05 + 0.22*(1.0-mu0))*(0.6 + 0.8*gran);   // bright faculae, strongest towards the limb
+      col *= sp.y;                                                      // penumbra
+      col = mix(col, vec3(0.30,0.10,0.03)*col.r, sp.x*0.92);            // umbra: very dark, a little redder
+      float mu = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
+      col *= 0.30 + 0.70*pow(mu, 0.5);                                  // limb darkening
+      col += vec3(1.0,0.40,0.08)*pow(1.0-mu, 3.5)*0.30;                 // hot red rim (chromosphere)
+      gl_FragColor = vec4(col*1.2, 1.0);
+    }`
+});
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(SUN_R_U, 96, 72), sunMat);
+sunMesh.frustumCulled = false; scene.add(sunMesh);
+const sunCorona = new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{ uTime:{value:0}, uK:{value:CORONA_HALF} },
+  vertexShader:`
+    #include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+
+#include <logdepthbuf_vertex>
+ }`,
+  fragmentShader:`
+    #include <common>
+#include <logdepthbuf_pars_fragment>
+
+    varying vec2 vUv; uniform float uTime; uniform float uK;
+    float h3(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float n3(vec3 x){
+      vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x), mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x), f.y),
+                 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x), mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x), f.y), f.z);
+    }
+    float f3(vec3 p){ float s = 0.0, a = 0.5; for(int k=0;k<4;k++){ s += a*n3(p); p *= 2.1; a *= 0.5; } return s/0.9375; }
+    void main(){
+      #include <logdepthbuf_fragment>
+      vec2 q = (vUv-0.5)*2.0; float r = length(q);
+      if(r >= 1.0) discard;
+      float rn = max(r*uK, 1.0);                     // distance in solar radii
+      vec2 d = q/max(r,1e-4);
+      float t = uTime*0.04;
+      float ray  = f3(vec3(d*3.2, t));               // wide streamers
+      float ray2 = f3(vec3(d*7.5+3.0, t*1.6+5.0));   // finer feathers
+      float rays = smoothstep(0.38,0.80,ray)*0.75 + smoothstep(0.45,0.85,ray2)*0.45;
+      float lane = 0.75 + 0.25*f3(vec3(d*11.0, rn*0.5));   // not equally bright along their length
+      float glow = exp(-(rn-1.0)*2.1)*0.55 + exp(-(rn-1.0)*0.55)*0.16;
+      float streak = rays*lane*exp(-(rn-1.0)*0.42)*0.55;
+      float I = (glow + streak) * (1.0 - smoothstep(0.55, 1.0, r));
+      vec3 c = mix(vec3(1.0,0.82,0.50), vec3(1.0,0.42,0.12), smoothstep(1.0,3.5,rn));
+      gl_FragColor = vec4(c*I, 1.0);
+    }`
+}));
+sunCorona.frustumCulled = false; scene.add(sunCorona);
+const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture([[0,'rgba(255,170,60,0.35)'],[0.25,'rgba(255,120,30,0.12)'],[1,'rgba(255,80,20,0)']],256),
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+sunHalo.frustumCulled = false; scene.add(sunHalo);
+// a bright core a few pixels wide, so the Sun is always seen as a brilliant spot (from Didymos its true disc is about seven pixels across)
+const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture([[0,'rgba(255,255,255,1)'],[0.28,'rgba(255,244,214,0.95)'],[0.6,'rgba(255,200,110,0.35)'],[1,'rgba(255,170,70,0)']],128),
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+sunCore.frustumCulled = false; scene.add(sunCore);
+const sunWP = new THREE.Vector3();
+let sunGlare = 1;
+function updateSun(){
+  sunWP.copy(sunDir).multiplyScalar(hauSunAU*AU_U);                       // Didymos-centred, like everything else
+  sunMesh.position.copy(sunWP).sub(camFocus);
+  const dCam = Math.max(sunMesh.position.distanceTo(camera.position), 1);
+  sunGlare = Math.pow(Math.max(1, dCam/AU_U), 0.25);       // from 50 AU the Sun is a point of light about 0.01 degrees across, so its glow stays small
+  const t = performance.now()/1000;
+  sunMat.uniforms.uTime.value = t;
+  // the glow squares sit a little behind the Sun's sphere so the depth buffer never has to choose between the two
+  const shift = SUN_R_U*1.2, kk = (dCam+shift)/dCam;
+  tmpA.copy(sunMesh.position).sub(camera.position).normalize();
+  sunCorona.position.copy(sunMesh.position).addScaledVector(tmpA, shift);
+  sunHalo.position.copy(sunCorona.position); sunCore.position.copy(sunMesh.position);
+  sunCorona.quaternion.copy(camera.quaternion);
+  sunCorona.material.uniforms.uTime.value = t;
+  sunCorona.scale.setScalar(SUN_R_U*CORONA_HALF*sunGlare*(surf ? 1 : 1 + 0.012*Math.sin(t/1.3))*kk);
+  sunHalo.scale.setScalar(SUN_R_U*20*sunGlare*kk);
+  const px = Math.min(40, Math.max(3, 8/Math.sqrt(dCam/AU_U)*(surf?1.2:1)));
+  sunCore.scale.setScalar(dCam*px/window.innerHeight*2*Math.tan(camera.fov/2*DEG)*2);
+}
+
+
+// ================================================================================================
+//  PAINTED SURFACES. Nobody has a full map of either asteroid, so both are painted by code: a colour map and a relief map, from the facts we do have.
+//  DART's pictures and the Hera pictures show the same thing on both: dark grey-brown ground, almost completely covered by boulders of every size, from 10 m rocks down to pebbles,
+//  with a few shallow, worn craters and some smoother patches of fine dust. The boulders and craters here are placed by noise, so they are not the real ones: the landscape is generated.
+//  paintLib() is self-contained (it uses nothing from the rest of the page), so the page can run this very same source text inside web workers and paint the big maps without slowing anything down.
+//  It is also used on the page itself, to colour and shape the ground you stand on. Longitudes are east longitudes.
+// ================================================================================================
+function h3(x,y,z){ const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453; return s-Math.floor(s); }
+function vn(x,y,z){
+  const ix=Math.floor(x), iy=Math.floor(y), iz=Math.floor(z), fx=x-ix, fy=y-iy, fz=z-iz;
+  const ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy), uz=fz*fz*(3-2*fz), L=(a,b,t)=>a+(b-a)*t;
+  return L(L(L(h3(ix,iy,iz),h3(ix+1,iy,iz),ux), L(h3(ix,iy+1,iz),h3(ix+1,iy+1,iz),ux), uy),
+           L(L(h3(ix,iy,iz+1),h3(ix+1,iy,iz+1),ux), L(h3(ix,iy+1,iz+1),h3(ix+1,iy+1,iz+1),ux), uy), uz);
+}
+function fb(x,y,z,o){ let s=0,a=0.5,f=1,n=0; for(let i=0;i<o;i++){ s+=a*vn(x*f,y*f,z*f); n+=a; a*=0.5; f*=2.02; } return s/n; }
+
+function paintLib(){
+  const clamp = (v,a,b) => v<a ? a : v>b ? b : v;
+  const mix = (a,b,t) => a+(b-a)*t;
+  const sm = (a,b,x) => { const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+  function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return((t^t>>>14)>>>0)/4294967296; }; }
+
+  // ---- noise: integer hashes (fast) ----
+  function hI(x,y,z){ let h = Math.imul(x,0x27d4eb2d) ^ Math.imul(y,0x165667b1) ^ Math.imul(z,0x9e3779b1); h = Math.imul(h^(h>>>15),0x85ebca6b); h = Math.imul(h^(h>>>13),0xc2b2ae35); return ((h^(h>>>16))>>>0)/4294967296; }
+  function vn(x,y,z){
+    const ix=Math.floor(x), iy=Math.floor(y), iz=Math.floor(z), fx=x-ix, fy=y-iy, fz=z-iz;
+    const ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy), uz=fz*fz*(3-2*fz);
+    const a=hI(ix,iy,iz), b=hI(ix+1,iy,iz), c=hI(ix,iy+1,iz), d=hI(ix+1,iy+1,iz), e=hI(ix,iy,iz+1), f=hI(ix+1,iy,iz+1), g=hI(ix,iy+1,iz+1), h=hI(ix+1,iy+1,iz+1);
+    const x1=a+(b-a)*ux, x2=c+(d-c)*ux, x3=e+(f-e)*ux, x4=g+(h-g)*ux, y1=x1+(x2-x1)*uy, y2=x3+(x4-x3)*uy;
+    return y1+(y2-y1)*uz;
+  }
+  function fb(x,y,z,o){ let s=0,a=0.5,f=1,n=0; for(let i=0;i<o;i++){ s+=a*vn(x*f+i*7.13,y*f+i*3.71,z*f+i*5.37); n+=a; a*=0.5; f*=2.03; } return s/n; }
+
+  // ---- boulders: one round boulder in some of the cells of a jittered 3D grid (x, y, z are in units of the cell). BL.h = the height of the highest boulder at this point (in cells), BL.id = a random number for that boulder ----
+  const BL = {h:0, id:0.5};
+  function boulders(x, y, z, prob, r0, r1){
+    const ix=Math.floor(x), iy=Math.floor(y), iz=Math.floor(z); let hm = 0, id = 0.5;
+    for(let a=-1;a<=1;a++) for(let b=-1;b<=1;b++) for(let c=-1;c<=1;c++){
+      const cx=ix+a, cy=iy+b, cz=iz+c;
+      if(hI(cx,cy,cz+31) > prob) continue;
+      const px = cx+0.15+0.7*hI(cx+5,cy+11,cz+7), py = cy+0.15+0.7*hI(cx+2,cy+17,cz+3), pz = cz+0.15+0.7*hI(cx+13,cy+1,cz+23);
+      const r = r0+(r1-r0)*hI(cx+19,cy+3,cz+43);
+      // each boulder is a ball squashed a different way (slab, brick, or lump) and cut flat on top, so they read as blocks of rock and not as smooth domes
+      const sx = 0.6+0.8*hI(cx+3,cy+9,cz+5), sy = 0.6+0.8*hI(cx+8,cy+4,cz+1), sz = 0.6+0.8*hI(cx+6,cy+2,cz+9);
+      const dx=(px-x)/sx, dy=(py-y)/sy, dz=(pz-z)/sz, d2=dx*dx+dy*dy+dz*dz;
+      if(d2 < r*r){
+        let h = Math.sqrt(r*r-d2)*(sx+sy+sz)/3; const cap = r*(0.5+0.45*hI(cx+17,cy+13,cz+11)); if(h > cap) h = cap + 0.05*(h-cap);
+        if(h > hm){ hm = h; id = hI(cx+29,cy+7,cz+2); }
+      }
+    }
+    BL.h = hm; BL.id = id;
+  }
+
+  // ---- craters: random places on the globe, each with a bowl, a raised rim and an apron of ejecta ----
+  function spotList(n, seed, rmin, rmax, pw){
+    const R = rng(seed), a = new Float32Array(n*5);
+    for(let i=0;i<n;i++){
+      let x=R()*2-1, y=R()*2-1, z=R()*2-1; const l=Math.hypot(x,y,z)||1;
+      const r = rmin+(rmax-rmin)*Math.pow(R(), pw);
+      a[i*5]=x/l; a[i*5+1]=y/l; a[i*5+2]=z/l; a[i*5+3]=r; a[i*5+4]=Math.cos(r*1.7);
+    }
+    return a;
+  }
+  const CR = {dh:0, k:1};
+  function craters(sp, X,Y,Z, Rkm, depthRatio, bright, dark){
+    let dh=0, k=1;
+    for(let i=0;i<sp.length;i+=5){
+      const d = X*sp[i]+Y*sp[i+1]+Z*sp[i+2];
+      if(d > sp[i+4]){
+        const r = sp[i+3], a = Math.acos(d>1?1:d)/r, dep = depthRatio*2*r*Rkm;
+        if(a < 1){ const b = 1-a*a; dh -= dep*b; k -= dark*b; }
+        const q = (a-1)*(a-1);
+        dh += 0.20*dep*Math.exp(-q/0.02) + (a>1 ? 0.04*dep*Math.exp(-(a-1)*3) : 0);
+        k += bright*Math.exp(-q/0.035);
+      }
+    }
+    CR.dh += dh; CR.k *= clamp(k,0.5,1.5);
+  }
+
+  // One painter for both asteroids. It is called with a direction on the unit sphere (X, Y, Z: Y is the spin axis) and fills o with the colour (0 to 1) and the height of the ground (kilometres, in o[3]).
+  // lod (km) is the spacing of the points the caller will use: boulders much smaller than that are left out, so they do not turn into noise.
+  function makeBody(cfg){
+    const Cs = cfg.craters.map((c,i)=>spotList(c.n, cfg.seed*10+i, c.rmin, c.rmax, c.pw));
+    return function(X,Y,Z,lat,lonT,o,lod){
+      lod = lod || 0;
+      const s = cfg.seed;
+      const n1 = fb(X*2.2+s,Y*2.2,Z*2.2,4), n2 = fb(X*9+3,Y*9+s,Z*9,3), n3 = fb(X*38+1,Y*38,Z*38+s,2);
+      const pond = sm(0.46, 0.64, fb(X*3.3+9.4,Y*3.3+s,Z*3.3+2.2,3));         // smoother patches of fine dust, with fewer boulders
+      let k = 1 + 0.30*(n1-0.5) + 0.14*(n2-0.5) + 0.08*(n3-0.5);
+      k *= 1 + 0.10*pond;
+      let H = 0, tone = 1, ao = 1;
+      for(let L=0; L<cfg.layers.length; L++){
+        const ly = cfg.layers[L];
+        if(ly.cell < lod*4) continue;
+        const f = cfg.R/ly.cell;
+        boulders(X*f + ly.o, Y*f + ly.o*0.7, Z*f + ly.o*1.3, ly.prob*(1-0.55*pond), ly.r0, ly.r1);
+        if(BL.h > 0){
+          H += BL.h*ly.cell*ly.hs;
+          tone *= 1 + ly.tv*(BL.id-0.5)*2;              // each boulder has its own shade
+          ao *= 0.80 + 0.20*clamp(BL.h*3, 0, 1);        // darker round the foot of a boulder
+        }
+      }
+      CR.dh = 0; CR.k = 1;
+      for(let c=0;c<Cs.length;c++) craters(Cs[c], X,Y,Z, cfg.R, cfg.depth, 0.12, 0.10);
+      const m = k*clamp(tone,0.55,1.4)*ao*CR.k, mc = m > 1.5 ? 1.5 : m;
+      o[0] = clamp(cfg.base[0]*mc,0,1); o[1] = clamp(cfg.base[1]*mc,0,1); o[2] = clamp(cfg.base[2]*mc,0,1); o[3] = H + CR.dh;
+    };
+  }
+  // DIDYMOS: dark grey-brown (it reflects about 15% of sunlight), few craters, boulders up to about 15 m
+  const didymosFn = makeBody({R:0.39, seed:11, base:[0.40,0.365,0.325], depth:0.12,
+    craters:[{n:8, rmin:0.04, rmax:0.16, pw:2.0}, {n:40, rmin:0.012, rmax:0.045, pw:1.5}, {n:240, rmin:0.004, rmax:0.014, pw:1.4}],
+    layers:[{cell:0.040, prob:0.16, r0:0.18, r1:0.40, hs:0.70, tv:0.18, o:0.31}, {cell:0.015, prob:0.62, r0:0.16, r1:0.42, hs:0.90, tv:0.20, o:0.57}, {cell:0.0055, prob:0.95, r0:0.15, r1:0.42, hs:1.0, tv:0.22, o:0.83}, {cell:0.0020, prob:1.0, r0:0.15, r1:0.42, hs:1.0, tv:0.22, o:1.09}]});
+  // DIMORPHOS: the same kind of ground, but even more crowded with boulders (the biggest are about 6 m across) and with hardly any craters
+  const dimorphosFn = makeBody({R:0.0755, seed:23, base:[0.43,0.395,0.35], depth:0.10,
+    craters:[{n:2, rmin:0.20, rmax:0.40, pw:1.0}, {n:12, rmin:0.06, rmax:0.18, pw:1.4}, {n:50, rmin:0.02, rmax:0.07, pw:1.4}],
+    layers:[{cell:0.012, prob:0.35, r0:0.12, r1:0.27, hs:0.75, tv:0.18, o:0.31}, {cell:0.0045, prob:0.80, r0:0.15, r1:0.40, hs:0.90, tv:0.20, o:0.57}, {cell:0.0016, prob:0.97, r0:0.15, r1:0.42, hs:1.0, tv:0.22, o:0.83}, {cell:0.0007, prob:1.0, r0:0.15, r1:0.42, hs:1.0, tv:0.22, o:1.09}]});
+  return {didymosFn, dimorphosFn};
+}
+const PL = paintLib();
+
+// ---------- the shapes (radius in km along a direction; y is the spin axis) ----------
+// Didymos: an oblate spheroid (DART measured 849 x 851 x 620 m) with a ridge round the equator and some lumpiness
+function didymosR(x,y,z){
+  const a = HX-0.0065, q = (x*x+z*z)/(a*a) + y*y/(HY*HY);
+  let r = 1/Math.sqrt(q);
+  const lat = Math.asin(y>1 ? 1 : y<-1 ? -1 : y);
+  r += 0.0065*Math.exp(-(lat/0.22)*(lat/0.22));
+  return r*(1 + 0.022*(fb(x*1.5+3.1, y*1.5+1.7, z*1.5+5.3, 3)-0.5)*2);
+}
+// Dimorphos, before and after the impact: x points at Didymos, y is the spin axis, z points along the orbit (the way it moves). DART measured 177 x 174 x 116 m before; afterwards about 192 x 148 x 118 m.
+const DIMO_PRE = [0.0885, 0.0580, 0.0870], DIMO_POST = [0.0960, 0.0590, 0.0740];
+function dimorphosR(x,y,z){
+  const q = x*x/(DIMO_PRE[0]*DIMO_PRE[0]) + y*y/(DIMO_PRE[1]*DIMO_PRE[1]) + z*z/(DIMO_PRE[2]*DIMO_PRE[2]);
+  return (1/Math.sqrt(q))*(1 + 0.045*(fb(x*1.9+7.7, y*1.9+2.1, z*1.9+4.4, 3)-0.5)*2);
+}
+function dimorphosPostR(x,y,z){
+  const q = x*x/(DIMO_POST[0]*DIMO_POST[0]) + y*y/(DIMO_POST[1]*DIMO_POST[1]) + z*z/(DIMO_POST[2]*DIMO_POST[2]);
+  return (1/Math.sqrt(q))*(1 + 0.05*(fb(x*1.9+7.7, y*1.9+2.1, z*1.9+4.4, 3)-0.5)*2);
+}
+// the outward normal of a smooth shape at a direction d (found from the slope of the radius, so there is no seam where the globe's UV wraps round)
+function shapeNormal(fn, d, out){
+  const r = fn(d.x,d.y,d.z), e = r*1e-3, px = d.x*r, py = d.y*r, pz = d.z*r;
+  const f = (x,y,z) => { const l = Math.hypot(x,y,z); return l - fn(x/l,y/l,z/l); };
+  return out.set(f(px+e,py,pz)-f(px-e,py,pz), f(px,py+e,pz)-f(px,py-e,pz), f(px,py,pz+e)-f(px,py,pz-e)).normalize();
+}
+// a sphere mesh pushed out to the shape (positions in scene units)
+function bodyGeo(fn, segW, segH){
+  const g = new THREE.SphereGeometry(1, segW, segH), pos = g.attributes.position, nrm = g.attributes.normal, v = new THREE.Vector3(), nn = new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos, i).normalize();
+    const r = fn(v.x, v.y, v.z);
+    pos.setXYZ(i, v.x*r*KM_U, v.y*r*KM_U, v.z*r*KM_U);
+    shapeNormal(fn, v, nn); nrm.setXYZ(i, nn.x, nn.y, nn.z);
+  }
+  g.computeBoundingSphere();
+  return g;
+}
+
+// time-sliced painter: a few milliseconds per frame, so the page never freezes (used only where web workers are not available)
+const texJobs = [];
+function queueTex(w, h, fn, apply, front){
+  const j = {w,h,fn,apply,row:0,canvas:null,ctx:null,img:null};
+  if(front) texJobs.unshift(j); else texJobs.push(j);
+}
+const _o = [0,0,0,0];
+function runTex(budgetMs){
+  const t0 = performance.now();
+  while(texJobs.length && performance.now()-t0 < budgetMs){
+    const j = texJobs[0];
+    if(!j.img){ j.canvas = document.createElement('canvas'); j.canvas.width = j.w; j.canvas.height = j.h; j.ctx = j.canvas.getContext('2d'); j.img = j.ctx.createImageData(j.w, j.h); }
+    const d = j.img.data;
+    while(j.row < j.h && performance.now()-t0 < budgetMs){
+      const y = j.row, lat = (0.5-(y+0.5)/j.h)*Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      for(let x=0;x<j.w;x++){
+        const lon = (x+0.5)/j.w*TWO_PI;
+        const X = -Math.cos(lon)*cl, Z = Math.sin(lon)*cl;       // the same mapping a three.js sphere uses
+        j.fn(X, sl, Z, lat, lon, _o);
+        const k = (y*j.w+x)*4;
+        d[k] = _o[0]*255; d[k+1] = _o[1]*255; d[k+2] = _o[2]*255; d[k+3] = 255;
+      }
+      j.row++;
+    }
+    if(j.row >= j.h){
+      j.ctx.putImageData(j.img, 0, 0);
+      const tex = new THREE.CanvasTexture(j.canvas);
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      j.apply(tex);
+      texJobs.shift();
+    }
+  }
+}
+// ================================================================================================
+//  THE SYSTEM: Didymos (the big one, at the middle of everything) and Dimorphos, its moon
+// ================================================================================================
+const bodies = [];      // everything that can be selected or labelled
+const moons = [];       // Dimorphos (Didymos is the body at the middle of everything)
+const occ = Array.from({length:8}, ()=>new THREE.Vector4());      // up to 8 moons whose shadows can fall on Didymos
+const DIDY_D = DATA.moons.find(m=>m.name === 'Didymos');
+const DIMO_D = DATA.moons.find(m=>m.name === 'Dimorphos');
+
+// Didymos's shadow, as an ellipse: the outline of its (flattened) shape seen along the Sun's rays. e1 and e2 are two axes across the rays, and s = (S11, S12, S22) holds its shape (see updateEllipse).
+const ELL = {e1:new THREE.Vector3(1,0,0), e2:new THREE.Vector3(0,0,1), s:new THREE.Vector3(1,0,1)};
+// the same test in GLSL (an ellipse-edge distance for a point a, across the Sun's rays, and the soft edge that the Sun's size gives it). The Sun's size changes with its distance, so it is a uniform.
+const ELL_GLSL = `
+  uniform float uSunAng;
+  float ellEcl(vec3 wp, vec3 sunD, vec3 e1, vec3 e2, vec3 S){
+    float s = dot(wp, sunD);
+    if(s >= 0.0) return 1.0;
+    vec3 a = wp - s*sunD; float a1 = dot(a, e1), a2 = dot(a, e2);
+    float det = S.x*S.z - S.y*S.y;
+    float yy = (S.z*a1*a1 - 2.0*S.y*a1*a2 + S.x*a2*a2)/det;
+    float la = sqrt(a1*a1 + a2*a2), q = sqrt(max(yy, 1e-12));
+    float rEff = la > 1e-7 ? la/q : sqrt(S.x);
+    float dE = la - rEff, pen = uSunAng*(-s);
+    return dE >= pen ? 1.0 : dE <= -pen ? 0.03 : 0.03 + 0.97*smoothstep(-pen, pen, dE);
+  }`;
+
+// Didymos's shading. The Sun is the only real light, so there is no ambient light: the night side is nearly black.
+// The shadow of Dimorphos falls on the surface per pixel (it is about 150 m wide, so it is a small, sharp shadow that sweeps across the ground).
+const hauTime = {value:0};
+const hauMat = new THREE.MeshStandardMaterial({color:0x6b6054, roughness:1, metalness:0});
+hauMat.onBeforeCompile = sh => {
+  sh.uniforms.uOcc = {value:occ}; sh.uniforms.uSunDir = {value:sunDir}; sh.uniforms.uSunAng = sunAngU;
+  sh.uniforms.uNepC = {value:hauMesh.position}; sh.uniforms.uPole = {value:POLE}; sh.uniforms.uTime = hauTime;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>',`#include <common>
+    varying vec3 vWP; uniform vec4 uOcc[8]; uniform vec3 uSunDir, uNepC, uPole; uniform float uTime, uSunAng;
+    // sunlight: max(0, n.l) with its sharp corner rounded off (a "soft plus"), so there is no visible line at the day/night boundary
+    float jSoft(float x){ return 0.012*log(1.0 + exp(x/0.012)); }`)
+    .replace('#include <bsdfs>', THREE.ShaderChunk.bsdfs.replace('return 0.5 / max( gv + gl, EPSILON );', 'return 0.5 / max( gv + gl, 0.25 );'))       // a rough surface turned away from both the Sun and you used to divide by almost zero here: one blinding white pixel
+    .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getAmbientLightIrradiance( ambientLightColor )', 'vec3( 0.0 )'))
+    .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );', 'float dotNL = jSoft( dot( geometry.normal, directLight.direction ) ) * smoothstep( -0.01, 0.06, dot( normalize( vNormal ), directLight.direction ) );'))
+    .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      gl_FragColor.rgb += diffuseColor.rgb*0.004;                                         // a barely visible floor (starlight and the glow of the other body)
+      float shd = 0.0;
+      for(int i=0;i<8;i++){
+        vec3 c = uOcc[i].xyz - vWP; float t = dot(c, uSunDir); float r = uOcc[i].w;
+        if(t > 0.0 && r > 0.0){
+          float d = length(c - t*uSunDir); float pen = uSunAng*t;
+          float depth = min(1.0, (r*r)/(pen*pen+1e-9));
+          shd = max(shd, depth*(1.0 - smoothstep(max(r-pen,0.0), r+pen+0.0001, d)));
+        }
+      }
+      gl_FragColor.rgb *= (1.0 - 0.95*shd);`);
+};
+const hauGeo = bodyGeo(didymosR, 256, 160);       // the real shape: a spinning top, pushed out from a sphere (the spin axis is the mesh's own y)
+const hauMesh = new THREE.Mesh(hauGeo, hauMat);
+scene.add(hauMesh);
+const haumea = {kind:'planet', name:'DIDYMOS', d:DIDY_D, group:'Didymos', section:'Major', mesh:hauMesh, rad:HX*KM_U, big:true, tex:true, wp:new THREE.Vector3(), lp:0, color:GROUPS.Didymos.color, ecl:1, shapeFn:didymosR,
+  worldPos(out){ return out.set(0,0,0); }};
+hauMesh.userData.body = haumea;
+bodies.push(haumea);
+
+
+// ---------- the big painted maps: both asteroids are painted in web workers (the same paintLib code), so the page never stalls ----------
+// A quick, small version appears at once, and the full-size colour map and the relief (normal) map replace it a few seconds later.
+const BIG = {jobs:[], workers:[], idle:[], ok:true};
+function bigWorkerSource(){
+  return 'const P=(' + paintLib.toString() + ')();\n' +
+  'onmessage=function(ev){const m=ev.data,w=m.w,h=m.h,y0=m.y0,y1=m.y1,fn=P[m.fn+"Fn"],lod=6.283185307179586*m.R/w;' +
+  'const rows=y1-y0,rgba=new Uint8ClampedArray(rows*w*4),hh=new Float32Array((rows>>1)*(w>>1)),o=new Float32Array(4);' +
+  'for(let y=y0;y<y1;y++){const lat=(0.5-(y+0.5)/h)*Math.PI,cl=Math.cos(lat),sl=Math.sin(lat),ry=y-y0,hr=(ry>>1)*(w>>1),even=(ry&1)===0;' +
+  'for(let x=0;x<w;x++){const lon=(x+0.5)/w*6.283185307179586;fn(-Math.cos(lon)*cl,sl,Math.sin(lon)*cl,lat,lon,o,lod);' +
+  'const k=(ry*w+x)*4;rgba[k]=o[0]*255;rgba[k+1]=o[1]*255;rgba[k+2]=o[2]*255;rgba[k+3]=255;if(even&&(x&1)===0)hh[hr+(x>>1)]=o[3];}}' +
+  'postMessage({y0:y0,rgba:rgba,hh:hh},[rgba.buffer,hh.buffer]);};';
+}
+function bigStart(){
+  if(BIG.workers.length || !BIG.ok) return;
+  try{
+    const url = URL.createObjectURL(new Blob([bigWorkerSource()], {type:'text/javascript'}));
+    const n = Math.max(2, Math.min(isMobile() ? 3 : 6, (navigator.hardwareConcurrency || 4) - 1));
+    for(let i=0;i<n;i++){
+      const w = new Worker(url); w.busy = false;
+      w.onmessage = ev => bigDone(w, ev.data);
+      w.onerror = () => { BIG.ok = false; };
+      BIG.workers.push(w);
+    }
+  } catch(e){ BIG.ok = false; BIG.workers.length = 0; }
+}
+function bigPump(){
+  for(const w of BIG.workers){
+    if(w.busy) continue;
+    let job = null; for(const j of BIG.jobs) if(j.next < j.h && (!job || j.pri < job.pri)) job = j;       // small, quick maps first
+    if(!job) break;
+    const y0 = job.next, y1 = Math.min(job.h, y0 + 16); job.next = y1;
+    w.busy = true; w.job = job; w.postMessage({w:job.w, h:job.h, y0, y1, fn:job.fn, R:job.R});
+  }
+}
+function bigDone(w, m){
+  const job = w.job; w.busy = false; w.job = null;
+  const rows = m.rgba.length/(job.w*4);
+  job.img.data.set(m.rgba, m.y0*job.w*4);
+  job.hgrid.set(m.hh, (m.y0>>1)*(job.w>>1));
+  job.left -= rows;
+  if(job.left <= 0){
+    job.ctx.putImageData(job.img, 0, 0);
+    const tex = new THREE.CanvasTexture(job.canvas); tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const nrm = bigNormalMap(job.hgrid, job.w>>1, job.h>>1, job.R, job.slope);
+    BIG.jobs.splice(BIG.jobs.indexOf(job), 1);
+    job.apply(tex, nrm);
+  }
+  bigPump();
+}
+// a normal map from the relief (heights in km): the slope in each direction, with the ground's real size per pixel
+function bigNormalMap(hg, w, h, R, slope){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data, dy = Math.PI*R/h;
+  for(let y=0;y<h;y++){
+    const lat = (0.5-(y+0.5)/h)*Math.PI, cl = Math.max(0.05, Math.cos(lat)), dx = TWO_PI*R*cl/w, ex = slope*Math.min(1, cl*5);
+    const ym = Math.max(0, y-1), yp = Math.min(h-1, y+1);
+    for(let x=0;x<w;x++){
+      const xm = (x+w-1)%w, xp = (x+1)%w;
+      const sx = (hg[y*w+xp]-hg[y*w+xm])/(2*dx)*ex, sy = (hg[ym*w+x]-hg[yp*w+x])/((yp-ym)*dy)*ex;
+      let sxx = sx, syy = sy; const sm = Math.hypot(sx, sy); if(!(sm < 2)){ const f = (sm > 0 && isFinite(sm)) ? 2/sm : 0; sxx = sx*f; syy = sy*f; }       // very steep walls are capped (about 63 degrees), so the lighting never goes degenerate
+      const l = 1/Math.sqrt(sxx*sxx+syy*syy+1), k = (y*w+x)*4;
+      d[k] = (-sxx*l*0.5+0.5)*255; d[k+1] = (-syy*l*0.5+0.5)*255; d[k+2] = (l*0.5+0.5)*255; d[k+3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+function paintWorld(fnName, R, slope, apply){
+  const sizes = [[1024, 512], [Math.min(renderer.capabilities.maxTextureSize, isMobile() ? 2048 : 4096), 0]];
+  sizes[1][1] = sizes[1][0]/2;
+  bigStart();
+  if(!BIG.ok || !BIG.workers.length){       // no workers here: a plain, small colour map painted a few milliseconds per frame
+    const f = PL[fnName+'Fn'], lod = TWO_PI*R/1024;
+    queueTex(1024, 512, (X,Y,Z,la,lo,o) => f(X,Y,Z,la,lo,o,lod), t => apply(t, null), true);
+    return;
+  }
+  sizes.forEach(sz => {
+    const w = sz[0], h = sz[1], canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d'), final = w > 1024;
+    BIG.jobs.push({fn:fnName, w, h, R, slope, pri:final ? 1 : 0, next:0, left:h, canvas, ctx, img:ctx.createImageData(w, h), hgrid:new Float32Array((w>>1)*(h>>1)),
+      apply:(t, n) => apply(t, n, !final)});
+  });
+  bigPump();
+}
+function applyToMat(mat, baseCol){
+  return (t, n, isQuick) => {
+    const old = mat.map, oldN = mat.normalMap;
+    mat.map = t; mat.normalMap = n || null; if(n) mat.normalScale.set(1, 1);
+    mat.color.set(0xffffff); if(baseCol) baseCol.set(0xffffff);
+    mat.needsUpdate = true;
+    if(old) old.dispose(); if(oldN) oldN.dispose();
+  };
+}
+paintWorld('didymos', HX, 1.2, applyToMat(hauMat));
+
+
+// ================================================================================================
+//  THE MOON
+// ================================================================================================
+const ORB_N = 360, ORB_DENSE = 201;
+const cmp = {on:false, frame:0};       // COMPARE ORBIT (see I_compare.js)
+// Didymos's shadow on Dimorphos, worked out for every pixel: the edge of the shadow sweeps across the moon's disc (with the soft penumbra the Sun's size gives it)
+// instead of the whole moon switching off at once. The shadow is the outline of the flattened body seen along the Sun's rays (see ELL).
+const moonShadowU = {uSunDir:{value:sunDir}, uNepC:{value:hauMesh.position}, uE1:{value:ELL.e1}, uE2:{value:ELL.e2}, uS:{value:ELL.s}};
+function moonShadowPatch(sh){
+  sh.uniforms.uSunDir = moonShadowU.uSunDir; sh.uniforms.uNepC = moonShadowU.uNepC; sh.uniforms.uE1 = moonShadowU.uE1; sh.uniforms.uE2 = moonShadowU.uE2; sh.uniforms.uS = moonShadowU.uS;
+  sh.uniforms.uSunAng = sunAngU;
+  sh.uniforms.uLag = {value:0}; this.userData.lag = sh.uniforms.uLag;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform vec3 uSunDir, uNepC, uE1, uE2, uS; uniform float uLag;\n' + ELL_GLSL)
+    .replace('#include <bsdfs>', THREE.ShaderChunk.bsdfs.replace('return 0.5 / max( gv + gl, EPSILON );', 'return 0.5 / max( gv + gl, 0.25 );'))       // a rough surface turned away from both the Sun and you used to divide by almost zero here: one blinding white pixel
+    .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+      {
+        float ecl = ellEcl(vWP - uNepC, uSunDir, uE1, uE2, uS);
+        ecl = uLag > 0.0 ? mix(ecl, 1.0, uLag) : mix(ecl, 0.03, -uLag);       // easing in time, see updatePositions
+        gl_FragColor.rgb *= ecl;
+      }`);
+}
+const SECTIONS = ['Major'];
+// Dimorphos is locked to Didymos: it turns once per orbit, so its long axis always points at Didymos.
+const DIMORPHOS = 'DIMORPHOS';
+// Its orbit comes in two pieces: before the DART impact (a circle, 1.189 km, 11.92 hours) and after it (slightly oval, 1.152 km, 11.37 hours). Both start from the same point: where Dimorphos was at the moment of impact.
+// That point is the middle of the old circle. The impact slowed Dimorphos down there, so it became the farthest point of the new, oval orbit.
+const dimoMoons = DATA.moons.filter(d=>d.group === 'Moon');
+dimoMoons.forEach(d=>{
+  const name = d.name.toUpperCase();
+  const gcol = GROUPS[d.group].color, section = GROUPS[d.group].section;
+  const P0 = d.orbitalPeriodDays, P1 = d.post.orbitalPeriodDays;
+  const aKm0 = d.semiMajorAxisKm, aKm1 = d.post.semiMajorAxisKm;
+  const elPre = makeElements({jd0:JD_IMP, a:aKm0*KM_U, e:d.eccentricity, i:0, om:0, w:0, M0:0, n:TWO_PI/P0});
+  const elPost = makeElements({jd0:JD_IMP, a:aKm1*KM_U, e:d.post.eccentricity, i:0, om:0, w:180, M0:180, n:TWO_PI/P1});
+  const rad = d.diameterKm/2*KM_U, big = false;
+  const geoPre = bodyGeo(dimorphosR, 128, 80), geoPost = bodyGeo(dimorphosPostR, 128, 80);
+  const baseCol = new THREE.Color(0x6e6559);
+  const mat = new THREE.MeshStandardMaterial({color:baseCol.clone(), roughness:1, metalness:0});
+  mat.onBeforeCompile = function(sh){ moonShadowPatch.call(this, sh); };
+  const mesh = new THREE.Mesh(geoPre, mat);
+  scene.add(mesh);
+  // the orbit line is rebuilt every frame (see updateOrbitLine) so it always passes exactly through the moon
+  const lg = new THREE.BufferGeometry(); const lpos = new THREE.BufferAttribute(new Float32Array(ORB_N*3),3); lpos.setUsage(THREE.DynamicDrawUsage); lg.setAttribute('position', lpos);
+  const mb = {kind:'moon', name, d, group:d.group, section, color:gcol, el:elPre, elPre, elPost, geoPre, geoPost, reg:0, shapeFn:dimorphosR, rad, big, mesh, mat, baseCol, lineGeo:lg, lp:1,
+    aKm:aKm0, P:P0, bary:false, GM:0, wp:new THREE.Vector3(), tex:false, ecl:1, lock:true, obsR:rad,
+    worldPos(out){ return out.copy(this.wp); }};
+  const nSec = TWO_PI/(P0*86400); mb.GM = nSec*nSec*aKm0*aKm0*aKm0;
+  mesh.userData.body = mb;
+  moons.push(mb); bodies.push(mb);
+  paintWorld('dimorphos', 0.0755, 1.2, applyToMat(mat, baseCol));
+});
+const dimorphos = moons.find(m=>m.name === DIMORPHOS);
+// the moons whose shadows can fall on Didymos
+const shadowCasters = moons.slice().sort((a,b)=>b.rad-a.rad);
+const moonByName = {}; bodies.forEach(b=>moonByName[b.name] = b);
+const sunTarget = {name:'SUN', wp:sunWP, rad:SUN_R_U};      // so that LOOK AT can point at the Sun (its position is kept up to date by updateSun)
+moonByName.SUN = sunTarget;
+
+// orbit lines
+const orbitGroup = new THREE.Group(); scene.add(orbitGroup);
+const lineMats = {};
+GROUP_ORDER.forEach(g=>{ lineMats[g] = new THREE.LineBasicMaterial({color:new THREE.Color(GROUPS[g].color), transparent:true, opacity:0.30, depthWrite:false}); });
+moons.forEach(m=>{ m.line = new THREE.LineLoop(m.lineGeo, lineMats[m.group]); m.line.frustumCulled = false; orbitGroup.add(m.line); });
+const hiLine = new THREE.LineLoop(moons[0].lineGeo, new THREE.LineBasicMaterial({color:0xff5a5a, transparent:true, opacity:0.9, depthWrite:false}));
+hiLine.frustumCulled = false; hiLine.visible = false; orbitGroup.add(hiLine);
+let orbitMode = 0;        // 0 = all, 1 = selected only, 2 = off
+
+// markers: moons too small to see are drawn as a dot, like stars
+const mkPos = new Float32Array(moons.length*3), mkCol = new Float32Array(moons.length*3), mkSize = new Float32Array(moons.length);
+moons.forEach((m,i)=>{ const c = new THREE.Color(m.color); mkCol[i*3]=c.r; mkCol[i*3+1]=c.g; mkCol[i*3+2]=c.b; });
+const mkGeo = new THREE.BufferGeometry();
+mkGeo.setAttribute('position', new THREE.BufferAttribute(mkPos,3));
+mkGeo.setAttribute('aCol', new THREE.BufferAttribute(mkCol,3));
+mkGeo.setAttribute('aSize', new THREE.BufferAttribute(mkSize,1));
+const markers = new THREE.Points(mkGeo, new THREE.ShaderMaterial({
+  uniforms:{ uPx:{value:Math.min(window.devicePixelRatio||1, 2)} },
+  vertexShader:`attribute vec3 aCol; attribute float aSize; varying vec3 vC; uniform float uPx;
+    void main(){ vC=aCol; gl_PointSize=aSize*uPx; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`varying vec3 vC; void main(){ float d=length(gl_PointCoord-0.5)*2.0; if(d>1.0) discard; gl_FragColor=vec4(vC*1.1, smoothstep(1.0,0.5,d)); }`,
+  transparent:true, depthTest:false, depthWrite:false }));
+markers.frustumCulled = false; markers.renderOrder = 20;
+scene.add(markers);
+
+// the flash at the moment DART hits (a short burst of light at Dimorphos; drawn on top, so it is seen from any distance)
+const flashSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture([[0,'rgba(255,255,255,1)'],[0.25,'rgba(255,230,180,0.65)'],[1,'rgba(255,150,60,0)']],128),
+  transparent:true, depthWrite:false, depthTest:false, blending:THREE.AdditiveBlending}));
+flashSprite.visible = false; flashSprite.renderOrder = 30; flashSprite.frustumCulled = false; scene.add(flashSprite);
+let flashT = -1;
+function updateFlash(){
+  if(flashT < 0) return;
+  const k = (performance.now() - flashT)/1600;
+  if(k >= 1){ flashSprite.visible = false; flashT = -1; return; }
+  flashSprite.visible = true; flashSprite.position.copy(dimorphos.mesh.position);
+  const dd = Math.max(1e-9, flashSprite.position.distanceTo(camera.position));
+  flashSprite.scale.setScalar(Math.max(dd*0.18*Math.sqrt(k)*(1-k)*2, dimorphos.rad*6*(1-k)));
+  flashSprite.material.opacity = Math.pow(1-k, 1.5);
+}
+
+// ---------- positions ----------
+// Didymos's shadow is an ellipse. For a point wp (relative to Didymos) on the night side, the outline of the ellipsoid seen along the Sun's rays is
+// {y : y^T S^-1 y <= 1} in the plane across the rays, where S = the ellipsoid's shape matrix projected onto the two axes e1, e2 (see updateEllipse).
+const _ux = new THREE.Vector3(), _uy = new THREE.Vector3(), _uz = new THREE.Vector3();
+function updateEllipse(){
+  const q = hauMesh.quaternion;
+  _ux.set(1,0,0).applyQuaternion(q); _uy.set(0,1,0).applyQuaternion(q); _uz.set(0,0,1).applyQuaternion(q);
+  const e1 = ELL.e1, e2 = ELL.e2;
+  e1.crossVectors(sunDir, POLE); if(e1.lengthSq() < 1e-8) e1.copy(U_AX); e1.normalize();
+  e2.crossVectors(sunDir, e1);
+  const a2 = [HX*HX*KM_U*KM_U, HY*HY*KM_U*KM_U, HZ*HZ*KM_U*KM_U], us = [_ux, _uy, _uz];
+  let s11 = 0, s12 = 0, s22 = 0;
+  for(let i=0;i<3;i++){ const p = us[i].dot(e1), r = us[i].dot(e2); s11 += a2[i]*p*p; s12 += a2[i]*p*r; s22 += a2[i]*r*r; }
+  ELL.s.set(s11, s12, s22);
+}
+function eclipseFactor(wp){
+  const s = wp.dot(sunDir); if(s >= 0) return 1;
+  const a1x = wp.x - s*sunDir.x, a1y = wp.y - s*sunDir.y, a1z = wp.z - s*sunDir.z;      // offset from the shadow's axis, across the Sun's rays
+  const a1 = a1x*ELL.e1.x + a1y*ELL.e1.y + a1z*ELL.e1.z, a2 = a1x*ELL.e2.x + a1y*ELL.e2.y + a1z*ELL.e2.z;
+  const S = ELL.s, det = S.x*S.z - S.y*S.y, yy = (S.z*a1*a1 - 2*S.y*a1*a2 + S.x*a2*a2)/det;
+  const la = Math.hypot(a1, a2), q = Math.sqrt(Math.max(yy, 1e-12)), rEff = la > 1e-7 ? la/q : Math.sqrt(S.x);
+  const dE = la - rEff, pen = SUN_ANG*(-s);
+  if(dE >= pen) return 1;
+  if(dE <= -pen) return 0.03;
+  return 0.03 + 0.97*smooth(-pen, pen, dE);
+}
+const moonEl = (b, jd) => jd < JD_IMP ? b.elPre : b.elPost;
+function moonPos(b, jd, out){
+  const el = moonEl(b, jd), E = solveE(el.M0 + el.n*(jd-el.jd0), el.e);
+  const xp = el.a*(Math.cos(E)-el.e), yp = el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E);
+  return out.set(0,0,0).addScaledVector(U_AX, el.P11*xp+el.P12*yp).addScaledVector(V_AX, el.P21*xp+el.P22*yp).addScaledVector(POLE, el.P31*xp+el.P32*yp);
+}
+// where a body would be on any set of orbit elements (used to draw the ghost Dimorphos of COMPARE ORBIT)
+function posOnEl(el, jd, out){
+  const E = solveE(el.M0 + el.n*(jd-el.jd0), el.e);
+  const xp = el.a*(Math.cos(E)-el.e), yp = el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E);
+  return out.set(0,0,0).addScaledVector(U_AX, el.P11*xp+el.P12*yp).addScaledVector(V_AX, el.P21*xp+el.P22*yp).addScaledVector(POLE, el.P31*xp+el.P32*yp);
+}
+let simJD = jdNow();
+const JD_MIN = jdOfDate('1950-01-01'), JD_MAX = jdOfDate('2150-12-31');
+const hauHelio = new THREE.Vector3();
+let hauSunAU = 1.5, hauSpin = 0;
+function updatePositions(){
+  didymosHelio(simJD, hauHelio); hauSunAU = hauHelio.length();
+  sunDir.copy(hauHelio).negate().normalize();
+  sunLight.position.copy(sunDir);
+  SUN_ANG = 696000/(hauSunAU*AU_KM); sunAngU.value = SUN_ANG;           // the Sun looks about 0.18 degrees wide here, and about twice that at its closest to the Sun
+  moons.forEach(b=>{
+    const post = simJD >= JD_IMP, el = post ? b.elPost : b.elPre;
+    b.el = el;
+    b.aKm = el.a/KM_U; b.P = TWO_PI/el.n;
+    const nSec = el.n/86400; b.GM = nSec*nSec*b.aKm*b.aKm*b.aKm;
+    if(b.reg !== (post ? 1 : 0)){
+      b.reg = post ? 1 : 0; b.mesh.geometry = post ? b.geoPost : b.geoPre; b.shapeFn = post ? dimorphosPostR : dimorphosR; landReady = false;
+      if(post && Math.abs(simJD - JD_IMP) < 0.02 && !paused && timeDir > 0){ flashT = performance.now(); showToast('DART IMPACT · 26 SEPTEMBER 2022 · 23:14 UTC · 6.14 KM/S · THE ORBIT IS NOW 33 MINUTES SHORTER'); }
+    }
+    moonPos(b, simJD, b.wp);
+  });
+  // Didymos spins once every 2.26 hours, the same way round as Dimorphos orbits. (The turn is counted from the DART impact.)
+  hauSpin = (((simJD - JD_IMP)*24/DIDY_SPIN_H) % 1)*TWO_PI;
+  hauMesh.quaternion.copy(DIDY_QBASE).multiply(tmpQ.setFromAxisAngle(Y_AXIS, hauSpin));
+  updateEllipse();
+  moons.forEach(b=>{
+    // locked to Didymos: its long axis always points at Didymos
+    tmpA.copy(b.wp).normalize().negate(); tmpC.crossVectors(tmpA, POLE).normalize(); tmpB.crossVectors(tmpC, tmpA);
+    b.mesh.quaternion.setFromRotationMatrix(tmpM.makeBasis(tmpA, tmpB, tmpC));
+    b.ecl = eclipseFactor(b.wp);
+    b.mat.color.copy(b.baseCol);          // Didymos's shadow is applied per pixel in the moon's shader (moonShadowPatch)
+    // at fast time speeds a whole eclipse can pass between two frames: ease the light off and on over about half a second of real time, so it fades instead of blinking
+    if(b.eclS == null) b.eclS = b.ecl;
+    b.eclS += (b.ecl - b.eclS)*(1 - Math.exp(-frameDt/0.45));
+    if(b.mat.userData.lag) b.mat.userData.lag.value = b.eclS > b.ecl ? (b.eclS - b.ecl)/(1.0001 - b.ecl) : -(b.ecl - b.eclS)/(b.ecl - 0.03 + 1e-4);
+  });
+}
+
+
+// Orbit lines: sampled densely right around the moon and coarsely elsewhere, in doubles, relative to the camera focus.
+function updateOrbitLine(m){ fillOrbit(m.lineGeo, m.el, m.dist || camRadius); }
+// fills one orbit line (any set of orbit elements) with points, densest round the place where the body is at simJD; dist = how far the camera is from that place
+function fillOrbit(geo, el, dist){
+  const e = el.e, a = el.a, bsq = Math.sqrt(1-e*e);
+  const E0 = solveE(el.M0 + el.n*(simJD-el.jd0), e);
+  dist = Math.max(dist, 1e-9);
+  const w = Math.min(Math.PI, Math.max(3e-5, dist*6/a));
+  const arr = geo.attributes.position.array;
+  const ux=U_AX.x,uy=U_AX.y,uz=U_AX.z, vx=V_AX.x,vy=V_AX.y,vz=V_AX.z, px=POLE.x,py=POLE.y,pz=POLE.z;
+  const fx=camFocus.x, fy=camFocus.y, fz=camFocus.z;
+  const P11=el.P11,P12=el.P12,P21=el.P21,P22=el.P22,P31=el.P31,P32=el.P32;
+  const full = w > Math.PI-1e-3, n1 = full ? 0 : ORB_DENSE, n2 = full ? ORB_N : ORB_N-ORB_DENSE;
+  let k = 0;
+  const put = E => {
+    const xp = a*(Math.cos(E)-e), yp = a*bsq*Math.sin(E);
+    const A = P11*xp+P12*yp, B = P21*xp+P22*yp, C = P31*xp+P32*yp;
+    arr[k++] = ux*A+vx*B+px*C-fx; arr[k++] = uy*A+vy*B+py*C-fy; arr[k++] = uz*A+vz*B+pz*C-fz;
+  };
+  if(full){ for(let i=0;i<n2;i++) put(E0 + i/n2*TWO_PI); }
+  else {
+    for(let i=0;i<n1;i++) put(E0 - w + 2*w*i/(n1-1));            // the middle sample is the moon itself
+    for(let i=1;i<=n2;i++) put(E0 + w + (TWO_PI-2*w)*i/(n2+1));
+  }
+  geo.attributes.position.needsUpdate = true;
+}
+
+// ================================================================================================
+//  CAMERA
+// ================================================================================================
+let frameDt = 1/60;
+let camTheta = 0.9, camPhi = 1.25, camRadius = 200;
+let targetTheta = camTheta, targetPhi = camPhi, targetRadius = camRadius;
+let locked = null;                      // the selected body (info panel, reticle)
+let follow = null;                      // the body the camera rides along with
+const lockOffset = new THREE.Vector3();
+let surf = null;                        // the view from a moon's surface, while it is open
+const DEFAULT_RADIUS = 0.0042, DEFAULT_THETA = 0.9, DEFAULT_PHI = 1.25;
+const sunAz = () => Math.atan2(sunDir.dot(V_AX), sunDir.dot(U_AX));          // the opening view looks at Didymos from a little to one side of the Sun, so most of the disc is in daylight
+
+function clampRadius(r){
+  let minR = follow ? Math.max(1e-5, follow.rad*1.4) : 1e-5;
+  if(!follow && camFocus.length() < HX*KM_U*1.3) minR = Math.max(minR, HX*KM_U*1.25);        // never zoom into the middle of Didymos
+  return Math.max(minR, Math.min(2.5e5, r));
+}
+function updateCamera(){
+  const ka = 1-Math.exp(-frameDt*11), kz = 1-Math.exp(-frameDt*7);      // time-based easing: the same smoothness at any frame rate
+  camTheta += (targetTheta-camTheta)*ka;
+  camPhi += (targetPhi-camPhi)*ka;
+  camRadius = Math.exp(Math.log(camRadius) + (Math.log(targetRadius)-Math.log(camRadius))*kz);
+  camPhi = Math.max(0.03, Math.min(Math.PI-0.03, camPhi));
+  const st = Math.sin(camPhi);
+  camera.position.set(0,0,0).addScaledVector(U_AX, camRadius*st*Math.cos(camTheta)).addScaledVector(V_AX, camRadius*st*Math.sin(camTheta)).addScaledVector(POLE, camRadius*Math.cos(camPhi));
+  camera.up.copy(POLE);
+  camera.lookAt(0,0,0);
+  const nearP = Math.max(1e-7, camRadius*0.002), farP = 1.2e7 + camRadius*4;
+  if(Math.abs(camera.near-nearP) > nearP*0.02 || camera.far !== farP){ camera.near = nearP; camera.far = farP; camera.updateProjectionMatrix(); }
+  camera.updateMatrixWorld();
+}
+renderer.domElement.addEventListener('contextmenu', e=>e.preventDefault());
+let dragging = false, lastX=0, lastY=0, dragMoved = false, panning = false, panLastX=0, panLastY=0;
+function panCamera(dx, dy){
+  const panSpeed = camRadius * 0.0016;
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  camFocus.addScaledVector(right, -dx*panSpeed);
+  camFocus.addScaledVector(up, dy*panSpeed);
+}
+const touchIds = new Set();
+let surfDrag = null;
+renderer.domElement.addEventListener('pointerdown', e=>{
+  if(e.pointerType==='touch'){
+    touchIds.add(e.pointerId);
+    if(touchIds.size >= 2){ dragging=false; panning=false; surfDrag=null; return; }
+  }
+  if(surf){ surfDrag={x:e.clientX,y:e.clientY}; wrap.classList.add('dragging'); return; }
+  if(e.button===2){
+    panning=true; panLastX=e.clientX; panLastY=e.clientY;
+    if(follow) deselect(true);
+  } else { dragging=true; dragMoved=false; lastX=e.clientX; lastY=e.clientY; }
+  wrap.classList.add('dragging');
+});
+function endPointer(e){ touchIds.delete(e.pointerId); dragging=false; panning=false; surfDrag=null; wrap.classList.remove('dragging'); }
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+window.addEventListener('pointermove', e=>{
+  if(surfDrag){
+    const dx=e.clientX-surfDrag.x, dy=e.clientY-surfDrag.y; surfDrag.x=e.clientX; surfDrag.y=e.clientY;
+    const k = camera.fov*DEG/window.innerHeight;
+    if(surf){ surf.yaw += dx*k; surf.pitch = Math.max(-1.5, Math.min(1.55, surf.pitch+dy*k)); }
+    return;
+  }
+  if(panning){ const dx=e.clientX-panLastX, dy=e.clientY-panLastY; panLastX=e.clientX; panLastY=e.clientY; panCamera(dx,dy); return; }
+  if(!dragging){ hoverPick(e); return; }
+  if(!dragMoved){ if(Math.hypot(e.clientX-lastX, e.clientY-lastY) < 4) return; dragMoved = true; }
+  const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+  targetTheta -= dx*0.005; targetPhi -= dy*0.005;
+});
+function surfZoom(f){ camera.fov = Math.max(4, Math.min(100, camera.fov*f)); camera.updateProjectionMatrix(); }
+function wheelStep(e){
+  let d = e.deltaY; if(e.deltaMode === 1) d *= 33; else if(e.deltaMode === 2) d *= window.innerHeight;
+  return Math.exp(Math.max(-100, Math.min(180, d))*0.0017);          // smooth, symmetric: zooming in then out returns to the same distance
+}
+function onWheel(e){
+  e.preventDefault();
+  if(surf){ surfZoom(wheelStep(e)); return; }
+  targetRadius = clampRadius(targetRadius*wheelStep(e));
+}
+renderer.domElement.addEventListener('wheel', onWheel, {passive:false});
+const labelLayer = $('labels');
+labelLayer.addEventListener('wheel', onWheel, {passive:false});
+let pinchStart=null, touchPanX=null, touchPanY=null;
+renderer.domElement.addEventListener('touchmove', e=>{
+  if(e.touches.length===2){
+    const t0=e.touches[0], t1=e.touches[1], d=Math.hypot(t0.clientX-t1.clientX, t0.clientY-t1.clientY);
+    if(surf){ if(pinchStart!=null) surfZoom(pinchStart/d); pinchStart=d; return; }
+    const midX=(t0.clientX+t1.clientX)/2, midY=(t0.clientY+t1.clientY)/2;
+    if(pinchStart!=null){ targetRadius *= (pinchStart/d); targetRadius = clampRadius(targetRadius); }
+    if(touchPanX!=null){ if(follow) deselect(true); panCamera(midX-touchPanX, midY-touchPanY); }
+    pinchStart=d; touchPanX=midX; touchPanY=midY;
+  }
+},{passive:true});
+renderer.domElement.addEventListener('touchend', e=>{ if(e.touches.length<2){ pinchStart=null; touchPanX=null; touchPanY=null; } });
+
+// ---------- PICKING: tiny moons are only dots, so we pick by screen distance ----------
+const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function pickAt(cx, cy){
+  let best = null, bd = 1e9;
+  moons.forEach(b=>{
+    if(!b.vis) return;
+    const d = Math.hypot(b.sx-cx, b.sy-cy), reach = Math.max(14, b.px+4);
+    if(d < reach && d < bd){ bd = d; best = b; }
+  });
+  if(best) return best;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((cx-rect.left)/rect.width)*2-1; mouse.y = -((cy-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  return raycaster.intersectObject(hauMesh).length ? haumea : null;
+}
+function hoverPick(e){ if(surf || e.pointerType==='touch') return; wrap.style.cursor = pickAt(e.clientX, e.clientY) ? 'pointer' : ''; }
+let clickStartX=0, clickStartY=0;
+renderer.domElement.addEventListener('pointerdown', e=>{clickStartX=e.clientX;clickStartY=e.clientY;});
+renderer.domElement.addEventListener('click', e=>{
+  if(Math.abs(e.clientX-clickStartX)>=4 || Math.abs(e.clientY-clickStartY)>=4) return;
+  if(surf) return;
+  const b = pickAt(e.clientX, e.clientY);
+  if(b) selectBody(b); else if(locked) deselect();
+});
+
+// ================================================================================================
+//  PANEL / SELECTION
+// ================================================================================================
+const panel = $('panel'), panelName = $('panel-name'), panelTag = $('panel-tag'), panelBody = $('panel-body'), panelClose = $('panel-close');
+const reticle = $('reticle'), infoBtn = $('btn-info'), dockEl = $('dock');
+let typeTimer = null;
+function flyTo(body, closeRadius){
+  const p = body.worldPos(new THREE.Vector3());
+  lockOffset.copy(camFocus).sub(p);
+  targetRadius = closeRadius;
+}
+const row = (k, v, id) => `<div class="row${id ? ' live' : ''}"><span class="k">${k}</span><span class="v"${id?` id="${id}"`:''}>${v}</span></div>`;
+const sec = t => `<div class="sec">${t}</div>`;
+const brief = t => `<div id="panel-brief">${sec('BRIEFING')}<div id="panel-desc" data-full="${t.replace(/"/g,'&quot;')}"></div></div>`;
+function typeBrief(){
+  clearInterval(typeTimer);
+  const d = $('panel-desc'); if(!d) return;
+  const full = d.dataset.full || '', cur = '<span class="cur"></span>';
+  let i = 0; d.innerHTML = cur;
+  typeTimer = setInterval(()=>{
+    i = Math.min(full.length, i+5);
+    d.textContent = full.slice(0, i); d.insertAdjacentHTML('beforeend', cur);
+    if(i >= full.length) clearInterval(typeTimer);
+  }, 16);
+}
+function setHighlight(b){
+  if(b && b.kind==='moon' && orbitMode < 2){ hiLine.geometry = b.lineGeo; hiLine.visible = true; } else hiLine.visible = false;
+  applyOrbitVisibility();
+}
+function selectBody(b){
+  if(surf || b.kind === 'bary') return;
+  locked = b; follow = b;
+  panel.style.setProperty('--c', b.color);
+  flyTo(b, b.kind==='planet' ? b.rad*3.2 : Math.max(b.rad*5, 3e-4));
+  const mKm = v => v < 1 ? Math.round(v*1000)+' m' : v.toFixed(3)+' km';
+  if(b.kind === 'planet'){
+    const d = b.d, mass = DIDY_MASS, r = DIDY_R_EQ*1000, grav = G_CONST*mass/(r*r), esc = Math.sqrt(2*G_CONST*mass/r), vEq = TWO_PI*HX*1000/(DIDY_SPIN_H*3600);
+    const el = DIDY_EL_RAW, q = el.a*(1-el.e), Q = el.a*(1+el.e);
+    panelName.textContent = 'DIDYMOS'; panelTag.textContent = 'NEAR-EARTH ASTEROID';
+    panelBody.innerHTML =
+      sec('POSITION · LIVE') + row('DISTANCE FROM SUN','—','lv-sdist') + row('LIGHT TIME FROM SUN','—','lv-slight') +
+      row('SUN IS OVERHEAD AT','—','lv-sublat') + row('DIMORPHOS LOOKS','—','lv-ang') +
+      sec('PHYSICAL') + row('SIZE', '849 × 851 × 620 m (about '+Math.round(d.diameterKm*1000)+' m across for a ball of the same volume)') + row('SHAPE', 'A spinning top: round, with a ridge round the equator') +
+      row('MASS', '≈ '+fmtMass(mass)) + row('DENSITY', 'about 2.2 g/cm³ (a loose pile of rubble with gaps in it)') +
+      row('SURFACE GRAVITY', sig(grav*1000,3)+' mm/s² · about '+Math.round(EARTH_G/grav).toLocaleString('en-US')+' times weaker than Earth’s') + row('ESCAPE VELOCITY', sig(esc,3)+' m/s (a gentle jog)') +
+      row('DAY LENGTH', DIDY_SPIN_H.toFixed(2)+' hours, close to the fastest a loose pile of rubble can spin without flying apart') + row('SPEED AT THE EQUATOR', sig(vEq,3)+' m/s, about three quarters of the speed needed to leave it') +
+      row('AXIAL TILT', DIDY_TILT.toFixed(0)+'° (to its orbit round the Sun: it spins almost upside down compared with its path)') +
+      row('SURFACE', 'Dark grey-brown rock, almost covered in boulders; it reflects about 15% of sunlight') + row('ATMOSPHERE', 'None') + row('KNOWN MOONS', '1') + row('RINGS', 'None') +
+      sec('ORBIT ROUND THE SUN') + row('MEAN DISTANCE','1.644 AU') + row('PERIOD','2.11 yr') + row('CLOSEST / FARTHEST', q.toFixed(2)+' / '+Q.toFixed(2)+' AU (inside Earth’s orbit to beyond Mars)') + row('ORBIT TILT TO THE ECLIPTIC', el.i.toFixed(1)+'°') +
+      sec('DISCOVERY') + row('YEAR', String(d.discoveryYear)) + row('BY', d.discoverer) + row('NAMED AFTER', d.namedAfter) +
+      brief(NOTES.DIDYMOS + ' Everything here is drawn at true scale: Dimorphos circles at about 2.8 Didymos radii. The shape and size are from DART’s pictures; the surface map is painted by code (see CREDITS).');
+  } else {
+    const d = b.d, g = GROUPS[b.group];
+    panelName.textContent = b.name; panelTag.textContent = 'MOON OF DIDYMOS';
+    const mass = b.massKg = d.massKg;
+    const r = d.diameterKm/2*1000;
+    const grav = G_CONST*mass/(r*r), esc = Math.sqrt(2*G_CONST*mass/r);
+    const P0 = d.orbitalPeriodDays*24, P1 = d.post.orbitalPeriodDays*24;
+    const hm = h => { const H = Math.floor(h), M = Math.round((h-H)*60); return H+' h '+M+' min'; };
+    const orbitalNote = ' Its orbit’s size, shape and period, before and after the DART impact, are the measured values, and so is where it was at the moment of impact. The further you travel in time from 2022, the more the real Dimorphos would have drifted from where it is drawn. It is drawn locked to Didymos, with its long axis pointing at it, as it is.';
+    panelBody.innerHTML =
+      sec('POSITION · LIVE') + row('DISTANCE FROM DIDYMOS','—','lv-dist') + row('LIGHT TIME TO DIDYMOS','—','lv-light') +
+      row('ORBITAL SPEED','—','lv-speed') + row('SUNLIGHT','—','lv-status') + row('DIDYMOS LOOKS','—','lv-ang') + row('ORBIT NOW','—','lv-reg') +
+      sec('PHYSICAL') +
+      row('SIZE BEFORE DART', '177 × 174 × 116 m (a squashed ball)') + row('SIZE AFTER DART', '192 × 148 × 118 m (a longer, narrower shape; the impact reshaped it)') + row('DENSITY', 'about 2.4 g/cm³ (uncertain)') +
+      row('MASS', (d.massApprox?'≈ ':'')+fmtMass(mass)) +
+      row('SURFACE GRAVITY', sig(grav*1000,2)+' mm/s² · about '+Math.round(EARTH_G/grav).toLocaleString('en-US')+' times weaker than Earth’s') +
+      row('ESCAPE VELOCITY', sig(esc*100,2)+' cm/s (slower than a crawl)') +
+      row('SURFACE', 'A heap of boulders, even more crowded than Didymos’s; the biggest are about 6 m across') +
+      sec('ORBIT') +
+      row('DIRECTION', 'PROGRADE (the way Didymos spins)') + row('SPIN', 'Locked: one turn per orbit, the long axis always points at Didymos') + row('IN DIDYMOS’S SKY', 'Rises and sets, because Didymos spins five times faster than the moon goes round') +
+      row('DISTANCE BEFORE / AFTER DART', mKm(d.semiMajorAxisKm)+' / '+mKm(d.post.semiMajorAxisKm)+' from Didymos’s centre') + row('IN DIDYMOS RADII', (d.semiMajorAxisKm/DIDY_R_EQ).toFixed(2)+' / '+(d.post.semiMajorAxisKm/DIDY_R_EQ).toFixed(2)) +
+      row('PERIOD BEFORE / AFTER', hm(P0)+' / '+hm(P1)+' (DART shortened it by about 33 minutes)') + row('ECCENTRICITY', d.eccentricity+' before, '+d.post.eccentricity+' after (slightly oval)') + row('INCLINATION', d.inclinationDeg+'° (in Didymos’s equator)') +
+      row('DART IMPACT', '26 Sep 2022, 23:14 UTC: a 580 kg spacecraft at 6.14 km/s hit it head-on') +
+      sec('DISCOVERY') + row('YEAR', String(d.discoveryYear)) + row('BY', d.discoverer) + (d.namedAfter ? row('NAMED AFTER', d.namedAfter) : '') +
+      brief((NOTES[b.name] ? NOTES[b.name]+' ' : '') + orbitalNote);
+  }
+  panelBody.prepend($('panel-brief'));
+  panelBody.scrollTop = 0;
+  typeBrief();
+  if(isMobile()){ infoBtn.classList.add('avail'); setMobilePanel(panel.classList.contains('show')); }
+  else { panel.classList.add('show'); document.body.classList.add('has-panel'); }
+  highlightButtons(b.name); setHighlight(b); updateSurfBtn();
+  updateLive();
+}
+function deselect(releaseCamera){
+  locked = null;
+  if(releaseCamera !== false) follow = null;   // deselecting lets go of the camera too, so it stops tracking the moon
+  panel.classList.remove('show'); document.body.classList.remove('has-panel');
+  infoBtn.classList.remove('avail','active'); infoBtn.textContent = 'ⓘ INFO';
+  reticle.style.display = 'none';
+  highlightButtons(null); setHighlight(null); updateSurfBtn();
+}
+panelClose.addEventListener('click', ()=>{ if(isMobile() && locked) setMobilePanel(false); else deselect(); });
+infoBtn.addEventListener('click', ()=>setMobilePanel(!panel.classList.contains('show')));
+function setMobilePanel(on){
+  panel.classList.toggle('show', on); document.body.classList.toggle('has-panel', on);
+  infoBtn.classList.toggle('active', on); infoBtn.textContent = on ? '✕ INFO' : 'ⓘ INFO';
+  if(on && dockEl.classList.contains('open')) setDock(false);
+}
+function updateLive(){
+  const b = locked; if(!b || b.kind === 'bary') return;
+  const s = (id, v) => { const el = $(id); if(el) el.textContent = v; };
+  const moonAng = a => a.toFixed(a < 1 ? 2 : 1)+'° across · '+(a/0.5).toFixed(a < 0.5 ? 2 : 1)+'× the Moon from Earth';
+  if(b.kind === 'planet'){
+    s('lv-sdist', hauSunAU.toFixed(2)+' AU · '+fmt(Math.round(hauSunAU*AU_KM/1e6))+' M km');
+    s('lv-slight', fmtLight(hauSunAU*499.004784));
+    const sl = Math.asin(Math.max(-1, Math.min(1, sunDir.dot(POLE))))/DEG;
+    s('lv-sublat', Math.abs(sl).toFixed(0)+'°'+(sl >= 0 ? ' N' : ' S')+' (the latitude where the Sun is straight overhead)');
+    s('lv-ang', moonAng(2*Math.atan(dimorphos.d.diameterKm/2/(dimorphos.wp.length()/KM_U))/DEG));
+    return;
+  }
+  const rkm = b.wp.length()/KM_U;
+  s('lv-dist', (rkm*1000).toFixed(0)+' m · '+(rkm/DIDY_R_EQ).toFixed(2)+' DIDYMOS RADII');
+  s('lv-light', (rkm/C_KM_S*1e6).toFixed(1)+' millionths of a second');
+  const vs = Math.sqrt(b.GM*(2/rkm - 1/b.aKm));
+  s('lv-speed', (vs*1e5).toFixed(1)+' cm/s');
+  s('lv-status', b.ecl > 0.99 ? 'FULL SUNLIGHT' : b.ecl < 0.05 ? 'IN DIDYMOS’S SHADOW' : 'PARTIAL ECLIPSE');
+  s('lv-ang', moonAng(2*Math.atan(HX/rkm)/DEG));
+  s('lv-reg', simJD < JD_IMP ? 'BEFORE THE DART IMPACT: a circle, '+(b.P*24).toFixed(2)+' h' : 'AFTER THE DART IMPACT: slightly oval, '+(b.P*24).toFixed(2)+' h');
+}
+
+// ---------- BUTTON ROWS ----------
+const bodiesRow = $('bodies-row');
+const worlds = [haumea].concat(moons);
+function addBodyButton(container, b, cls){
+  const btn = document.createElement('button');
+  btn.className = 'btn body-btn ' + cls; btn.textContent = b.name; btn.dataset.name = b.name; btn.title = b === haumea ? 'Asteroid' : 'Moon of Didymos';
+  btn.style.setProperty('--c', b.color);
+  btn.addEventListener('click', ()=>{ if(surf) return; selectBody(b); });
+  container.appendChild(btn); return btn;
+}
+const tagEl = t => { const s = document.createElement('span'); s.className = 'row-tag'; s.textContent = t; return s; };
+addBodyButton(bodiesRow, haumea, 'k-planet');
+
+moons.forEach(m=>addBodyButton(bodiesRow, m, 'k-moon'));
+const surfTopBtn = document.createElement('button');
+surfTopBtn.className = 'btn body-btn k-surface'; surfTopBtn.id = 'btn-surf-top'; surfTopBtn.disabled = true;
+surfTopBtn.innerHTML = '<span>◉</span> SURFACE VIEW'; surfTopBtn.title = 'Select Didymos or Dimorphos to enable';
+surfTopBtn.addEventListener('click', ()=>{ if(locked && (locked.kind==='moon' || locked===haumea) && !surf) enterSurface(locked); });
+bodiesRow.appendChild(surfTopBtn);
+function updateSurfBtn(){
+  const ok = !!locked && (locked.kind === 'moon' || locked === haumea);
+  surfTopBtn.disabled = !ok;
+  surfTopBtn.title = ok ? (locked === haumea ? 'Stand on Didymos and watch Dimorphos rise and set' : 'Stand on ' + locked.name + ' and look up at Didymos') : 'Select Didymos or Dimorphos to enable';
+}
+{
+  const inp = document.createElement('input');
+  inp.id = 'moon-search'; inp.className = 'btn'; inp.type = 'search'; inp.setAttribute('list','moon-list'); inp.placeholder = 'SEARCH WORLD'; inp.autocomplete = 'off';
+  bodiesRow.appendChild(inp);
+  const dl = $('moon-list'); worlds.forEach(m=>{ const o = document.createElement('option'); o.value = m.name; dl.appendChild(o); });
+  const go = ()=>{
+    const q = inp.value.trim().toUpperCase(); if(!q) return;
+    const qn = q.replace(/[ʻ'’]/g,''), b = bodies.find(x=>x.name===q) || bodies.find(x=>x.name.startsWith(q)) || bodies.find(x=>x.name.includes(q)) || bodies.find(x=>x.name.replace(/ʻ/g,'').startsWith(qn));
+    if(b){ selectBody(b); inp.value = ''; inp.blur(); } else showToast('NO WORLD NAMED “'+inp.value.trim()+'”');
+  };
+  inp.addEventListener('change', go);
+  inp.addEventListener('keydown', e=>{ e.stopPropagation(); if(e.key==='Enter') go(); });
+  const sel = document.createElement('select');
+  sel.id = 'mob-pick'; sel.className = 'btn mob-only'; sel.setAttribute('aria-label','Pick any world');
+  sel.innerHTML = '<option value="">ALL WORLDS ▾</option>' + GROUP_ORDER.map(g=>'<optgroup label="'+g.toUpperCase()+'">'+worlds.filter(m=>m.group===g).map(m=>'<option>'+m.name+'</option>').join('')+'</optgroup>').join('');
+  sel.addEventListener('change', ()=>{ const b = moonByName[sel.value]; if(b) selectBody(b); sel.value = ''; });
+  bodiesRow.appendChild(sel);
+}
+function highlightButtons(name, noOpen){
+  document.querySelectorAll('#top-controls .body-btn').forEach(b=>b.classList.toggle('active', b.dataset.name===name));
+  if(name && isMobile()){ const a = bodiesRow.querySelector('.body-btn.active'); if(a) a.scrollIntoView({inline:'center', block:'nearest'}); }
+}
+// ←/→ step through the worlds
+function stepSelection(dir){
+  const list = [haumea].concat(moons);
+  const idx = locked ? list.indexOf(locked) : -1;
+  selectBody(list[(idx + dir + list.length) % list.length]);
+}
+
+// ---------- NAME LABELS ----------
+bodies.forEach(b=>{
+  const el = document.createElement('div');
+  el.className = 'lbl ' + (b.kind==='moon' ? 'moon' : 'nep');
+  el.textContent = b.name; el.style.setProperty('--c', b.color);
+  el.addEventListener('click', ev=>{ ev.stopPropagation(); if(surf){ return; } selectBody(b); });
+  labelLayer.appendChild(el);
+  b.label = el; b.labelW = b.name.length*6.8 + 14; b.labelOn = false;
+});
+let labelMode = 0;      // 0 smart, 1 major only, 2 off
+const labelOrder = bodies.slice().sort((a,b)=>a.lp-b.lp);
+function updateLabels(){
+  const W = window.innerWidth, H = window.innerHeight, rects = [];
+  const order = locked ? [locked].concat(labelOrder.filter(b=>b!==locked)) : labelOrder;
+  let shown = 0;
+  for(const b of order){
+    let ok = b.vis !== false && b.inFront && b.sx > -20 && b.sx < W+20 && b.sy > -10 && b.sy < H+10 && !b.hid;
+    const must = b===locked || b.kind==='planet' || (labelMode < 2 && b.lp <= 1) || (labelMode === 0 && b.lp <= 2);
+    if(ok){
+      if(b===locked || b.kind==='planet') {}
+      else if(labelMode === 2) ok = false;
+      else if(labelMode === 1 && b.lp > 2) ok = false;
+    }
+    if(ok){
+      const x = b.sx + Math.max(8, b.px+6), y = b.sy - 8, w = b.labelW, h = 15;
+      if(!must){
+        if(shown >= 48) ok = false;
+        else for(let i=0;i<rects.length;i++){ const r = rects[i]; if(x < r[0]+r[2]+2 && x+w+2 > r[0] && y < r[1]+r[3]+1 && y+h+1 > r[1]){ ok = false; break; } }
+      }
+      if(ok){ rects.push([x,y,w,h]); shown++; b.label.style.transform = 'translate('+x.toFixed(0)+'px,'+y.toFixed(0)+'px)'; }
+    }
+    if(ok !== b.labelOn){ b.label.style.display = ok ? 'block' : 'none'; b.labelOn = ok; }
+    b.label.classList.toggle('sel', b===locked);
+  }
+}
+
+// ================================================================================================
+//  SIM CONTROLS
+// ================================================================================================
+const speedEl = $('speed'), speedVal = $('speed-val'), dateInput = $('date-input');
+const DEFAULT_SPEED = 42;
+let simDaysPerSec = 1, paused = false, timeDir = 1;
+function setSpeedFromSlider(v){
+  simDaysPerSec = Math.min(1000, Math.pow(10, v*0.079365)/86400);       // slider maximum = 1,000 days per second
+  const sec = simDaysPerSec*86400, d = simDaysPerSec;
+  const txt = sec < 1.06 ? 'REAL TIME · 1 s/s' : sec < 60 ? Math.round(sec)+' s/s' : sec < 3600 ? (sec/60 < 10 ? (sec/60).toFixed(1) : Math.round(sec/60))+' min/s' : sec < 86400 ? (sec/3600 < 10 ? (sec/3600).toFixed(1) : Math.round(sec/3600))+' hr/s' : (d < 10 ? d.toFixed(1) : fmt(Math.round(d)))+' days/s';
+  speedVal.textContent = txt;
+  const a = $('surf-speed'), b = $('surf-speed-val'); if(a){ a.value = v; b.textContent = txt; }
+}
+speedEl.addEventListener('input', e=>setSpeedFromSlider(+e.target.value));
+$('surf-speed').addEventListener('input', e=>{ speedEl.value = e.target.value; setSpeedFromSlider(+e.target.value); });
+setSpeedFromSlider(DEFAULT_SPEED);
+function togglePause(){
+  paused = !paused;
+  const pb = $('btn-pause'); pb.textContent = paused ? 'RESUME' : 'PAUSE'; pb.classList.toggle('active', paused);
+  const sp = $('surf-pause'); sp.textContent = paused ? 'RESUME' : 'PAUSE'; sp.classList.toggle('active', paused);
+  updateHud();
+}
+$('btn-pause').addEventListener('click', togglePause);
+$('surf-pause').addEventListener('click', togglePause);
+function setReverse(on){
+  timeDir = on ? -1 : 1;
+  const b = $('btn-rev'); b.classList.toggle('active', on); b.textContent = on ? '▶ FORWARD' : '◀ REVERSE';
+  updateHud();
+}
+$('btn-rev').addEventListener('click', ()=>setReverse(timeDir > 0));
+function setSimJD(jd){ simJD = Math.max(JD_MIN, Math.min(JD_MAX, jd)); updatePositions(); }
+dateInput.addEventListener('change', ()=>{ const jd = jdOfDate(dateInput.value); if(isFinite(jd)) setSimJD(jd); });
+function goNow(){ setSimJD(jdNow()); showToast('BACK TO TODAY'); }
+$('btn-now').addEventListener('click', goNow); $('surf-now').addEventListener('click', goNow);
+
+function applyOrbitVisibility(){
+  orbitGroup.visible = orbitMode < 2 && !surf;
+  moons.forEach(m=>{ m.line.visible = orbitMode === 0 && !cmp.on; });
+  hiLine.visible = orbitMode < 2 && !cmp.on && !!(locked && locked.kind==='moon');
+  $('btn-orbits').textContent = 'ORBITS: ' + ['ALL','SELECTED','OFF'][orbitMode];
+}
+$('btn-orbits').addEventListener('click', ()=>{ orbitMode = (orbitMode+1)%3; setHighlight(locked); });
+$('btn-labels').addEventListener('click', ()=>{ labelMode = (labelMode+1)%3; $('btn-labels').textContent = 'LABELS: ' + ['SMART','MAJOR','OFF'][labelMode]; });
+
+function toggleHud(){
+  const on = document.body.classList.toggle('hud-hidden');
+  if(on) showToast('HUD HIDDEN — PRESS H TO BRING IT BACK');
+}
+$('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+const dockToggle = $('dock-toggle');
+function setDock(on){
+  dockEl.classList.toggle('open', on); dockToggle.classList.toggle('active', on);
+  dockToggle.textContent = on ? '✕' : '⚙'; dockToggle.setAttribute('aria-expanded', on);
+  if(on && isMobile()) setMobilePanel(false);
+}
+dockToggle.addEventListener('click', ()=>setDock(!dockEl.classList.contains('open')));
+renderer.domElement.addEventListener('pointerdown', ()=>{ if(isMobile() && dockEl.classList.contains('open')) setDock(false); });
+let toastTimer = null;
+function showToast(msg){
+  const t = $('toast'); t.classList.remove('left'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2600);
+}
+function resetView(){
+  if(surf) exitSurface(true);
+  deselect(true); follow = null; labelMode = 0; orbitMode = 0; if(cmp.on) setCompare(false);
+  $('btn-labels').textContent = 'LABELS: SMART';
+  camFocus.set(0,0,0); lockOffset.set(0,0,0);
+  targetRadius = DEFAULT_RADIUS; targetTheta = sunAz() + 0.75; targetPhi = DEFAULT_PHI;
+  if(paused) togglePause(); if(timeDir < 0) setReverse(false);
+  speedEl.value = DEFAULT_SPEED; setSpeedFromSlider(DEFAULT_SPEED);
+  setSimJD(jdNow()); setHighlight(null);
+}
+$('btn-reset').addEventListener('click', resetView);
+
+// ---------- SHARE ----------
+function buildShareURL(){
+  const p = new URLSearchParams(), tgt = locked || follow;
+  if(tgt) p.set('t', tgt.name);
+  p.set('d', dateOfJD(simJD).toISOString().slice(0,16));
+  p.set('z', camRadius.toPrecision(5)); p.set('th', camTheta.toFixed(3)); p.set('ph', camPhi.toFixed(3));
+  if(!tgt){ p.set('fx', camFocus.x.toPrecision(6)); p.set('fy', camFocus.y.toPrecision(6)); p.set('fz', camFocus.z.toPrecision(6)); }
+  p.set('s', speedEl.value);
+  if(paused) p.set('p','1'); if(timeDir < 0) p.set('rv','1');
+  return location.origin + location.pathname + '#' + p.toString();
+}
+function copyText(s){
+  if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+  return new Promise((res, rej)=>{
+    const ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy') ? res() : rej(); }catch(e){ rej(e); }
+    ta.remove();
+  });
+}
+$('btn-share').addEventListener('click', ()=>{
+  const url = buildShareURL();
+  copyText(url).then(()=>showToast('LINK COPIED — THIS EXACT VIEW & DATE'), ()=>{ history.replaceState(null, '', url); showToast('COPY THE LINK FROM YOUR ADDRESS BAR'); });
+});
+function applyHash(){
+  if(location.hash.length < 2) return false;
+  let p; try{ p = new URLSearchParams(location.hash.slice(1)); }catch(e){ return false; }
+  if(!p.has('t') && !p.has('d') && !p.has('z')) return false;
+  const num = k => { const v = parseFloat(p.get(k)); return isFinite(v) ? v : null; };
+  const d = p.get('d');
+  if(d){ const ms = Date.parse(d+'Z'); if(isFinite(ms)) setSimJD(ms/86400000 + 2440587.5); }
+  const s = num('s'); if(s!=null){ speedEl.value = Math.max(0, Math.min(100, s)); setSpeedFromSlider(+speedEl.value); }
+  if(p.get('p')==='1') togglePause();
+  if(p.get('rv')==='1') setReverse(true);
+  updatePositions();
+  const t = p.get('t'), b = t ? bodies.find(x=>x.name===t) : null;
+  if(b){ selectBody(b); lockOffset.set(0,0,0); b.worldPos(camFocus); }
+  else { const fx = num('fx'), fy = num('fy'), fz = num('fz'); if(fx!=null && fy!=null && fz!=null) camFocus.set(fx, fy, fz); }
+  const z = num('z'), th = num('th'), ph = num('ph');
+  if(z!=null && z>0) camRadius = targetRadius = Math.min(2.5e5, Math.max(1e-5, z));
+  if(th!=null) camTheta = targetTheta = th;
+  if(ph!=null) camPhi = targetPhi = ph;
+  return true;
+}
+
+// ---------- CREDITS ----------
+const creditsBox = $('creditsbox');
+$('btn-credits').addEventListener('click', ()=>creditsBox.classList.toggle('show'));
+$('creditsx').addEventListener('click', ()=>creditsBox.classList.remove('show'));
+
+// ================================================================================================
+//  THE VIEW FROM A MOON: hover close to a moon and look up at Didymos. Both moons are locked to Didymos, so Didymos hangs almost still in the sky
+//  (it only swings a little as the orbit is slightly oval), while the Sun, the stars and the other moon move across it.
+// ================================================================================================
+const surfGoto = $('surf-goto'), surfFind = $('surf-find'), surfLat = $('surf-lat'), surfLon = $('surf-lon'), surfCap = $('surfcap'), surfNav = $('surfnav'), surfFaceBtn = $('surf-face');
+const moonOptionsHtml = GROUP_ORDER.filter(g=>g!=='Ring').map(g=>'<optgroup label="'+g.toUpperCase()+'">'+worlds.filter(m=>m.group===g && m.kind!=='ring').map(m=>'<option>'+m.name+'</option>').join('')+'</optgroup>').join('');
+surfGoto.innerHTML = moonOptionsHtml;
+surfFind.innerHTML = '<option value="">SELECT…</option><option>SUN</option>' + moonOptionsHtml;
+// the world you are on cannot be looked at or travelled to: grey it out in both lists
+function updateFindOptions(){
+  const cur = surf ? surf.b.name : '';
+  surfFind.innerHTML = '<option value="">SELECT…</option><option>SUN</option>' + GROUP_ORDER.filter(g=>g!=='Ring').map(g=>{
+    const l = worlds.filter(m=>m.group===g && m.kind!=='ring' && m.name!==cur);
+    return l.length ? '<optgroup label="'+g.toUpperCase()+'">'+l.map(m=>'<option>'+m.name+'</option>').join('')+'</optgroup>' : '';
+  }).join('');
+  for(const o of surfGoto.options) o.disabled = !!surf && o.value === cur;
+}
+const sfN = new THREE.Vector3(), sfT = new THREE.Vector3(), sfE = new THREE.Vector3(), sfD = new THREE.Vector3(), sfFwd = new THREE.Vector3(), sfRight = new THREE.Vector3(), sfDir = new THREE.Vector3();
+const sfNl = new THREE.Vector3(), sfEl = new THREE.Vector3(), sfTl = new THREE.Vector3(), sfPl = new THREE.Vector3(), sfP = new THREE.Vector3(), sfQ = new THREE.Quaternion(), sfS = new THREE.Vector3();
+const WALK_H = 1.7e-6;       // standing 1.7 m above the ground
+const surfQuat = b => b === haumea ? hauMesh.quaternion : b.mesh.quaternion;
+
+// ---------------- the ground you stand on ----------------
+// Both asteroids are small enough that the whole body is the landscape: the ground is a mesh of rings round the spot you stand on, wrapped right over the real shape (the spinning top, or Dimorphos's lumpy ball)
+// and fixed to the body, so it turns with it. Every point of it is painted by the same painter as the globe (colour, boulders, craters), at the detail the mesh can show.
+// The ground is rebuilt a few milliseconds per frame round you as you walk, so nothing stalls. Longitudes are east longitudes, as on the globe.
+const EYE_H = 1.7;                                    // eye height above the ground, metres
+const L_NR = 130, L_NS = 180;                          // rings and sectors of the ground mesh
+const landR = new Float32Array(L_NR), landCs = new Float32Array(L_NS), landSn = new Float32Array(L_NS);
+for(let j=0;j<L_NS;j++){ const a = j/L_NS*TWO_PI; landCs[j] = Math.cos(a); landSn[j] = Math.sin(a); }
+let landRm = 1, landBody = null;                       // the mean radius (metres) the rings are laid out for, and the body they belong to
+// ring r_i = r1*(rho^i - 1)/(rho - 1): the rings start close together (about 0.3 m) and spread out, until the last one is on the far side of the body
+function landSetRings(Rm){
+  landRm = Rm;
+  const r1 = 0.3, S = Math.PI*Rm; let lo = 1.0001, hi = 1.3;
+  for(let k=0;k<60;k++){ const m = (lo+hi)/2, v = r1*(Math.pow(m, L_NR-1)-1)/(m-1); if(v > S) hi = m; else lo = m; }
+  const rho = (lo+hi)/2;
+  for(let i=0;i<L_NR;i++) landR[i] = i === 0 ? 0 : r1*(Math.pow(rho, i)-1)/(rho-1);
+  landR[L_NR-1] = S;
+}
+const landPos = new Float32Array(L_NR*L_NS*3), landCol = new Float32Array(L_NR*L_NS*3);
+const jobPos = new Float32Array(L_NR*L_NS*3), jobCol = new Float32Array(L_NR*L_NS*3);
+const landGeo = new THREE.BufferGeometry();
+(function(){
+  const idx = [];
+  for(let i=0;i<L_NR-1;i++) for(let j=0;j<L_NS;j++){ const a=i*L_NS+j, b=i*L_NS+(j+1)%L_NS, c=(i+1)*L_NS+j, d=(i+1)*L_NS+(j+1)%L_NS; idx.push(a,c,b,b,c,d); }
+  landGeo.setAttribute('position', new THREE.BufferAttribute(landPos,3)); landGeo.setAttribute('aCol', new THREE.BufferAttribute(landCol,3));
+  landGeo.setIndex(idx);
+})();
+const landMat = new THREE.ShaderMaterial({
+  extensions:{derivatives:true},
+  uniforms:{ uObs:{value:new THREE.Vector3()}, uSun:{value:new THREE.Vector3(0,1,0)}, uNep:{value:new THREE.Vector3(0,1,0)}, uNepK:{value:0}, uRise:{value:1}, uShine:{value:new THREE.Vector3(1,0.93,0.85)} },
+  vertexShader:`
+    #include <common>
+#include <logdepthbuf_pars_vertex>
+
+    attribute vec3 aCol;
+    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
+    void main(){
+      vP = position; vNrm = normal; vCol = aCol;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+#include <logdepthbuf_vertex>
+
+    }`,
+  fragmentShader:`
+    #include <common>
+#include <logdepthbuf_pars_fragment>
+
+    uniform vec3 uObs, uSun, uNep, uShine; uniform float uNepK, uRise;
+    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
+    float h31(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float vn3(vec3 x){
+      vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
+                 mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z);
+    }
+    void main(){
+#include <logdepthbuf_fragment>
+
+      vec3 n = normalize(vNrm);
+      float d = length(vP - uObs);
+      // fine bumps from screen-space derivatives: pebbles and grit that the mesh is too coarse to carry (they are fixed to the body, so they hold still as you walk)
+      float hb = vn3(vP*4.0)*0.6 + vn3(vP*13.0)*0.35 + vn3(vP*41.0)*0.15*(1.0 - smoothstep(1.5, 12.0, d));
+      vec3 dx = dFdx(vP), dy = dFdy(vP); float hx = dFdx(hb), hy = dFdy(hb);
+      vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
+      n = normalize(abs(det)*n - sign(det)*(hx*r1 + hy*r2)*0.028*(1.0 - smoothstep(6.0, 90.0, d)));
+      vec3 col = vCol*(0.90 + 0.20*vn3(vP*1.7))*(0.82 + 0.36*vn3(vP*9.0))*(0.9 + 0.2*hb);
+      float sunL = max(dot(n, uSun), 0.0)*uRise*1.3;       // the Sun is the only real light; uRise eases the daylight in and out (see landFrame)
+      vec3 light = sunL*vec3(1.0, 0.953, 0.878) + uShine*max(dot(n, uNep), 0.0)*uNepK + vec3(0.006, 0.006, 0.007);
+      gl_FragColor = vec4(col*light, 1.0);
+    }`
+});
+const landMesh = new THREE.Mesh(landGeo, landMat); landMesh.frustumCulled = false; landMesh.visible = false; landMesh.scale.setScalar(1e-6);       // the mesh is in metres, in the body's own axes; one metre = 1e-6 scene units
+scene.add(landMesh);
+
+const L_TMP = [0,0,0,0];
+let landC0 = new THREE.Vector3(), landReady = false, landJob = null;
+const landHor = new Float32Array(L_NS); let landHorOn = false;       // (kept for the name-hiding test in updateScreenSpace; the ground curves away right below the horizon, so it is not needed here)
+// A job fills spare buffers a few milliseconds per frame, and the finished ground is swapped in at once.
+function landJobStart(b, lat, lon){
+  const la = lat*DEG, lo = lon*DEG, cl = Math.cos(la), sl = Math.sin(la);
+  const c0 = [cl*Math.cos(lo), sl, -cl*Math.sin(lo)], e0 = [-Math.sin(lo), 0, -Math.cos(lo)], t0 = [-sl*Math.cos(lo), cl, sl*Math.sin(lo)];
+  return {b, fn:b.shapeFn, paint:b === haumea ? PL.didymosFn : PL.dimorphosFn, lat, lon, c0, e0, t0, i:0};
+}
+function landJobRun(job, budgetMs){      // does as many rings as fit in the time given; true when the whole ground is done
+  const t0 = performance.now(), {fn, paint, c0, e0, t0:tg} = job, Rm = landRm;
+  while(job.i < L_NR){
+    const i = job.i, r = landR[i], th = r/Rm, st = Math.sin(th), ct = Math.cos(th);
+    const rNext = landR[Math.min(L_NR-1, i+1)], lod = Math.max(rNext - r, r*TWO_PI/L_NS)/1000;       // the spacing of the mesh here, km: boulders much smaller than it are left out (the shader's bumps stand in for them)
+    for(let j=0;j<L_NS;j++){
+      const cs = landCs[j], sn = landSn[j], k = (i*L_NS+j)*3;
+      const x = c0[0]*ct + (e0[0]*cs + tg[0]*sn)*st, y = c0[1]*ct + (e0[1]*cs + tg[1]*sn)*st, z = c0[2]*ct + (e0[2]*cs + tg[2]*sn)*st;
+      paint(x, y, z, Math.asin(y > 1 ? 1 : y < -1 ? -1 : y), 0, L_TMP, lod);
+      const rr = (fn(x, y, z) + L_TMP[3])*1000;
+      jobPos[k] = x*rr; jobPos[k+1] = y*rr; jobPos[k+2] = z*rr;
+      jobCol[k] = L_TMP[0]; jobCol[k+1] = L_TMP[1]; jobCol[k+2] = L_TMP[2];
+    }
+    job.i++;
+    if(performance.now() - t0 > budgetMs) break;
+  }
+  return job.i >= L_NR;
+}
+function landJobFinish(job){     // swap the finished ground in
+  landPos.set(jobPos); landCol.set(jobCol);
+  landGeo.attributes.position.needsUpdate = true; landGeo.attributes.aCol.needsUpdate = true;
+  landGeo.computeVertexNormals();
+  landC0.set(job.c0[0], job.c0[1], job.c0[2]); landReady = true;
+}
+function buildLand(b, lat, lon){ landSetRings(b.rad*1e6*(b === haumea ? 0.9 : 1)); landBody = b; landJob = null; const job = landJobStart(b, lat, lon); landJobRun(job, 1e9); landJobFinish(job); }
+const sfBasis = new THREE.Matrix4();
+// no atmosphere on either body, so the sky is black with stars, by day as well as by night
+function updateSky(){ renderer.setClearColor(0x000000, 1); skyScene.visible = true; }
+const ZERO3 = new THREE.Vector3();
+const clampN = v => v < -1 ? -1 : v > 1 ? 1 : v;
+const partnerOf = b => b === haumea ? dimorphos : haumea;
+const _gP = [0,0,0,0];
+function groundH(b, n){ (b === haumea ? PL.didymosFn : PL.dimorphosFn)(n.x, n.y, n.z, Math.asin(clampN(n.y)), 0, _gP, 0); return _gP[3]*1000; }      // the height of the ground (metres) above the smooth shape, at a direction in the body's own axes
+const wN0 = new THREE.Vector3(), wNl = new THREE.Vector3(), wEl = new THREE.Vector3(), wTl = new THREE.Vector3(), wTmp = new THREE.Vector3();
+function landFrame(b){       // place the ground under the camera and light it
+  if(landBody !== b || !landReady){ buildLand(b, surf.lat, surf.lon); }
+  else {
+    const la = surf.lat*DEG, lo = surf.lon*DEG, cl = Math.cos(la);
+    wN0.set(cl*Math.cos(lo), Math.sin(la), -cl*Math.sin(lo));
+    const moved = Math.acos(clampN(wN0.dot(landC0)))*landRm;                       // metres from the middle of the ground that is drawn
+    if(!landJob && moved > Math.max(2, landRm*0.025)) landJob = landJobStart(b, surf.lat, surf.lon);
+    if(landJob && landJobRun(landJob, moved > landRm*0.08 ? 12 : 5)){ landJobFinish(landJob); landJob = null; }
+  }
+  landMesh.visible = true;
+  landMesh.position.copy(b === haumea ? ZERO3 : b.wp).sub(camFocus);
+  landMesh.quaternion.copy(surfQuat(b));
+  const u = landMat.uniforms;
+  // the eye, and where the Sun and the other body are, in the body's own axes (what the shader works in)
+  fQ.copy(surfQuat(b)).invert();
+  u.uObs.value.copy(surf.eyeL);
+  u.uSun.value.copy(sunDir).applyQuaternion(fQ);
+  const pt = partnerOf(b);           // the other body: Dimorphos seen from Didymos, Didymos seen from Dimorphos
+  sfD.copy(pt.wp).sub(b.wp); const dist = sfD.length(); sfD.multiplyScalar(1/dist);
+  u.uNep.value.copy(sfD).applyQuaternion(fQ);
+  const phase = 0.5*(1 - sunDir.dot(sfD)), ang = pt.rad/dist;      // how much of it is lit, and how big it looks
+  u.uNepK.value = Math.min(0.06, 0.16*ang*ang*phase);
+  // Daylight eases in and out over about a second of real time. The Sun can vanish in a moment (an eclipse, a boulder-free horizon),
+  // so at fast time speeds the ground would otherwise snap from full daylight to black. (A sunset already fades by itself: the light follows the Sun's height.)
+  const T = solarLight(b);
+  surf.rise = surf.rise == null ? T : surf.rise + (T - surf.rise)*(1 - Math.exp(-frameDt/0.6));
+  u.uRise.value = surf.rise;
+}
+
+// The share of sunlight that reaches the spot where you stand. On Didymos, Dimorphos can cross the Sun's disc: it is worked out for your own spot, not for the middle of the world, so a partial eclipse only dims the
+// places it really reaches. On Dimorphos, it is Didymos's shadow. (The Sun's disc is hidden by the ground itself at the horizon: that is in the lighting.)
+function discLight(ro, d){       // the share of the Sun's disc (angular radius SUN_ANG) left uncovered by a disc of radius ro whose centre is d away
+  const rs = SUN_ANG;
+  if(d >= rs + ro) return 1;
+  if(d <= Math.abs(ro - rs)) return ro >= rs ? 0 : 1 - (ro*ro)/(rs*rs);
+  const a1 = Math.acos(clampN((d*d + rs*rs - ro*ro)/(2*d*rs))), a2 = Math.acos(clampN((d*d + ro*ro - rs*rs)/(2*d*ro)));
+  const A = rs*rs*a1 + ro*ro*a2 - 0.5*Math.sqrt(Math.max(0, (-d+rs+ro)*(d+rs-ro)*(d-rs+ro)*(d+rs+ro)));
+  return 1 - Math.min(1, A/(Math.PI*rs*rs));
+}
+function solarLight(b){
+  // the Sun's height above the horizon (a smooth shape: the boulders' own shadows are not drawn)
+  const hs = smooth(-0.004, 0.004, sunDir.dot(sfN));
+  if(b !== haumea) return hs*b.ecl;
+  tmpA.copy(b.wp).add(sfP);
+  let light = 1;
+  for(const m of moons){
+    tmpB.copy(m.wp).sub(tmpA); const dist = tmpB.length(); tmpB.multiplyScalar(1/dist);
+    light = Math.min(light, discLight(Math.asin(Math.min(1, m.rad/dist)), Math.acos(clampN(tmpB.dot(sunDir)))));
+  }
+  return hs*light;
+}
+
+// ---------------- walking: WASD to walk, Space to jump, Shift to run (Shift + Space jumps high) ----------------
+// This is "play gravity": the real pull is tens of thousands of times weaker than Earth's (you would drift off the ground with a gentle hop), so the jump is made ordinary enough to enjoy.
+const walkKeys = {};
+const MOON_G = {DIDYMOS:1.0, DIMORPHOS:1.0};          // m/s²
+const WALK_SPEED = 2.0, RUN_SPEED = 7.0;                                          // metres per second
+const wTD = new THREE.Vector3(), wN1 = new THREE.Vector3();
+function walkReset(){ if(!surf) return; surf.vx = surf.vz = surf.vy = surf.jy = 0; surf.eyeG = null; }
+function setLatLonFromDir(n){ surf.lat = Math.asin(clampN(n.y))/DEG; surf.lon = Math.atan2(-n.z, n.x)/DEG; }
+function walkStep(b, dt){
+  if(surf.vx == null) walkReset();
+  const k = walkKeys, run = !!(k.ShiftLeft || k.ShiftRight);
+  const fw = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), rt = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+  const sy = Math.sin(surf.yaw), cy = Math.cos(surf.yaw);
+  let de = fw*sy + rt*cy, dn = fw*cy - rt*sy; const nn = Math.hypot(de, dn); if(nn > 0){ de /= nn; dn /= nn; }
+  const grounded = surf.jy <= 0 && surf.vy <= 0, speed = run ? RUN_SPEED : WALK_SPEED;
+  if(grounded){ const a = 1 - Math.exp(-dt*9); surf.vx += (de*speed - surf.vx)*a; surf.vz += (dn*speed - surf.vz)*a; }
+  else if(nn > 0){ const a = 1 - Math.exp(-dt*0.9); surf.vx += (de*speed - surf.vx)*a; surf.vz += (dn*speed - surf.vz)*a; }   // a little steering in the air
+  if(k.Space && grounded && !walkKeys.jumpHeld){ surf.vy = run ? 9 : 3.2; walkKeys.jumpHeld = true; }
+  if(!k.Space) walkKeys.jumpHeld = false;
+  const g = MOON_G[b.name] || 1;
+  if(!grounded){ surf.vy -= g*dt; surf.jy += surf.vy*dt; if(surf.jy <= 0){ surf.jy = 0; surf.vy = 0; } }
+  else if(surf.vy > 0){ surf.jy += surf.vy*dt; surf.vy -= g*dt; }
+  const sp = Math.hypot(surf.vx, surf.vz);
+  if(sp > 1e-4){
+    // move along the ground: turn the direction you stand in, about the middle of the body, by (distance / radius)
+    const la = surf.lat*DEG, lo = surf.lon*DEG, cl = Math.cos(la), sl = Math.sin(la);
+    wN0.set(cl*Math.cos(lo), sl, -cl*Math.sin(lo)); wEl.set(-Math.sin(lo), 0, -Math.cos(lo)); wTl.set(-sl*Math.cos(lo), cl, sl*Math.sin(lo));
+    wTD.copy(wEl).multiplyScalar(surf.vx/sp).addScaledVector(wTl, surf.vz/sp);
+    const ang = sp*dt/Math.max(1, b.shapeFn(wN0.x, wN0.y, wN0.z)*1000);
+    wN1.copy(wN0).multiplyScalar(Math.cos(ang)).addScaledVector(wTD, Math.sin(ang)).normalize();
+    setLatLonFromDir(wN1);
+    if(surf.lat > 88.5){ surf.lat = 88.5; } else if(surf.lat < -88.5){ surf.lat = -88.5; }
+    if((++surf.ui % 6) === 0) setObserverUI(true);
+  }
+}
+window.addEventListener('keydown', e=>{
+  if(!surf || !surf.land) return;
+  if(e.target && (e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.target.tagName === 'SELECT')) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' || e.code === 'ShiftLeft' || e.code === 'ShiftRight'){ walkKeys[e.code] = true; }
+  else if(e.code === 'Space'){ e.preventDefault(); walkKeys.Space = true; }
+});
+window.addEventListener('keyup', e=>{ if(e.code in walkKeys || e.code === 'Space') walkKeys[e.code] = false; });
+window.addEventListener('blur', ()=>{ for(const c in walkKeys) walkKeys[c] = false; });
+
+// ---------------- where you stand: a latitude and longitude on the body ----------------
+function surfFrame(){
+  const b = surf.b, q = surfQuat(b), la = surf.lat*DEG, lo = surf.lon*DEG, cl = Math.cos(la), sl = Math.sin(la);
+  sfNl.set(cl*Math.cos(lo), sl, -cl*Math.sin(lo));                       // the direction of your spot, in the body's own axes: y is the spin axis, longitude grows towards the right of the map
+  sfPl.copy(sfNl).multiplyScalar(b.shapeFn(sfNl.x, sfNl.y, sfNl.z)*KM_U);          // a point on the smooth shape
+  shapeNormal(b.shapeFn, sfNl, sfN);                                    // the real surface normal there
+  sfEl.set(-Math.sin(lo), 0, -Math.cos(lo)); sfEl.addScaledVector(sfN, -sfEl.dot(sfN)).normalize();      // east, along the surface
+  sfTl.crossVectors(sfN, sfEl);                                         // north
+  wNl.copy(sfN);                                                        // (the normal in the body's own axes, kept for the camera below)
+  sfN.applyQuaternion(q); sfE.copy(sfEl).applyQuaternion(q); sfT.copy(sfTl).applyQuaternion(q); sfP.copy(sfPl).applyQuaternion(q);
+  sfFwd.copy(sfT);                                                         // yaw 0 = north, turning towards the east
+  sfRight.crossVectors(sfFwd, sfN).normalize();
+}
+function surfaceCamera(){
+  surf.land = true;
+  const b = surf.b;
+  walkStep(b, frameDt);
+  surfFrame();
+  // the ground under your feet: the eye rides over the boulders (smoothly, so stepping on a rock does not jolt the picture)
+  const gH = groundH(b, sfNl);
+  surf.eyeG = surf.eyeG == null ? gH : surf.eyeG + (gH - surf.eyeG)*(1 - Math.exp(-frameDt*14));
+  const alt = Math.max(0.3, surf.eyeG + EYE_H + Math.max(0, surf.jy));      // metres above the smooth shape
+  if(!surf.eyeL) surf.eyeL = new THREE.Vector3();
+  surf.eyeL.copy(sfNl).multiplyScalar(b.shapeFn(sfNl.x, sfNl.y, sfNl.z)*1000).addScaledVector(wNl, alt);        // the eye in the body's own axes, metres (for the ground's shader)
+  camFocus.copy(b === haumea ? ZERO3 : b.wp).add(sfP).addScaledVector(sfN, alt*1e-6);
+  camera.position.set(0,0,0);
+  const cp = Math.cos(surf.pitch), sp = Math.sin(surf.pitch);
+  sfDir.copy(sfFwd).multiplyScalar(cp*Math.cos(surf.yaw)).addScaledVector(sfRight, cp*Math.sin(surf.yaw)).addScaledVector(sfN, sp);
+  camera.up.copy(sfN);
+  camera.lookAt(sfDir.x, sfDir.y, sfDir.z);
+  const nearP = 1.5e-7;
+  if(Math.abs(camera.near-nearP) > nearP*0.02 || camera.far < 4e6){ camera.near = nearP; camera.far = 6e6; camera.updateProjectionMatrix(); }
+  hauMesh.visible = b !== haumea;            // the ground drawn round you is the body's own surface
+  landFrame(b);
+  camera.updateMatrixWorld();
+}
+const _tl = new THREE.Vector3(), _cD = new THREE.Vector3(), _cP = new THREE.Vector3(), _cN = new THREE.Vector3(), _cV = new THREE.Vector3();
+const fDir = new THREE.Vector3(), fLoc = new THREE.Vector3(), fO = new THREE.Vector3(), fZ = new THREE.Vector3(), fT = new THREE.Vector3(), fP = new THREE.Vector3(), fQ = new THREE.Quaternion();
+let find = null;
+function dirToTarget(t, out){ out.copy(t.wp); if(surf.b !== haumea) out.sub(surf.b.wp); if(t !== sunTarget) out.sub(sfP); return out.normalize(); }   // Didymos sits at the origin
+function aimAt(out){       // yaw and pitch that point at the target now
+  surfFrame(); dirToTarget(find.t, fDir);
+  return {az: Math.atan2(fDir.dot(sfRight), fDir.dot(sfFwd)), el: Math.asin(clampN(fDir.dot(sfN)))};
+}
+function facePartner(){
+  surfFrame(); const pt = partnerOf(surf.b); sfD.copy(pt.wp).sub(surf.b.wp).sub(sfP).normalize();
+  surf.yaw = Math.atan2(sfD.dot(sfRight), sfD.dot(sfFwd)); surf.pitch = Math.max(-0.2, Math.min(1.5, Math.asin(clampN(sfD.dot(sfN)))));
+  surf.pitch = Math.min(surf.pitch, 0.30);       // keep the horizon and some ground in view
+}
+function updateSurfCap(){
+  const b = surf.b, la = Math.round(surf.lat), lo = Math.round(surf.lon), pt = partnerOf(b), PN = pt.name;
+  const place = Math.abs(la)+'°'+(la >= 0 ? 'N' : 'S')+' '+Math.abs(lo)+'°'+(lo >= 0 ? 'E' : 'W');
+  surfFaceBtn.textContent = '◎ FACE ' + PN; surfFaceBtn.title = 'Turn back to ' + PN.charAt(0) + PN.slice(1).toLowerCase();
+  $('surf-lat-val').textContent = Math.abs(la)+'°'+(la >= 0 ? 'N' : 'S'); $('surf-lon-val').textContent = Math.abs(lo)+'°'+(lo >= 0 ? 'E' : 'W');
+  surfFrame(); sfD.copy(pt.wp).sub(b.wp).sub(sfP).normalize();
+  const alt = Math.asin(clampN(sfD.dot(sfN)))/DEG;
+  surfCap.innerHTML = '<div class="tg">STANDING ON</div><h3>'+b.name+'</h3><p>'+place+' · '+(alt > 0.5 ? PN+' STANDS '+Math.round(alt)+'° ABOVE THE HORIZON' : alt < -0.5 ? PN+' IS BELOW THE HORIZON'+'' : PN+' SITS ON THE HORIZON')+'</p><small>WASD WALK · SPACE JUMP · SHIFT RUN / HIGH JUMP · ESC LEAVE</small>';
+}
+const surfLL = $('surf-ll');
+let llBlinkAt = 0;
+surfLL.addEventListener('animationend', ()=>surfLL.classList.remove('blink'));
+function blinkLL(){ const n = performance.now(); if(n - llBlinkAt < 500) return; llBlinkAt = n; surfLL.classList.remove('blink'); void surfLL.offsetWidth; surfLL.classList.add('blink'); }
+function setObserverUI(quiet){ surfLat.value = surf.lat; surfLon.value = surf.lon; updateSurfCap(); if(!quiet) blinkLL(); }
+function enterSurface(b){
+  if(!b || (b.kind !== 'moon' && b !== haumea)) return;
+  const fromTour = !surf;
+  if(!surf){ surf = {b, lat:0, lon:0, yaw:0, pitch:0, fov0:camera.fov, ui:0, eyeL:new THREE.Vector3()}; }
+  else surf.b = b;
+  surf.rise = null;
+  walkReset();
+  const toBody = v => v.clone().applyQuaternion(fQ.copy(surfQuat(b)).invert()).normalize();
+  const upAt = (la, lo) => new THREE.Vector3(Math.cos(la*DEG)*Math.cos(lo*DEG), Math.sin(la*DEG), -Math.cos(la*DEG)*Math.sin(lo*DEG));
+  {          // stand where the Sun is up and the other body is in the sky too
+    const pB = toBody(partnerOf(b).wp.clone().sub(b.wp)), sB = toBody(sunDir);
+    let best = -2, bl = 0, bla = 20;
+    for(const la of [20, -20, 40, -40]) for(let lo = -180; lo < 180; lo += 3){ const u = upAt(la, lo), s = Math.min(u.dot(sB), u.dot(pB)*1.3); if(s > best){ best = s; bl = lo; bla = la; } }
+    surf.lat = bla; surf.lon = bl;
+  }
+  landBody = null; landReady = false; find = null; surfFind.value = ''; updateFindOptions();
+  document.body.classList.add('surf');
+  surfCap.hidden = false; $('btn-exit-surf').hidden = false; surfNav.hidden = false;
+  surfGoto.value = b.name; locked = b; follow = null;
+  camera.fov = 60; camera.updateProjectionMatrix();
+  orbitGroup.visible = false; hiLine.visible = false;
+  facePartner(); setObserverUI(true); setMobilePanel(false);
+  if(fromTour){ if(simDaysPerSec > 60/86400){ speedEl.value = 18.6; setSpeedFromSlider(18.6); } showToast('PRESS ESC TO LEAVE · TIME SLOWED SO YOU CAN LOOK AROUND (THE DAY HERE IS ONLY 2.26 HOURS LONG)'); }
+}
+function exitSurface(quiet){
+  if(!surf) return;
+  const b = surf.b; surf = null; find = null; landMesh.visible = false; findRing.style.display = 'none'; hauMesh.visible = true;
+  document.body.classList.remove('surf');
+  surfCap.hidden = true; $('btn-exit-surf').hidden = true; surfNav.hidden = true;
+  camera.fov = 50; camera.updateProjectionMatrix();
+  applyOrbitVisibility();
+  if(!quiet){ follow = b; locked = null; selectBody(b); lockOffset.set(0,0,0); b.worldPos(camFocus); camRadius = targetRadius = Math.max(b.rad*6, 1e-3); }
+}
+$('btn-exit-surf').addEventListener('click', ()=>exitSurface());
+$('surf-face').addEventListener('click', ()=>{ if(surf){ find = null; surfFind.value = ''; facePartner(); } });
+surfLat.addEventListener('input', ()=>{ if(surf){ walkReset(); surf.lat = +surfLat.value; find = null; updateSurfCap(); } });
+surfLon.addEventListener('input', ()=>{ if(surf){ walkReset(); surf.lon = +surfLon.value; find = null; updateSurfCap(); } });
+surfGoto.addEventListener('change', ()=>{ const b = moonByName[surfGoto.value]; if(b && surf){ enterSurface(b); } });
+
+// ---------------- LOOK AT: point at a moon or Didymos, and travel to where it is above the horizon if it is not ----------------
+const findRing = document.createElement('div'); findRing.id = 'find-ring'; document.body.appendChild(findRing);
+surfFind.addEventListener('change', ()=>{
+  const name = surfFind.value; find = null; findRing.style.display = 'none';
+  if(!name || !surf) return;
+  const t = moonByName[name];
+  if(!t || t === surf.b){ if(t) showToast('YOU ARE STANDING ON '+name); surfFind.value = ''; return; }
+  find = {t, trav:null, aim:null};
+  surfFrame(); dirToTarget(t, fDir);
+  fQ.copy(surfQuat(surf.b)).invert(); fZ.copy(fDir).applyQuaternion(fQ);          // the target's direction in the body's own frame = the spot where it stands overhead
+  fO.set(sfNl.x, sfNl.y, sfNl.z);
+  const alt = Math.asin(clampN(fZ.dot(wNl)));         // measured from the real ground here
+  if(alt < 3*DEG){       // below the horizon from here: slide to the nearest place where it stands well up in the sky
+    // its direction from the body's centre, in the body's own axes (the Sun: just its direction)
+    const far = t === sunTarget;
+    _tl.copy(t.wp); if(surf.b !== haumea) _tl.sub(surf.b.wp); if(!far) _tl.multiplyScalar(1); _tl.applyQuaternion(fQ);
+    if(far) _tl.normalize();
+    fT.copy(fO).addScaledVector(fZ, -fO.dot(fZ)); if(fT.lengthSq() < 1e-8) fT.set(fZ.y, -fZ.x, 0); fT.normalize();
+    // walk away from the point right under it, looking for the spot nearest to you where it stands at least 25 degrees above the real horizon
+    let bestD = -1, bestEl = -9, bestNear = 9, bestElD = 55*DEG;
+    for(let k = 0; k <= 85; k++){
+      const dd = k*DEG; _cD.copy(fZ).multiplyScalar(Math.cos(dd)).addScaledVector(fT, Math.sin(dd)).normalize();
+      _cP.copy(_cD).multiplyScalar(surf.b.shapeFn(_cD.x, _cD.y, _cD.z)*KM_U);
+      shapeNormal(surf.b.shapeFn, _cD, _cN);
+      const v = far ? _tl : _cV.copy(_tl).sub(_cP).normalize(), el = Math.asin(clampN(v.dot(_cN)));
+      if(el > bestEl){ bestEl = el; bestElD = dd; }
+      if(el >= 25*DEG){ const near = Math.acos(clampN(_cD.dot(fO))); if(near < bestNear){ bestNear = near; bestD = dd; } }
+    }
+    const dd = bestD >= 0 ? bestD : bestElD; fP.copy(fZ).multiplyScalar(Math.cos(dd)).addScaledVector(fT, Math.sin(dd));
+    find.trav = {t0:performance.now(), O:fO.clone(), P:fP.clone(), ang:Math.acos(clampN(fO.dot(fP)))};
+  } else { const a = aimAt(); let d = a.az - surf.yaw; d -= TWO_PI*Math.round(d/TWO_PI); find.aim = {t0:performance.now(), y0:surf.yaw, p0:surf.pitch, dy:d, dp:Math.max(0.03, a.el) - surf.pitch}; }
+});
+const _fs = new THREE.Vector3();
+function updateFind(){
+  if(!find || !surf) { findRing.style.display = 'none'; return; }
+  if(find.trav){
+    const T = find.trav, t = Math.min(1, (performance.now()-T.t0)/2300), e = -(Math.cos(Math.PI*t)-1)/2, a = T.ang*e, sa = Math.sin(T.ang);
+    if(sa < 1e-6) fO.copy(T.P); else fO.copy(T.O).multiplyScalar(Math.sin(T.ang-a)/sa).addScaledVector(T.P, Math.sin(a)/sa);
+    walkReset(); surf.lat = Math.max(-89.5, Math.min(89.5, Math.asin(clampN(fO.y))/DEG)); surf.lon = Math.atan2(-fO.z, fO.x)/DEG;
+    surfLat.value = surf.lat; surfLon.value = surf.lon; updateSurfCap(); blinkLL();
+    const ar = aimAt(); surf.yaw = ar.az; surf.pitch = Math.max(0.03, ar.el);
+    if(t >= 1) find.trav = null;
+  } else if(find.aim){
+    const A = find.aim, t = Math.min(1, (performance.now()-A.t0)/1000), e = -(Math.cos(Math.PI*t)-1)/2;
+    surf.yaw = A.y0 + A.dy*e; surf.pitch = A.p0 + A.dp*e; if(t >= 1) find.aim = null;
+  }
+  const t = find.t;
+  if(t === sunTarget){       // the Sun is not in the list of bodies, so its place on the screen is worked out here
+    _fs.copy(dirToTarget(t, tmpC)).multiplyScalar(1000).add(camera.position).project(camera);      // the Sun is beyond the far plane, so aim at a point a thousand units out in its direction
+    t.inFront = _fs.z > -1 && _fs.z < 1; t.sx = (_fs.x*0.5+0.5)*window.innerWidth; t.sy = (-_fs.y*0.5+0.5)*window.innerHeight; t.px = 6; t.hid = false;
+  }
+  if(t.inFront && t.sx > -20 && t.sx < window.innerWidth+20 && t.sy > -20 && t.sy < window.innerHeight+20 && !t.hid){
+    const r = Math.max(15, (t.px||0)+9);
+    findRing.style.display = 'block'; findRing.style.width = findRing.style.height = (r*2)+'px';
+    findRing.style.transform = 'translate('+(t.sx-r).toFixed(1)+'px,'+(t.sy-r).toFixed(1)+'px)';
+  } else findRing.style.display = 'none';
+}
+
+
+// ================================================================================================
+//  SCREEN SPACE: projected positions, hiding moons behind Didymos, markers, scale bar, HUD
+// ================================================================================================
+const scaleNote = $('scale-note'), scaleBarTxt = document.querySelector('#scalebar .txt'), scaleBarLine = document.querySelector('#scalebar .bar'), clockEl = $('clock');
+const _rel = new THREE.Vector3(), _jc = new THREE.Vector3(), _dv = new THREE.Vector3(), _pr = new THREE.Vector3();
+const _oc = new THREE.Vector3(), _rel2 = new THREE.Vector3();
+const _hqi = new THREE.Quaternion(), _ho = new THREE.Vector3(), _hd = new THREE.Vector3();
+function updateScreenSpace(){
+  const W = window.innerWidth, H = window.innerHeight, ppuK = (H/2)/Math.tan(camera.fov/2*DEG);
+  _jc.copy(camFocus).negate();
+  const occl = moons.filter(m=>m.px > 3);                          // moons big enough on screen to hide what lies behind them                                    // Didymos's centre, relative to the focus
+  bodies.forEach(b=>{
+    _rel.copy(b.wp).sub(camFocus);
+    b.dist = _rel.distanceTo(camera.position);
+    b.ppu = ppuK/Math.max(b.dist,1e-12);
+    b.px = b.rad*b.ppu;
+    _pr.copy(_rel).project(camera);
+    b.sx = (_pr.x*0.5+0.5)*W; b.sy = (-_pr.y*0.5+0.5)*H;
+    // is the camera's view of this moon blocked by Didymos?
+    b.hid = false;
+    if(b.kind === 'moon'){
+      _dv.copy(_rel).sub(camera.position); const L = _dv.length(); _dv.multiplyScalar(1/L);
+      tmpA.copy(camera.position).sub(_jc);
+      _hqi.copy(hauMesh.quaternion).invert();          // Didymos is an ellipsoid: test the ray in its own frame, where it is a unit sphere
+      _ho.copy(tmpA).applyQuaternion(_hqi); _ho.x /= HX*KM_U*0.99; _ho.y /= HY*KM_U*0.99; _ho.z /= HZ*KM_U*0.99;
+      _hd.copy(_dv).applyQuaternion(_hqi); _hd.x /= HX*KM_U*0.99; _hd.y /= HY*KM_U*0.99; _hd.z /= HZ*KM_U*0.99;
+      const aq = _hd.lengthSq(), bq = _ho.dot(_hd), cq = _ho.lengthSq() - 1, disc = bq*bq - aq*cq;
+      if(disc > 0){ const t = (-bq - Math.sqrt(disc))/aq; if(t > 0 && t < L) b.hid = true; }
+      // behind another moon? the names and dots are drawn over the 3D scene, so they must be hidden explicitly
+      if(!b.hid && occl.length){
+        for(const o of occl){
+          if(o === b || (surf && o === surf.b)) continue;
+          _oc.copy(camera.position).sub(_rel2.copy(o.wp).sub(camFocus));
+          const rr = o.big ? o.rad*0.99 : o.rad*0.85, bq2 = _oc.dot(_dv), d2 = bq2*bq2 - (_oc.lengthSq() - rr*rr);
+          if(d2 > 0){ const t2 = -bq2 - Math.sqrt(d2); if(t2 > 0 && t2 < L){ b.hid = true; break; } }
+        }
+      }
+      // standing on a moon: anything below that moon's horizon is out of sight. The dots and names are drawn over the scene, so hide them explicitly
+      if(!b.hid && surf && b !== surf.b){
+        const dd = _rel.length();
+        if(dd > 0 && _rel.dot(sfN)/dd < -Math.min(0.02, b.rad/dd)) b.hid = true;
+      }
+    }
+    // in front of the camera? (behind the camera projects to a mirrored point)
+    tmpB.copy(_rel).sub(camera.position);
+    b.inFront = tmpB.dot(tmpC.set(0,0,-1).applyQuaternion(camera.quaternion)) > 0;
+    b.vis = (b.kind==='moon' || b.kind==='planet') && b.inFront && !b.hid && b.sx > -30 && b.sx < W+30 && b.sy > -30 && b.sy < H+30;
+  });
+  moons.forEach((m,i)=>{
+    m.mesh.visible = (m.px > 0.15 || m===locked) && !(surf && surf.land && surf.b === m);
+    const dot = m.vis && m.px < 1.3;
+    mkSize[i] = dot ? (m===locked ? 9 : m.lp < 3 ? 6 : 5) : 0;
+    // paint the surface of a moon only once it is big enough on screen to matter
+  });
+  mkGeo.attributes.aSize.needsUpdate = true;
+}
+function updateHud(){
+  const ppu = (window.innerHeight/2)/(camRadius*Math.tan(camera.fov/2*DEG));       // pixels per scene unit at the focus
+  if(!surf){
+    const spanKm = window.innerWidth/ppu/KM_U;
+    scaleNote.textContent = 'TO SCALE — TRUE DISTANCES & SIZES · VIEW ≈ ' + fmtLen(spanKm) + ' ACROSS';
+    const targetKm = 130/ppu/KM_U;
+    const km = nice125(targetKm), jr = km/RP_EQ;
+    scaleBarLine.style.width = (km*KM_U*ppu).toFixed(0) + 'px';
+    scaleBarTxt.textContent = fmtLen(km) + (jr >= 0.5 && !isMobile() ? '  ·  ' + (jr >= 10 ? Math.round(jr) : jr.toFixed(1)) + ' DIDYMOS RADII' : '') + '';
+  }
+  const dte = dateOfJD(simJD), ok = isFinite(dte.getTime());
+  const stamp = ok ? dte.toISOString().replace('T',' ').slice(0,16) : '—';
+  clockEl.textContent = (paused ? '❚❚ PAUSED · ' : '') + (timeDir < 0 ? '◀ REVERSE · ' : '') + (isMobile() ? stamp : 'SIM DATE ' + stamp + (ok ? ' UTC' : ''));
+  clockEl.classList.toggle('paused', paused);
+  if(ok && document.activeElement !== dateInput){
+    const y = dte.getUTCFullYear();
+    if(y >= 1000 && y <= 9999){ const s = dte.toISOString().slice(0,10); if(dateInput.value !== s) dateInput.value = s; }
+  }
+}
+
+// ================================================================================================
+//  GUIDED TOUR (first visit)
+// ================================================================================================
+const TOUR_KEY = 'rv_didymos_moon_tour_v1';
+const TOUR_STEPS = [
+  {t:'WELCOME TO DIDYMOS', b:'Didymos, an asteroid less than a kilometre wide, and its moon Dimorphos, drawn true to scale: real distances, real sizes and the real orbit. This is the pair that NASA’s DART spacecraft flew into in 2022, to see whether a crash could push an asteroid off course. Drag to rotate, scroll or pinch to zoom, right-drag (or use two fingers) to pan. Click a body to fly to it and read about it.', bm:'Didymos and its moon, drawn to scale. Drag to rotate, pinch to zoom, tap a body.'},
+  {t:'A SPINNING TOP', b:'Didymos is a heap of rubble held together only by its own faint gravity. It spins once every 2.26 hours, close to the fastest a loose pile can turn without flinging itself apart, and that spin has pulled it into the shape of a spinning top, with a ridge round the equator. It goes round the Sun every 2.11 years, between Earth’s orbit and well past Mars.', bm:'A rubble-pile asteroid, spinning every 2.26 hours into the shape of a top.'},
+  {t:'FLY TO ANY WORLD', sel:'#top-controls', bm:'Tap Didymos or Dimorphos in the top row to fly to it.', b:'Didymos and Dimorphos are in the top row. Open either to see its size, mass, orbit and who found it. The search box finds a body by name.'},
+  {t:'DIMORPHOS', b:'Dimorphos is only about 150 m across, a loose heap of boulders, and it circles Didymos at just 1.19 km, close enough that Didymos fills a fifth of its sky. It is found only by the way Didymos’s light dips as it passes in front. Before DART it took 11 hours 55 minutes to go round. The tilt and direction of its orbit in space are the measured ones.', bm:'A 150 m moon of boulders going round Didymos in 11 h 55 min (before DART).'},
+  {t:'THE DART IMPACT', sel:'#view-group', dock:true, bm:'Under ⚙, DART IMPACT jumps to 25 minutes before the crash and plays it at a gentle pace.', b:'On 26 September 2022 a 580 kg spacecraft hit Dimorphos head-on at 6.14 km/s. The orbit shrank from 1.189 to 1.152 km and became 33 minutes shorter, and the moon was reshaped. Press DART IMPACT under ⚙ to watch it: the orbit line, the period and the shape of Dimorphos all change at the moment of impact. COMPARE ORBIT, next to it, draws the old orbit and the new one together, and a ring shows where Dimorphos would be without the crash.'},
+  {t:'CONTROL TIME', sel:'#time-group', dock:true, bm:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date.', b:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date from 1950 to 2150. The real Dimorphos’s position is only reliable for a few years either side of 2022. ECLIPSE SEASON jumps to the time when the Sun lies in the plane of the orbit, so that the two bodies shade and cross each other every 12 hours.'},
+  {t:'STAND ON AN ASTEROID', b:'Select Didymos or Dimorphos and press SURFACE VIEW. You land on a dark, boulder-strewn surface, in a place where the Sun and the other body are in the sky. Walk with WASD and jump with SPACE. The real gravity is tens of thousands of times weaker than Earth’s, so the jump here is made ordinary enough to enjoy. On Didymos the day is only 2.26 hours long, so the Sun and Dimorphos rise and set quickly. Use LOOK AT to find the Sun or the other body.', bm:'Select Didymos or Dimorphos and press SURFACE VIEW, then drag to look around. (Walking with WASD needs a keyboard.)'},
+  {t:'SHARE & RECORD', sel:'#view-group', dock:true, bm:'Under ⚙ you will also find SHARE, which copies a link to this view and date, and HIDE HUD for clean recordings.', b:'SHARE copies a link to exactly this view and date, and HIDE HUD (H) gives clean screens for recording. Press ⓘ on any body for its full details.'}
+];
+const tour = {active:false, i:0};
+function showTourStep(){
+  const s = TOUR_STEPS[tour.i], mob = isMobile(), hl = $('tour-hl');
+  $('tour-n').textContent = 'STEP ' + (tour.i+1) + ' OF ' + TOUR_STEPS.length;
+  $('tour-t').textContent = s.t; $('tour-b').textContent = (mob && s.bm) ? s.bm : s.b;
+  $('tour-next').textContent = tour.i >= TOUR_STEPS.length-1 ? 'DONE' : 'NEXT ▸';
+  if(s.dock && mob) setDock(true); else if(mob) setDock(false);
+  const el = s.sel ? document.querySelector(s.sel) : null;
+  if(el){
+    const r = el.getBoundingClientRect();
+    if(r.width > 0 && r.height > 0){ hl.style.display = 'block'; hl.style.left = (r.left-6)+'px'; hl.style.top = (r.top-6)+'px'; hl.style.width = (r.width+12)+'px'; hl.style.height = (r.height+12)+'px'; }
+    else hl.style.display = 'none';
+  } else hl.style.display = 'none';
+  const tb = $('tour'); tb.classList.add('show');
+  if(el && !mob){ const r = el.getBoundingClientRect(); tb.style.top = r.top > window.innerHeight/2 ? '30%' : '62%'; } else tb.style.top = '50%';
+}
+function startTour(){ tour.active = true; tour.i = 0; showTourStep(); }
+function closeTour(){
+  tour.active = false; $('tour').classList.remove('show'); $('tour-hl').style.display = 'none';
+  try{ localStorage.setItem(TOUR_KEY, '1'); }catch(e){}
+  if(isMobile()) setDock(false);
+}
+$('tour-next').addEventListener('click', ()=>{ if(tour.i >= TOUR_STEPS.length-1){ closeTour(); return; } tour.i++; showTourStep(); });
+$('tour-skip').addEventListener('click', closeTour);
+$('btn-tour').addEventListener('click', startTour);
+window.addEventListener('resize', ()=>{ if(tour.active) showTourStep(); });
+
+// ================================================================================================
+//  KEYBOARD
+// ================================================================================================
+window.addEventListener('keydown', e=>{
+  if(e.target && (e.target.tagName === 'INPUT' && e.target.type !== 'range' || e.target.tagName === 'SELECT')) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if(k === 'Escape'){ if(creditsBox.classList.contains('show')) creditsBox.classList.remove('show'); else if(tour.active) closeTour(); else if(surf) exitSurface(); else if(locked) deselect(); }
+  else if(k === ' '){ e.preventDefault(); if(!(surf && surf.land)) togglePause(); }
+  else if(k === 'r' || k === 'R') setReverse(timeDir > 0);
+  else if(k === 'h' || k === 'H') toggleHud();
+  else if(k === 'o' || k === 'O'){ orbitMode = (orbitMode+1)%3; setHighlight(locked); }
+  else if(k === 'l' || k === 'L') $('btn-labels').click();
+  else if(k === 'ArrowRight' && !surf){ e.preventDefault(); stepSelection(1); }
+  else if(k === 'ArrowLeft' && !surf){ e.preventDefault(); stepSelection(-1); }
+});
+
+// ================================================================================================
+//  ANIMATE
+// ================================================================================================
+const clock = new THREE.Clock();
+let frame = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05); frameDt = Math.max(dt, 1/240);
+  if(!paused){
+    simJD += dt*simDaysPerSec*timeDir;
+    if(simJD > JD_MAX) simJD = JD_MIN + (simJD-JD_MAX);          // loops: after 2150 it carries on from 1950, and the other way round
+    else if(simJD < JD_MIN) simJD = JD_MAX - (JD_MIN-simJD);
+  }
+  updatePositions();
+  if(surf){ surfaceCamera(); }
+  else {
+    if(follow){
+      lockOffset.multiplyScalar(Math.pow(0.85, dt*60));
+      if(lockOffset.lengthSq() < 1e-16) lockOffset.set(0,0,0);
+      follow.worldPos(tmpA); camFocus.copy(tmpA).add(lockOffset);
+    }
+    updateCamera();
+  }
+  // floating origin: everything is placed relative to what the camera looks at, so tiny moons stay rock-steady
+  hauMesh.position.copy(camFocus).negate();
+
+  moons.forEach((m,i)=>{
+    m.mesh.position.copy(m.wp).sub(camFocus);
+    mkPos[i*3] = m.mesh.position.x; mkPos[i*3+1] = m.mesh.position.y; mkPos[i*3+2] = m.mesh.position.z;
+  });
+  mkGeo.attributes.position.needsUpdate = true;
+  updateFlash();
+  if(!surf && orbitMode < 2 && !cmp.on){ for(const m of moons){ if(orbitMode===0 || m===locked || m===follow) updateOrbitLine(m); } }
+  cmpUpdate();
+  starGroup.position.copy(camera.position);
+  starGroup.scale.setScalar(Math.max(1, camera.near*3/2800));
+  hauTime.value = performance.now()/1000;
+  updateSun();
+  // the moons throw shadows on Didymos's ground
+  for(let i=0;i<8;i++){ const m = shadowCasters[i]; if(m) occ[i].set(m.mesh.position.x, m.mesh.position.y, m.mesh.position.z, m.rad); else occ[i].set(0,0,0,0); }
+
+  updateScreenSpace();
+  updateLabels(); updateFind();
+  runTex(texJobs.length && (texJobs[0] && texJobs[0].w >= 512) ? 6 : 4);
+  if((++frame % 8) === 0){ updateHud(); updateLive(); }
+
+  if(locked && !surf){
+    tmpA.copy(locked.wp).sub(camFocus).project(camera);
+    if(tmpA.z < 1 && tmpA.z > -1){
+      reticle.style.display = 'block';
+      reticle.style.left = ((tmpA.x*0.5+0.5)*window.innerWidth - 26)+'px';
+      reticle.style.top = ((-tmpA.y*0.5+0.5)*window.innerHeight - 26)+'px';
+    } else reticle.style.display = 'none';
+  }
+  updateSky();
+  renderer.clear(); renderer.render(skyScene, camera); renderer.clearDepth(); renderer.render(scene, camera);
+}
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const _eqV = new THREE.Vector3();
+
+// Dimorphos's orbit lies in Didymos's equator, and that plane is tilted steeply from the plane of Didymos's orbit round the Sun. Twice a Didymos year the Sun lies in the plane of Dimorphos's orbit,
+// and then the two bodies pass in front of each other (and into each other's shadow) every 12 hours. That is the 'eclipse season' this button jumps to.
+function sunPoleCos(jd){ didymosHelio(jd, _eqV); return -_eqV.dot(POLE)/_eqV.length(); }      // 0 at an equinox
+function nextEquinox(from){
+  let a = from, fa = sunPoleCos(a);
+  for(let k=0; k<9000; k++){
+    let b = a + 20; const fb2 = sunPoleCos(b);
+    if(fa*fb2 <= 0){
+      for(let i=0; i<40; i++){ const m = (a+b)/2, fm = sunPoleCos(m); if(fa*fm <= 0) b = m; else { a = m; fa = fm; } }
+      return (a+b)/2;
+    }
+    a = b; fa = fb2;
+  }
+  return null;
+}
+$('btn-equinox').addEventListener('click', ()=>{
+  let jd = nextEquinox(simJD + 5);
+  if(jd == null || jd > JD_MAX) jd = nextEquinox(JD_MIN);
+  if(jd == null){ showToast('NO ECLIPSE SEASON IN THE DATES THIS SIMULATOR COVERS'); return; }
+  setSimJD(jd);
+  showToast('ECLIPSE SEASON · '+dateOfJD(simJD).toISOString().slice(0,7)+' · THE SUN NOW LIES IN THE PLANE OF DIMORPHOS’S ORBIT, SO THE TWO BODIES SHADE AND CROSS EACH OTHER EVERY ORBIT. SLOW TIME DOWN TO WATCH.');
+});
+
+// ---------- COMPARE ORBIT ----------
+// Shows the orbit Dimorphos had before the DART impact (blue: a circle) next to the one it has after (orange: shorter and slightly oval), and a blue ring where Dimorphos
+// would be right now if DART had never hit it. Both orbits start from the same point, the place of the impact, so the ring and the real moon drift apart a little more every orbit.
+const cmpGroup = new THREE.Group(); cmpGroup.visible = false; scene.add(cmpGroup);
+const CMP_BLUE = 0x39d0ff, CMP_ORANGE = 0xffa028;
+function cmpLine(col, op){
+  const g = new THREE.BufferGeometry(), p = new THREE.BufferAttribute(new Float32Array(ORB_N*3), 3); p.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', p);
+  const l = new THREE.LineLoop(g, new THREE.LineBasicMaterial({color:col, transparent:true, opacity:op, depthWrite:false}));
+  l.frustumCulled = false; l.renderOrder = 20; cmpGroup.add(l); return {geo:g, line:l};
+}
+const cmpPre = cmpLine(CMP_BLUE, 0.95), cmpPost = cmpLine(CMP_ORANGE, 0.95);
+// the ghost: a ring that keeps the same size on screen, and a small see-through ball the real size of Dimorphos for when you are close
+const cmpRingTex = (()=>{ const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.strokeStyle = '#39d0ff'; x.lineWidth = 7; x.beginPath(); x.arc(64,64,52,0,TWO_PI); x.stroke();
+  x.lineWidth = 4; x.beginPath(); x.moveTo(64,2); x.lineTo(64,22); x.moveTo(64,106); x.lineTo(64,126); x.moveTo(2,64); x.lineTo(22,64); x.moveTo(106,64); x.lineTo(126,64); x.stroke();
+  const t = new THREE.CanvasTexture(c); return t; })();
+const cmpRing = new THREE.Sprite(new THREE.SpriteMaterial({map:cmpRingTex, transparent:true, depthTest:false, depthWrite:false, sizeAttenuation:false}));
+cmpRing.scale.setScalar(0.05); cmpRing.renderOrder = 22; cmpRing.frustumCulled = false; cmpGroup.add(cmpRing);
+const cmpBall = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({color:CMP_BLUE, wireframe:true, transparent:true, opacity:0.4, depthWrite:false}));
+cmpBall.scale.set(dimorphos.rad*1.0, dimorphos.rad*0.66, dimorphos.rad*1.0); cmpBall.frustumCulled = false; cmpGroup.add(cmpBall);
+const cmpGapGeo = new THREE.BufferGeometry(); cmpGapGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+const cmpGap = new THREE.Line(cmpGapGeo, new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:0.6, depthWrite:false}));
+cmpGap.frustumCulled = false; cmpGap.renderOrder = 21; cmpGroup.add(cmpGap);
+const cmpLbl = document.createElement('div'); cmpLbl.className = 'lbl'; cmpLbl.style.setProperty('--c', '#39d0ff'); cmpLbl.style.cursor = 'default'; cmpLbl.style.pointerEvents = 'none';
+cmpLbl.textContent = 'WITHOUT DART'; $('labels').appendChild(cmpLbl);
+
+const _cg = new THREE.Vector3(), _cr = new THREE.Vector3(), _cp = new THREE.Vector3();
+const cmpPanel = $('cmp-panel');
+function cmpFill(){
+  const a0 = dimorphos.elPre, a1 = dimorphos.elPost;
+  const km = el => el.a/KM_U, P = el => TWO_PI/el.n*24;
+  const rr = el => (km(el)*(1-el.e)).toFixed(2) + '–' + (km(el)*(1+el.e)).toFixed(2) + ' km';
+  const dMin = (TWO_PI/a0.n - TWO_PI/a1.n)*1440;
+  cmpPanel.innerHTML =
+    '<div class="cmp-h">ORBIT COMPARISON <button id="cmp-x" title="Close">✕</button></div>' +
+    '<table><tr><th></th><th class="b">BEFORE DART</th><th class="o">AFTER DART</th></tr>' +
+    '<tr><td>SHAPE</td><td>circle</td><td>oval, e '+a1.e.toFixed(3)+'</td></tr>' +
+    '<tr><td>SIZE (a)</td><td>'+km(a0).toFixed(3)+' km</td><td>'+km(a1).toFixed(3)+' km</td></tr>' +
+    '<tr><td>DISTANCE</td><td>'+rr(a0)+'</td><td>'+rr(a1)+'</td></tr>' +
+    '<tr><td>ONE ORBIT</td><td>'+P(a0).toFixed(2)+' h</td><td>'+P(a1).toFixed(2)+' h</td></tr></table>' +
+    '<div class="cmp-d">THE ORBIT IS <b>'+dMin.toFixed(0)+' MINUTES</b> SHORTER AND <b>'+((km(a0)-km(a1))*1000).toFixed(0)+'&nbsp;M</b> SMALLER.</div>' +
+    '<div class="cmp-gap" id="cmp-gap">—</div>' +
+    '<div class="cmp-k"><i class="b"></i> ORIGINAL ORBIT, AND THE RING WHERE DIMORPHOS WOULD BE <i class="o"></i> THE ORBIT NOW</div>';
+  $('cmp-x').addEventListener('click', ()=>setCompare(false));
+}
+function cmpUpdate(){
+  const show = cmp.on && !surf;
+  cmpGroup.visible = show; cmpLbl.style.display = 'none';
+  cmpPanel.classList.toggle('show', cmp.on && !surf);
+  if(!show) return;
+  const pre = dimorphos.elPre, post = dimorphos.elPost, post_ = simJD >= JD_IMP;
+  // the ghost, in the same frame as everything else (relative to the camera focus)
+  posOnEl(pre, simJD, _cg); _cr.copy(dimorphos.wp);
+  _cp.copy(_cg).sub(camFocus);
+  fillOrbit(cmpPre.geo, pre, camera.position.distanceTo(_cp));
+  posOnEl(post, simJD, _cg); _cg.sub(camFocus);
+  fillOrbit(cmpPost.geo, post, camera.position.distanceTo(_cg));
+  const gap = _cr.distanceTo(posOnEl(pre, simJD, _cg)) / KM_U * 1000;          // metres between the real Dimorphos and the ghost
+  cmpRing.visible = cmpBall.visible = cmpGap.visible = post_ && gap > 0.5;
+  cmpRing.position.copy(_cp); cmpBall.position.copy(_cp);
+  const gp = cmpGapGeo.attributes.position.array, rp = dimorphos.mesh.position;
+  gp[0] = _cp.x; gp[1] = _cp.y; gp[2] = _cp.z; gp[3] = rp.x; gp[4] = rp.y; gp[5] = rp.z; cmpGapGeo.attributes.position.needsUpdate = true;
+  if(cmpRing.visible){
+    _cp.project(camera);
+    if(_cp.z < 1 && _cp.z > -1){ cmpLbl.style.display = 'block'; cmpLbl.style.transform = 'translate('+((_cp.x*0.5+0.5)*window.innerWidth + 22).toFixed(0)+'px,'+((-_cp.y*0.5+0.5)*window.innerHeight + 10).toFixed(0)+'px)'; }
+  }
+  if((++cmp.frame % 6) === 0){
+    const el = $('cmp-gap'); if(!el) return;
+    if(!post_) el.innerHTML = 'THE IMPACT HAS NOT HAPPENED YET. BOTH ORBITS START FROM THE SAME POINT, WHERE DART WILL HIT. PRESS <b>DART IMPACT</b> TO WATCH THEM SPLIT.';
+    else {
+      const orbits = (simJD - JD_IMP)/(TWO_PI/post.n), lead = orbits*(TWO_PI/pre.n - TWO_PI/post.n)*24;
+      const ang = Math.acos(Math.max(-1, Math.min(1, _cr.clone().normalize().dot(posOnEl(pre, simJD, _cg).normalize()))))/DEG;
+      el.innerHTML = 'SINCE THE IMPACT: <b>'+(orbits < 10 ? orbits.toFixed(1) : fmt(Math.round(orbits)))+'</b> ORBITS<br>DIMORPHOS IS NOW <b>'+(gap < 1000 ? Math.round(gap)+'&nbsp;M' : (gap/1000).toFixed(2)+'&nbsp;KM')+'</b> FROM WHERE IT WOULD BE (<b>'+ang.toFixed(0)+'°</b> ROUND THE ORBIT)<br>IT HAS GAINED <b>'+(lead < 1 ? (lead*60).toFixed(0)+' MIN' : lead < 48 ? lead.toFixed(1)+' H' : fmt(Math.round(lead/24))+' DAYS')+'</b> ON THE OLD ORBIT';
+    }
+  }
+}
+function setCompare(on, quiet){
+  cmp.on = on; $('btn-compare').classList.toggle('active', on);
+  $('btn-compare').textContent = on ? 'COMPARE ORBIT: ON' : 'COMPARE ORBIT';
+  applyOrbitVisibility();
+  if(on){
+    cmpFill(); cmp.frame = 5;
+    if(surf) exitSurface(true);
+    deselect(true); follow = null; lockOffset.set(0,0,0); camFocus.set(0,0,0);
+    targetRadius = 0.0058; targetPhi = 0.3; targetTheta = 0.35;           // from above the orbit, so you can see the circle and the oval
+    if(!quiet) showToast('BLUE = THE ORBIT BEFORE DART (A CIRCLE) · ORANGE = THE ORBIT AFTER (SHORTER AND SLIGHTLY OVAL) · THE RING IS WHERE DIMORPHOS WOULD BE WITHOUT THE IMPACT');
+  }
+}
+$('btn-compare').addEventListener('click', ()=>setCompare(!cmp.on));
+// DART IMPACT: 25 minutes before the crash, at one minute per second, looking at the pair from a little above the orbit's plane
+$('btn-dart').addEventListener('click', ()=>{
+  if(surf) exitSurface(true);
+  deselect(true); follow = null; lockOffset.set(0,0,0); camFocus.set(0,0,0);
+  setSimJD(JD_IMP - 25/1440);
+  if(paused) togglePause(); if(timeDir < 0) setReverse(false);
+  speedEl.value = 22.4; setSpeedFromSlider(22.4);
+  targetRadius = 0.0042; targetPhi = 1.15; targetTheta = Math.atan2(-1, 1.2);
+  showToast('25 MINUTES BEFORE THE DART IMPACT · ONE MINUTE PER SECOND · WATCH DIMORPHOS (THE SMALL ONE) AT THE MOMENT OF IMPACT');
+});
+
+// ---------- START ----------
+(function start(){
+  // the opening view: the orbits of the two moons, seen a little above the plane they lie in
+  updatePositions();
+  const az0 = sunAz() + 0.75;
+  const dir = new THREE.Vector3().addScaledVector(U_AX, Math.cos(0.5)*Math.cos(az0)).addScaledVector(V_AX, Math.cos(0.5)*Math.sin(az0)).addScaledVector(POLE, Math.sin(0.5));
+  camPhi = targetPhi = Math.acos(dir.dot(POLE));
+  camTheta = targetTheta = Math.atan2(dir.dot(V_AX), dir.dot(U_AX));
+  camRadius = targetRadius = DEFAULT_RADIUS;
+  applyOrbitVisibility();
+  updatePositions();
+  updateCamera();
+  updateHud();
+  if(isMobile()) $('hint').firstChild.textContent = 'DRAG TO ROTATE · PINCH TO ZOOM · TAP A MOON';
+  const shared = applyHash();
+  animate();
+  setTimeout(()=>{
+    const ld = $('loading'); ld.style.transition = 'opacity .4s'; ld.style.opacity = '0';
+    setTimeout(()=>ld.remove(), 450);
+  }, 500);
+  window.__sim = {info(){ if(!surf) return null; surfFrame(); return {lat:surf.lat, lon:surf.lon, sunAlt:Math.asin(sunDir.dot(sfN))/DEG, rise:surf.rise, eyeG:surf.eyeG, yaw:surf.yaw, pitch:surf.pitch, ecl:surf.b.ecl, landVis:landMesh.visible}; }, setView(y,p){ if(surf){ surf.yaw=y; surf.pitch=p; } }, setLL(a,o){ if(surf){ surf.lat=a; surf.lon=o; } }, setCam(r,ph,th){ targetRadius=camRadius=r; targetPhi=camPhi=ph; if(th!=null) targetTheta=camTheta=th; }, moons, bodies, selectBody, enterSurface, exitSurface, setSimJD, get simJD(){return simJD;}, get camRadius(){return camRadius;}, get surf(){return surf;}, get landReady(){return landReady;}, walk(k,on){ walkKeys[k]=on; }};
+})();
+
+})();
+}, function(e){
+  var ld=document.getElementById('loading'); if(ld){ ld.querySelector('.txt').textContent='COULD NOT LOAD data/didymos-moons.json — OPEN THIS PAGE FROM A WEB SERVER, WITH THE data FOLDER NEXT TO IT'; var br=ld.querySelector('.bar'); if(br) br.style.display='none'; }
+});
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>
