@@ -738,7 +738,7 @@ function drawScale(){
 
 // ---------- main loop ----------
 function resize(){ renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+addEventListener('resize', ()=>{ resize(); placeWatermark(); }); resize();
 let last = performance.now(), hashT = 0, uiT = 0;
 const _dir = new THREE.Vector3();
 function frame(now){
@@ -768,7 +768,15 @@ function frame(now){
   hashT += dt; if(hashT > 1.5){ hashT = 0; if(T.playing) writeHash(); }
   requestAnimationFrame(frame);
 }
+// keep the rameshverse.com watermark just above the button dock, whatever height the dock wraps to
+function placeWatermark(){
+  const wm = $('watermark'), dock = $('dock');
+  if(document.body.classList.contains('nohud') || getComputedStyle(dock).display === 'none'){ wm.style.bottom = ''; return; }
+  const r = dock.getBoundingClientRect();
+  wm.style.bottom = Math.round(innerHeight - r.top + 6) + 'px';
+}
 function updateLive(){
+  placeWatermark();
   if(document.activeElement !== $('yr')) $('yr').value = T.year.toFixed(3);
   $('date').textContent = dateOfYear(T.year);
   const s = UI.sel; if(!s || !s.hasOrbit || !$('lv-dist')) return;
@@ -783,7 +791,7 @@ function updateLive(){
 }
 
 // ---------- start ----------
-buildList(); showRecords(); updatePlayButtons(); updateFollow(); setOrbitStyle();
+buildList(); showRecords(); updatePlayButtons(); updateFollow(); setOrbitStyle(); placeWatermark();
 const H = readHash();
 if(H){
   if(H.y && isFinite(parseFloat(H.y))){ T.year = clampYear(parseFloat(H.y)); }
