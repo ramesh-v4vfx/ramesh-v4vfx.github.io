@@ -1411,6 +1411,20 @@ const ringVert = `
     gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);
   #include <logdepthbuf_vertex>
   }`;
+// Seen exactly edge-on the rings are thinner than a pixel and vanish. A real telescope sees a hair-thin bright line, so the main rings are given a tiny apparent thickness (about a pixel,
+// a fixed angle as seen from the camera): the outer edge is lifted and the inner edge lowered by that angle, which only matters when the camera is in the ring plane.
+const ringVertThin = `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  varying vec3 vL; varying vec3 vWP;
+  void main(){ vL = position;
+    float d = length((modelViewMatrix*vec4(position,1.0)).xyz);
+    float rr = length(position.xy), mid = ${(((RING_IN+RING_OUT)/2)*KM_U).toFixed(6)}, hw = ${(((RING_OUT-RING_IN)/2)*KM_U).toFixed(6)};
+    vec3 p = position; p.z += clamp((rr-mid)/hw, -1.0, 1.0)*0.0006*d;
+    vWP = (modelMatrix*vec4(p,1.0)).xyz;
+    gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.0);
+  #include <logdepthbuf_vertex>
+  }`;
 const shadowGLSL = `
   float satShadow(vec3 wp){
     vec3 p = wp - uSatC; float s = dot(p, uSunDir); if(s >= 0.0) return 1.0;
@@ -1424,7 +1438,7 @@ const shadowGLSL = `
 const ringMat = new THREE.ShaderMaterial({
   transparent:true, depthWrite:false, side:THREE.DoubleSide,
   blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor,
-  uniforms:ringU, vertexShader:ringVert,
+  uniforms:ringU, vertexShader:ringVertThin,
   fragmentShader:`
   #include <common>
   #include <logdepthbuf_pars_fragment>
@@ -1480,6 +1494,8 @@ const faintMat = new THREE.ShaderMaterial({
     float lit = satShadow(vWP);
     vec3 col = mix(vec3(0.80,0.74,0.66), vec3(0.62,0.74,0.95), clamp(e/(dens+1e-4), 0.0, 1.0));
     float a = clamp(dens*0.055/mu, 0.0, 0.5);
+    // this dust is far too thin to see from inside it: fade it out close to the camera (standing on Enceladus puts the camera in the E ring's plane, where the flat disc would otherwise flash across the whole screen)
+    a *= smoothstep(${(30000*KM_U).toFixed(9)}, ${(90000*KM_U).toFixed(9)}, length(cameraPosition - vWP));
     gl_FragColor = vec4(col*a*fw*(0.15 + 0.85*lit)*1.2, a*0.6);
   }`
 });
@@ -2981,6 +2997,8 @@ function animate(){
   // floating origin: everything is placed relative to what the camera looks at, so tiny moons stay rock-steady
   satMesh.position.copy(camFocus).negate();
   ringMesh.position.copy(satMesh.position); faintRingMesh.position.copy(satMesh.position); ringU.uSatC.value.copy(satMesh.position);
+  // standing on a moon that orbits inside the faint G and E rings puts the camera inside that flat disc, where it cannot be drawn without flashing: leave it out there (the dust is far too thin to see from inside it anyway)
+  faintRingMesh.visible = ringsOn && !(surf && surf.b !== saturn && camFocus.length()/KM_U < FAINT_OUT*1.02);
   moons.forEach((m,i)=>{
     m.mesh.position.copy(m.wp).sub(camFocus);
     mkPos[i*3] = m.mesh.position.x; mkPos[i*3+1] = m.mesh.position.y; mkPos[i*3+2] = m.mesh.position.z;
