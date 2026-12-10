@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chemical Reactions 3D — See How Molecules Bond | RV·REACTIONS</title>
+<meta name="description" content="Watch chemical reactions happen in 3D: molecules collide, old bonds break, atoms rearrange and new bonds form. Includes energy diagrams, bond energies and balanced equations. Free, no sign-up.">
+<meta property="og:title" content="Chemical Reactions 3D — See How Molecules Bond | RV·REACTIONS">
+<meta property="og:description" content="Animated 3D chemical reactions: bonds breaking and forming, with energy diagrams and balanced equations.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/chemical-reactions-3d/">
+<meta name="theme-color" content="#05070a">
+
+<!-- Font: swap this for the self-hosted /fonts/ Space Mono when deploying -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --red: #ff2b2b;
+    --red-dim: rgba(255, 43, 43, 0.25);
+    --bg: #05070a;
+    --panel: rgba(8, 10, 14, 0.84);
+    --text: #d8dde6;
+    --muted: #7d8696;
+    --cyan: #37e6ff;
+    --hot: #ff7a2b;
+    --gold: #ffd34d;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', ui-monospace, monospace;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Scanlines over everything */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px);
+    z-index: 50;
+  }
+
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+
+  .atom-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 3px #000, 0 0 6px #000;
+    pointer-events: none;
+    user-select: none;
+  }
+  .atom-label sup { font-size: 9px; color: var(--gold); }
+
+  /* ---------- HUD panels ---------- */
+  .hud-panel {
+    position: absolute;
+    background: var(--panel);
+    border: 1px solid var(--red-dim);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 10;
+  }
+  .hud-panel::before, .hud-panel::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    pointer-events: none;
+  }
+  .hud-panel::before { top: -1px; left: -1px; border-top: 2px solid var(--red); border-left: 2px solid var(--red); }
+  .hud-panel::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--red); border-right: 2px solid var(--red); }
+
+  .panel-title {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--red);
+    margin: 0 0 8px;
+  }
+
+  /* ---------- Header ---------- */
+  #header {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    z-index: 11;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  #header a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+  }
+  #header a:hover { color: var(--red); }
+  #header h1 {
+    margin: 0;
+    font-size: 15px;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+  }
+  #header h1 span { color: var(--red); }
+  #header .sub { font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+
+  /* ---------- Reaction list (left) ---------- */
+  #reactionList {
+    top: 58px;
+    left: 16px;
+    width: 250px;
+    max-height: calc(100% - 190px);
+    overflow-y: auto;
+    padding: 12px;
+  }
+  .rx-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--text);
+    font-family: inherit;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .rx-btn:hover { border-color: var(--red-dim); }
+  .rx-btn.active { border-color: var(--red); background: rgba(255,43,43,0.08); }
+  .rx-btn .rx-name { font-size: 11px; font-weight: 700; display: block; }
+  .rx-btn .rx-eq { font-size: 10px; color: var(--muted); display: block; margin-top: 3px; }
+  .rx-btn .rx-eq sub { font-size: 8px; }
+
+  /* ---------- Info panel (right) ---------- */
+  #info {
+    top: 58px;
+    right: 16px;
+    width: 340px;
+    max-height: calc(100% - 190px);
+    overflow-y: auto;
+    padding: 14px;
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  #info h2 { margin: 0 0 2px; font-size: 14px; }
+  #info .tag { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+  #info section { margin-top: 14px; }
+  #info p { margin: 4px 0; color: #b9c0cc; }
+  #info p.mech { border-left: 2px solid var(--red); padding-left: 8px; }
+  #info p.mech b { color: var(--text); }
+
+  .equation {
+    font-size: 16px;
+    margin: 10px 0 4px;
+    line-height: 1.6;
+  }
+  .equation sub { font-size: 10px; }
+  .equation .coef { color: var(--gold); margin-right: 1px; }
+  .equation .plus { color: var(--muted); }
+  .equation .arrow { color: var(--red); margin: 0 4px; }
+
+  .dh {
+    display: inline-block;
+    padding: 3px 8px;
+    border: 1px solid;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+  .dh.exo { color: var(--hot); border-color: rgba(255,122,43,0.5); }
+  .dh.endo { color: var(--cyan); border-color: rgba(55,230,255,0.5); }
+
+  table.mini {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+  }
+  table.mini td, table.mini th {
+    padding: 3px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    text-align: left;
+  }
+  table.mini th { color: var(--muted); font-weight: 400; }
+  table.mini td.num { text-align: right; }
+  table.mini tr.total td { color: var(--text); font-weight: 700; border-bottom: none; }
+  .ok { color: #4dff9a; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .species { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 10.5px; }
+  .species sub { font-size: 8px; }
+  .species .f { color: var(--text); font-weight: 700; }
+  .species .g { color: var(--muted); }
+
+  #energyCanvas { width: 100%; height: 150px; display: block; }
+  .note { font-size: 9.5px; color: var(--muted); }
+
+  /* ---------- Phase readout (centre top) ---------- */
+  #phaseBox {
+    position: absolute;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 9;
+    pointer-events: none;
+  }
+  #rxTitle {
+    display: inline-block;
+    padding: 8px 18px 10px;
+    margin-bottom: 12px;
+    background: rgba(8, 10, 14, 0.7);
+    border: 1px solid var(--red-dim);
+    border-top: 2px solid var(--red);
+  }
+  #rxName { font-size: 13px; letter-spacing: 0.16em; color: var(--muted); font-weight: 700; }
+  #rxEq { font-size: 26px; font-weight: 700; color: #fff; margin-top: 2px; white-space: nowrap; }
+  #rxEq sub { font-size: 15px; }
+  #rxEq .coef { color: var(--gold); }
+  #rxEq .plus { color: var(--muted); font-weight: 400; }
+  #rxEq .arrow { color: var(--red); margin: 0 6px; }
+  #rxDh { font-size: 13px; margin-top: 4px; letter-spacing: 0.06em; }
+  #rxDh.exo { color: var(--hot); }
+  #rxDh.endo { color: var(--cyan); }
+
+  #phaseName { font-size: 19px; letter-spacing: 0.2em; color: var(--red); font-weight: 700; }
+  #phaseDesc { font-size: 14px; color: #aab2bf; margin-top: 4px; }
+  #counters { font-size: 14px; color: var(--text); margin-top: 8px; letter-spacing: 0.08em; font-weight: 700; }
+  #counters .b { color: var(--hot); }
+  #counters .f { color: var(--cyan); }
+
+  /* ---------- Controls (bottom) ---------- */
+  #controls {
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: min(780px, calc(100% - 32px));
+    padding: 10px 14px 12px;
+  }
+  .ctl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ctl-row + .ctl-row { margin-top: 8px; }
+
+  .btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.14);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--red); }
+  .btn.on { border-color: var(--red); color: var(--red); background: rgba(255,43,43,0.08); }
+  .btn.primary { border-color: var(--red); color: #fff; background: rgba(255,43,43,0.18); min-width: 76px; }
+  .spacer { flex: 1; }
+
+  #timeReadout { font-size: 10.5px; color: var(--muted); min-width: 64px; text-align: right; }
+
+  .timeline-wrap { position: relative; flex: 1; height: 22px; }
+  .ticks { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; }
+  .ticks span {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 1px;
+    background: rgba(255,43,43,0.4);
+  }
+  .ticks em {
+    position: absolute;
+    top: -12px;
+    transform: translateX(-50%);
+    font-style: normal;
+    font-size: 8px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 22px;
+    background: transparent;
+    margin: 0;
+    position: relative;
+  }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: rgba(255,255,255,0.18); }
+  input[type=range]::-moz-range-track { height: 2px; background: rgba(255,255,255,0.18); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    margin-top: -5px;
+    background: var(--red);
+    border: none;
+    transform: rotate(45deg);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 10px; height: 10px;
+    background: var(--red);
+    border: none;
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+
+  #infoToggle { display: none; }
+
+  /* ---------- Mobile ---------- */
+  @media (max-width: 860px) {
+    #header { top: 10px; left: 10px; gap: 10px; }
+    #header .sub { display: none; }
+
+    #reactionList {
+      top: 44px;
+      left: 8px;
+      right: 8px;
+      width: auto;
+      max-height: none;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 8px;
+    }
+    #reactionList .panel-title { display: none; }
+    .rx-btn { flex: 0 0 auto; width: auto; min-width: 150px; margin: 0; }
+
+    #phaseBox { top: 116px; width: 96%; }
+    #rxTitle { padding: 6px 12px 8px; margin-bottom: 8px; }
+    #rxName { font-size: 11px; }
+    #rxEq { font-size: 21px; }
+    #rxEq sub { font-size: 12px; }
+    #rxDh { font-size: 12px; }
+    #phaseName { font-size: 16px; }
+    #phaseDesc { font-size: 12.5px; }
+    #counters { font-size: 12.5px; }
+
+    #info {
+      display: none;
+      top: auto;
+      bottom: 128px;
+      left: 8px;
+      right: 8px;
+      width: auto;
+      max-height: 52vh;
+    }
+    #info.open { display: block; }
+    #infoToggle { display: inline-block; }
+
+    #controls { bottom: 8px; width: calc(100% - 16px); padding: 8px 10px 10px; }
+    .btn { padding: 6px 8px; font-size: 10px; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="scene"></div>
+<div id="labels"></div>
+
+<header id="header">
+  <a href="https://rameshverse.com/">← RAMESHVERSE</a>
+  <h1><span>RV·</span>REACTIONS</h1>
+  <div class="sub">CHEMICAL REACTIONS 3D — HOW MOLECULES BOND</div>
+</header>
+
+<nav id="reactionList" class="hud-panel">
+  <div class="panel-title">// SELECT REACTION</div>
+</nav>
+
+<div id="phaseBox">
+  <div id="rxTitle">
+    <div id="rxName"></div>
+    <div id="rxEq"></div>
+    <div id="rxDh"></div>
+  </div>
+  <div id="phaseName">APPROACH</div>
+  <div id="phaseDesc"></div>
+  <div id="counters"></div>
+</div>
+
+<aside id="info" class="hud-panel"></aside>
+
+<div id="controls" class="hud-panel">
+  <div class="ctl-row">
+    <button class="btn primary" id="playBtn">PAUSE</button>
+    <div class="timeline-wrap">
+      <div class="ticks" id="ticks"></div>
+      <input type="range" id="timeline" min="0" max="1000" value="0" aria-label="Reaction timeline">
+    </div>
+    <div id="timeReadout">0%</div>
+  </div>
+  <div class="ctl-row">
+    <button class="btn" data-speed="0.5">0.5×</button>
+    <button class="btn on" data-speed="1">1×</button>
+    <button class="btn" data-speed="2">2×</button>
+    <span class="spacer"></span>
+    <button class="btn on" id="loopBtn">LOOP</button>
+    <button class="btn" id="reverseBtn">REVERSE</button>
+    <button class="btn on" id="labelsBtn">LABELS</button>
+    <button class="btn" id="resetBtn">RESET VIEW</button>
+    <button class="btn" id="infoToggle">INFO</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+/* =====================================================================
+   DATA — elements
+   Colours are standard CPK-style. Radii are display sizes (Å-ish),
+   not real van der Waals radii, so bonds stay visible.
+   ===================================================================== */
+const ELEMENTS = {
+  H:  { name: 'Hydrogen', color: 0xf2f2f2, r: 0.25 },
+  C:  { name: 'Carbon',   color: 0x4a4a4a, r: 0.38 },
+  N:  { name: 'Nitrogen', color: 0x3050f8, r: 0.36 },
+  O:  { name: 'Oxygen',   color: 0xff2020, r: 0.35 },
+  Na: { name: 'Sodium',   color: 0xab5cf2, r: 0.50 },
+  Cl: { name: 'Chlorine', color: 0x1ff01f, r: 0.45 },
+  F:  { name: 'Fluorine', color: 0x90e050, r: 0.30 },
+};
+
+/* =====================================================================
+   DATA — molecule geometry
+   Coordinates in ångström (1 unit = 1 Å), real bond lengths and angles.
+   Atom entry: [element, x, y, z, charge(optional)]
+   Bond entry: [atomA, atomB, order]  order = 1 | 2 | 3 | 'ionic'
+   ===================================================================== */
+function ch4Atoms() {
+  const k = 1.087 / Math.sqrt(3);
+  return [
+    ['C', 0, 0, 0],
+    ['H',  k,  k,  k],
+    ['H',  k, -k, -k],
+    ['H', -k,  k, -k],
+    ['H', -k, -k,  k],
+  ];
+}
+
+function nh3Atoms() {
+  // N–H 1.012 Å, H–N–H 106.7°
+  const nh = 1.012;
+  const hh = 2 * nh * Math.sin((106.7 / 2) * Math.PI / 180);
+  const a = hh / Math.sqrt(3);          // distance of each H from the axis
+  const h = Math.sqrt(nh * nh - a * a); // height of N above the H plane
+  const atoms = [['N', 0, h, 0]];
+  for (let i = 0; i < 3; i++) {
+    const th = i * 2 * Math.PI / 3;
+    atoms.push(['H', a * Math.cos(th), 0, a * Math.sin(th)]);
+  }
+  return atoms;
+}
+
+function h2o2Atoms() {
+  // O–O 1.475 Å, O–H 0.950 Å, O–O–H 94.8°, dihedral 111.5°
+  const oo = 1.475, oh = 0.950;
+  const ang = 94.8 * Math.PI / 180;
+  const dih = 111.5 * Math.PI / 180;
+  const x = oo / 2;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return [
+    ['O', -x, 0, 0],
+    ['O',  x, 0, 0],
+    ['H', -x + oh * c, oh * s, 0],
+    ['H',  x - oh * c, oh * s * Math.cos(dih), oh * s * Math.sin(dih)],
+  ];
+}
+
+function o3Atoms() {
+  // O–O 1.278 Å, O–O–O 116.8°
+  const d = 1.278, half = (116.8 / 2) * Math.PI / 180;
+  return [
+    ['O', 0, 0, 0],
+    ['O',  d * Math.sin(half), -d * Math.cos(half), 0],
+    ['O', -d * Math.sin(half), -d * Math.cos(half), 0],
+  ];
+}
+
+function no2Atoms() {
+  // N–O 1.197 Å, O–N–O 134.3°
+  const d = 1.197, half = (134.3 / 2) * Math.PI / 180;
+  return [
+    ['N', 0, 0, 0],
+    ['O',  d * Math.sin(half), -d * Math.cos(half), 0],
+    ['O', -d * Math.sin(half), -d * Math.cos(half), 0],
+  ];
+}
+
+function n2o4Atoms() {
+  // Planar. N–N 1.782 Å, N–O 1.190 Å, O–N–O 135.4°
+  const nn = 1.782, no = 1.190;
+  const a = (180 - 135.4 / 2) * Math.PI / 180; // angle between N–N axis and each N–O
+  const x = nn / 2;
+  const cx = Math.cos(a) * no, sy = Math.sin(a) * no;
+  return [
+    ['N', -x, 0, 0],
+    ['N',  x, 0, 0],
+    ['O', -x + cx,  sy, 0],
+    ['O', -x + cx, -sy, 0],
+    ['O',  x - cx,  sy, 0],
+    ['O',  x - cx, -sy, 0],
+  ];
+}
+
+function ch3clAtoms() {
+  // C–Cl 1.785 Å, C–H 1.090 Å, H–C–Cl 108.6°
+  const ch = 1.090, ang = 108.6 * Math.PI / 180;
+  const y = ch * Math.cos(ang), r = ch * Math.sin(ang);
+  const atoms = [['C', 0, 0, 0], ['Cl', 0, 1.785, 0]];
+  for (let i = 0; i < 3; i++) {
+    const th = i * 2 * Math.PI / 3;
+    atoms.push(['H', r * Math.cos(th), y, r * Math.sin(th)]);
+  }
+  return atoms;
+}
+
+function c2h4Atoms() {
+  // Planar. C=C 1.339 Å, C–H 1.087 Å, H–C=C 121.3°
+  const x = 1.339 / 2, ch = 1.087, a = 121.3 * Math.PI / 180;
+  const dx = ch * Math.cos(a), dy = ch * Math.sin(a);
+  return [
+    ['C', -x, 0, 0],
+    ['C',  x, 0, 0],
+    ['H', -x + dx,  dy, 0],
+    ['H', -x + dx, -dy, 0],
+    ['H',  x - dx,  dy, 0],
+    ['H',  x - dx, -dy, 0],
+  ];
+}
+
+function c2h6Atoms() {
+  // Staggered. C–C 1.536 Å, C–H 1.094 Å, H–C–C 111.2°
+  const x = 1.536 / 2, ch = 1.094, a = 111.2 * Math.PI / 180;
+  const along = ch * Math.cos(a), r = ch * Math.sin(a);
+  const atoms = [['C', -x, 0, 0], ['C', x, 0, 0]];
+  for (let i = 0; i < 3; i++) {
+    const th = i * 2 * Math.PI / 3;
+    atoms.push(['H', -x + along, r * Math.cos(th), r * Math.sin(th)]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const th = i * 2 * Math.PI / 3 + Math.PI / 3; // rotated 60° = staggered
+    atoms.push(['H', x - along, r * Math.cos(th), r * Math.sin(th)]);
+  }
+  return atoms;
+}
+
+const MOLECULES = {
+  H2:   { formula: 'H<sub>2</sub>',  name: 'Hydrogen',          geo: 'single bond, 0.74 Å',
+          atoms: [['H', -0.37, 0, 0], ['H', 0.37, 0, 0]], bonds: [[0, 1, 1]] },
+  O2:   { formula: 'O<sub>2</sub>',  name: 'Oxygen',            geo: 'double bond, 1.21 Å',
+          atoms: [['O', -0.604, 0, 0], ['O', 0.604, 0, 0]], bonds: [[0, 1, 2]] },
+  N2:   { formula: 'N<sub>2</sub>',  name: 'Nitrogen',          geo: 'triple bond, 1.10 Å',
+          atoms: [['N', -0.549, 0, 0], ['N', 0.549, 0, 0]], bonds: [[0, 1, 3]] },
+  Cl2:  { formula: 'Cl<sub>2</sub>', name: 'Chlorine',          geo: 'single bond, 1.99 Å',
+          atoms: [['Cl', -0.994, 0, 0], ['Cl', 0.994, 0, 0]], bonds: [[0, 1, 1]] },
+  H2O:  { formula: 'H<sub>2</sub>O', name: 'Water',             geo: 'bent, 104.5°',
+          atoms: [['O', 0, 0, 0], ['H', 0.757, -0.586, 0], ['H', -0.757, -0.586, 0]], bonds: [[0, 1, 1], [0, 2, 1]] },
+  CH4:  { formula: 'CH<sub>4</sub>', name: 'Methane',           geo: 'tetrahedral, 109.5°',
+          atoms: ch4Atoms(), bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]] },
+  CO2:  { formula: 'CO<sub>2</sub>', name: 'Carbon dioxide',    geo: 'linear, 180°',
+          atoms: [['O', -1.16, 0, 0], ['C', 0, 0, 0], ['O', 1.16, 0, 0]], bonds: [[0, 1, 2], [1, 2, 2]] },
+  NH3:  { formula: 'NH<sub>3</sub>', name: 'Ammonia',           geo: 'trigonal pyramid, 106.7°',
+          atoms: nh3Atoms(), bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]] },
+  HCl:  { formula: 'HCl',            name: 'Hydrogen chloride', geo: 'single bond, 1.27 Å',
+          atoms: [['H', -0.637, 0, 0], ['Cl', 0.637, 0, 0]], bonds: [[0, 1, 1]] },
+  NO:   { formula: 'NO',             name: 'Nitric oxide',      geo: 'bond order 2.5, 1.15 Å (drawn as double)',
+          atoms: [['N', -0.575, 0, 0], ['O', 0.575, 0, 0]], bonds: [[0, 1, 2]] },
+  H2O2: { formula: 'H<sub>2</sub>O<sub>2</sub>', name: 'Hydrogen peroxide', geo: 'open-book shape, 111.5° twist',
+          atoms: h2o2Atoms(), bonds: [[0, 1, 1], [0, 2, 1], [1, 3, 1]] },
+  NaCl: { formula: 'NaCl',           name: 'Sodium chloride',   geo: 'Na⁺Cl⁻ ion pair (gas-phase spacing 2.36 Å)',
+          atoms: [['Na', -1.18, 0, 0, '+'], ['Cl', 1.18, 0, 0, '−']], bonds: [[0, 1, 'ionic']] },
+  Na:   { formula: 'Na',             name: 'Sodium',            geo: 'metal atom (solid simplified to one atom)',
+          atoms: [['Na', 0, 0, 0]], bonds: [] },
+  C:    { formula: 'C',              name: 'Carbon',            geo: 'graphite simplified to one atom',
+          atoms: [['C', 0, 0, 0]], bonds: [] },
+  F2:   { formula: 'F<sub>2</sub>',  name: 'Fluorine',          geo: 'single bond, 1.41 Å',
+          atoms: [['F', -0.706, 0, 0], ['F', 0.706, 0, 0]], bonds: [[0, 1, 1]] },
+  HF:   { formula: 'HF',             name: 'Hydrogen fluoride', geo: 'single bond, 0.92 Å',
+          atoms: [['H', -0.4585, 0, 0], ['F', 0.4585, 0, 0]], bonds: [[0, 1, 1]] },
+  CO:   { formula: 'CO',             name: 'Carbon monoxide',   geo: 'triple bond, 1.13 Å',
+          atoms: [['C', -0.564, 0, 0], ['O', 0.564, 0, 0]], bonds: [[0, 1, 3]] },
+  O3:   { formula: 'O<sub>3</sub>',  name: 'Ozone',             geo: 'bent, 116.8° (bonds are really 1.5 each — drawn as one single, one double)',
+          atoms: o3Atoms(), bonds: [[0, 1, 2], [0, 2, 1]] },
+  NO2:  { formula: 'NO<sub>2</sub>', name: 'Nitrogen dioxide',  geo: 'bent, 134.3° (brown gas)',
+          atoms: no2Atoms(), bonds: [[0, 1, 2], [0, 2, 2]] },
+  N2O4: { formula: 'N<sub>2</sub>O<sub>4</sub>', name: 'Dinitrogen tetroxide', geo: 'flat, long weak N–N bond 1.78 Å (colourless gas)',
+          atoms: n2o4Atoms(), bonds: [[0, 1, 1], [0, 2, 2], [0, 3, 2], [1, 4, 2], [1, 5, 2]] },
+  CH3Cl:{ formula: 'CH<sub>3</sub>Cl', name: 'Chloromethane',   geo: 'tetrahedral, C–Cl 1.79 Å',
+          atoms: ch3clAtoms(), bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1]] },
+  C2H4: { formula: 'C<sub>2</sub>H<sub>4</sub>', name: 'Ethene (ethylene)', geo: 'flat, C=C double bond 1.34 Å',
+          atoms: c2h4Atoms(), bonds: [[0, 1, 2], [0, 2, 1], [0, 3, 1], [1, 4, 1], [1, 5, 1]] },
+  C2H6: { formula: 'C<sub>2</sub>H<sub>6</sub>', name: 'Ethane',  geo: 'staggered, C–C single bond 1.54 Å',
+          atoms: c2h6Atoms(), bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1], [1, 5, 1], [1, 6, 1], [1, 7, 1]] },
+};
+
+/* =====================================================================
+   DATA — reactions
+   dH: standard enthalpy change at 25 °C in kJ, for the equation as written.
+   bonds: average bond enthalpies (kJ/mol), used for the bond-energy estimate.
+   ===================================================================== */
+const REACTIONS = [
+  {
+    id: 'water',
+    name: 'Hydrogen + Oxygen → Water',
+    type: 'COMBUSTION · SYNTHESIS',
+    reactants: [{ m: 'H2', n: 2 }, { m: 'O2', n: 1 }],
+    products:  [{ m: 'H2O', n: 2 }],
+    dH: -483.6,
+    dHNote: 'Water as gas. ΔfH° of H₂O(g) = −241.8 kJ/mol.',
+    bonds: {
+      broken: [['H–H', 436, 2], ['O=O', 498, 1]],
+      formed: [['O–H', 463, 4]],
+    },
+    about: 'Two hydrogen molecules and one oxygen molecule collide. Both H–H bonds and the O=O double bond break, and each oxygen atom takes two hydrogens. The new O–H bonds are stronger than the ones that broke, so the difference comes out as heat and light.',
+    fact: 'This reaction powered the Space Shuttle main engines and still powers many rocket upper stages. The exhaust is mostly water vapour.',
+  },
+  {
+    id: 'methane',
+    name: 'Methane combustion',
+    type: 'COMBUSTION',
+    reactants: [{ m: 'CH4', n: 1 }, { m: 'O2', n: 2 }],
+    products:  [{ m: 'CO2', n: 1 }, { m: 'H2O', n: 2 }],
+    dH: -802.3,
+    dHNote: 'Water as gas (−890.3 kJ if the water condenses to liquid).',
+    bonds: {
+      broken: [['C–H', 413, 4], ['O=O', 498, 2]],
+      formed: [['C=O (in CO₂)', 799, 2], ['O–H', 463, 4]],
+    },
+    about: 'All four C–H bonds in methane and both O=O bonds break. The carbon ends up double-bonded to two oxygens as carbon dioxide, and the hydrogens pair up with the remaining oxygens as water.',
+    fact: 'Methane is the main gas in natural gas (PNG and CNG). This is the blue flame of a gas burner.',
+  },
+  {
+    id: 'ammonia',
+    name: 'Haber process (ammonia)',
+    type: 'SYNTHESIS · INDUSTRIAL',
+    reactants: [{ m: 'N2', n: 1 }, { m: 'H2', n: 3 }],
+    products:  [{ m: 'NH3', n: 2 }],
+    dH: -92.2,
+    dHNote: 'ΔfH° of NH₃(g) = −46.1 kJ/mol.',
+    bonds: {
+      broken: [['N≡N', 945, 1], ['H–H', 436, 3]],
+      formed: [['N–H', 391, 6]],
+    },
+    about: 'The N≡N triple bond is one of the strongest bonds in chemistry, which is why this reaction is very slow without help. Once it breaks, each nitrogen bonds to three hydrogens and forms pyramid-shaped ammonia.',
+    fact: 'Industry runs this over an iron catalyst at about 400–450 °C and 150–300 atmospheres. The ammonia becomes fertiliser that feeds a large share of the world.',
+  },
+  {
+    id: 'salt',
+    name: 'Sodium + Chlorine → Salt',
+    type: 'REDOX · IONIC BONDING',
+    reactants: [{ m: 'Na', n: 2 }, { m: 'Cl2', n: 1 }],
+    products:  [{ m: 'NaCl', n: 2 }],
+    dH: -822.3,
+    dHNote: 'Solid NaCl from sodium metal and chlorine gas. ΔfH° of NaCl(s) = −411.2 kJ/mol.',
+    bonds: null,
+    bondNote: 'This is not a simple swap of shared bonds. The energy comes from ionising sodium, splitting Cl₂ and, mostly, from the ions packing into a crystal lattice, so the bond-energy shortcut does not apply here.',
+    about: 'Each sodium atom hands its single outer electron (the yellow dot) to a chlorine atom. Na becomes Na⁺ and Cl becomes Cl⁻, and the opposite charges hold them together. That is an ionic bond: electrons are transferred, not shared.',
+    fact: 'Sodium metal and chlorine gas are both dangerous, but together they make table salt. Real salt is a giant cubic crystal. This app shows single Na⁺Cl⁻ pairs to keep it readable.',
+  },
+  {
+    id: 'hcl',
+    name: 'Hydrogen + Chlorine → HCl',
+    type: 'SYNTHESIS · CHAIN REACTION',
+    reactants: [{ m: 'H2', n: 1 }, { m: 'Cl2', n: 1 }],
+    products:  [{ m: 'HCl', n: 2 }],
+    dH: -184.6,
+    dHNote: 'ΔfH° of HCl(g) = −92.3 kJ/mol.',
+    bonds: {
+      broken: [['H–H', 436, 1], ['Cl–Cl', 242, 1]],
+      formed: [['H–Cl', 431, 2]],
+    },
+    about: 'The weak Cl–Cl bond splits first. A chain of quick partner swaps follows until every hydrogen is paired with a chlorine.',
+    fact: 'A hydrogen–chlorine mixture can explode in bright sunlight, because UV light splits Cl₂ and starts the chain. HCl dissolved in water is hydrochloric acid.',
+  },
+  {
+    id: 'peroxide',
+    name: 'Hydrogen peroxide breakdown',
+    type: 'DECOMPOSITION',
+    reactants: [{ m: 'H2O2', n: 2 }],
+    products:  [{ m: 'H2O', n: 2 }, { m: 'O2', n: 1 }],
+    dH: -196.0,
+    dHNote: 'H₂O₂ and water as liquids, O₂ as gas. The bond estimate below is for the gas phase.',
+    bonds: {
+      broken: [['O–O', 146, 2], ['O–H', 463, 4]],
+      formed: [['O–H', 463, 4], ['O=O', 498, 1]],
+    },
+    about: 'The weak O–O single bond in peroxide breaks. The atoms reshuffle: two oxygens end up in water and two pair up as an O=O oxygen molecule.',
+    fact: 'On its own it breaks down slowly. A catalyst such as manganese dioxide, potassium iodide or the enzyme catalase speeds it up hugely, which is the "elephant toothpaste" demo.',
+  },
+  {
+    id: 'carbon',
+    name: 'Carbon burning → CO₂',
+    type: 'COMBUSTION',
+    reactants: [{ m: 'C', n: 1 }, { m: 'O2', n: 1 }],
+    products:  [{ m: 'CO2', n: 1 }],
+    dH: -393.5,
+    dHNote: 'Carbon as graphite. ΔfH° of CO₂(g) = −393.5 kJ/mol.',
+    bonds: null,
+    bondNote: 'Carbon starts as a solid (graphite). Freeing an atom costs its sublimation energy (about 717 kJ/mol) rather than one bond, so the simple bond-energy estimate does not apply.',
+    about: 'The O=O bond breaks and the carbon atom forms two C=O double bonds, giving straight-line carbon dioxide.',
+    fact: 'This is what happens when coal or charcoal burns. With too little oxygen, carbon monoxide (CO) forms instead, which is why poorly ventilated stoves are dangerous.',
+  },
+  {
+    id: 'no',
+    name: 'Nitrogen + Oxygen → NO',
+    type: 'ENDOTHERMIC · SYNTHESIS',
+    reactants: [{ m: 'N2', n: 1 }, { m: 'O2', n: 1 }],
+    products:  [{ m: 'NO', n: 2 }],
+    dH: 180.5,
+    dHNote: 'ΔfH° of NO(g) = +90.3 kJ/mol.',
+    bonds: {
+      broken: [['N≡N', 945, 1], ['O=O', 498, 1]],
+      formed: [['N–O (order 2.5)', 631, 2]],
+    },
+    about: 'Here the bonds that break are stronger than the bonds that form, so energy has to be put in. This reaction absorbs heat instead of releasing it.',
+    fact: 'Air is mostly N₂ and O₂, but they barely react at room temperature. Lightning and very hot engines supply enough energy to make NO, a starting point for smog and acid rain.',
+  },
+  {
+    id: 'smog',
+    name: 'NO + Oxygen → NO₂ (smog)',
+    type: 'OXIDATION · AIR POLLUTION',
+    reactants: [{ m: 'NO', n: 2 }, { m: 'O2', n: 1 }],
+    products:  [{ m: 'NO2', n: 2 }],
+    dH: -114.2,
+    dHNote: 'Gas phase. ΔfH° of NO₂(g) = +33.2 kJ/mol.',
+    bonds: null,
+    bondNote: 'NO and NO₂ have "in-between" bonds (bond orders 2.5 and 1.5) that average bond tables do not cover well, so no estimate is shown.',
+    about: 'The O=O bond breaks and each NO molecule picks up an extra oxygen atom, becoming bent nitrogen dioxide.',
+    fact: 'This is the next step after the N₂ + O₂ reaction. NO from engines meets air and turns into NO₂, the brown haze in city smog.',
+  },
+  {
+    id: 'dimer',
+    name: 'NO₂ dimerisation → N₂O₄',
+    type: 'DIMERISATION · EQUILIBRIUM',
+    reactants: [{ m: 'NO2', n: 2 }],
+    products:  [{ m: 'N2O4', n: 1 }],
+    dH: -57.2,
+    dHNote: 'Gas phase. ΔfH° of N₂O₄(g) = +9.2 kJ/mol.',
+    bonds: null,
+    bondNote: 'Nothing breaks here: two NO₂ molecules join through one new N–N bond. That bond is so weak (about 57 kJ/mol) that it is a good example of how ΔH directly measures one bond.',
+    about: 'Each NO₂ has an unpaired electron on its nitrogen. Two molecules pair those electrons to form a single N–N bond. All the N–O bonds stay as they are.',
+    fact: 'Cool a sealed tube of brown NO₂ and it fades to colourless N₂O₄; warm it and the brown comes back. It is a classic demo of a reversible reaction.',
+  },
+  {
+    id: 'ozone',
+    name: 'Oxygen → Ozone',
+    type: 'ENDOTHERMIC · ATMOSPHERE',
+    reactants: [{ m: 'O2', n: 3 }],
+    products:  [{ m: 'O3', n: 2 }],
+    dH: 285.4,
+    dHNote: 'Gas phase. ΔfH° of O₃(g) = +142.7 kJ/mol.',
+    bonds: {
+      broken: [['O=O', 498, 3]],
+      formed: [['O–O (order 1.5, in O₃)', 302, 4]],
+    },
+    about: 'Three O=O bonds break and the six oxygen atoms regroup into two bent ozone molecules. Ozone\'s bonds are weaker than O=O, so energy has to be put in.',
+    fact: 'High in the stratosphere, UV sunlight supplies that energy. The ozone layer then absorbs most harmful UV-B light before it reaches the ground.',
+  },
+  {
+    id: 'co',
+    name: 'Carbon monoxide burning',
+    type: 'COMBUSTION',
+    reactants: [{ m: 'CO', n: 2 }, { m: 'O2', n: 1 }],
+    products:  [{ m: 'CO2', n: 2 }],
+    dH: -566.0,
+    dHNote: 'Gas phase. ΔfH° of CO(g) = −110.5 kJ/mol.',
+    bonds: {
+      broken: [['C≡O', 1072, 2], ['O=O', 498, 1]],
+      formed: [['C=O (in CO₂)', 799, 4]],
+    },
+    about: 'The C≡O triple bond in carbon monoxide is the strongest bond between two different atoms. Even so, it opens up to a double bond as each carbon picks up a second oxygen.',
+    fact: 'This is the blue flame at the top of a coal or charcoal fire. Car catalytic converters use this reaction to turn poisonous CO into CO₂.',
+  },
+  {
+    id: 'hf',
+    name: 'Hydrogen + Fluorine → HF',
+    type: 'SYNTHESIS · VERY VIOLENT',
+    reactants: [{ m: 'H2', n: 1 }, { m: 'F2', n: 1 }],
+    products:  [{ m: 'HF', n: 2 }],
+    dH: -542.2,
+    dHNote: 'Gas phase. ΔfH° of HF(g) = −271.1 kJ/mol.',
+    bonds: {
+      broken: [['H–H', 436, 1], ['F–F', 158, 1]],
+      formed: [['H–F', 568, 2]],
+    },
+    about: 'The F–F bond is unusually weak and the H–F bond is very strong. Easy to break and hugely rewarding to form makes this one of the most violent reactions there is.',
+    fact: 'Hydrogen and fluorine react explosively even in the dark and at very low temperatures. Compare it with the much gentler hydrogen + chlorine reaction.',
+  },
+  {
+    id: 'ethene',
+    name: 'Ethene + Hydrogen → Ethane',
+    type: 'HYDROGENATION · ORGANIC',
+    reactants: [{ m: 'C2H4', n: 1 }, { m: 'H2', n: 1 }],
+    products:  [{ m: 'C2H6', n: 1 }],
+    dH: -136.4,
+    dHNote: 'Gas phase. ΔfH°: C₂H₄ +52.4, C₂H₆ −84.0 kJ/mol.',
+    bonds: {
+      broken: [['C=C', 614, 1], ['H–H', 436, 1]],
+      formed: [['C–C', 348, 1], ['C–H', 413, 2]],
+    },
+    about: 'The C=C double bond opens up to a single bond, freeing one bond on each carbon. Those grab the two hydrogen atoms. The flat ethene molecule becomes 3D ethane.',
+    fact: 'Run over a nickel or platinum catalyst, this kind of reaction turns liquid vegetable oils into solid fats such as vanaspati and margarine.',
+  },
+  {
+    id: 'chlorination',
+    name: 'Methane + Chlorine → CH₃Cl',
+    type: 'SUBSTITUTION · FREE RADICAL',
+    reactants: [{ m: 'CH4', n: 1 }, { m: 'Cl2', n: 1 }],
+    products:  [{ m: 'CH3Cl', n: 1 }, { m: 'HCl', n: 1 }],
+    dH: -99.4,
+    dHNote: 'Gas phase. ΔfH° of CH₃Cl(g) ≈ −82 kJ/mol (sources differ by about 2 kJ).',
+    bonds: {
+      broken: [['C–H', 413, 1], ['Cl–Cl', 242, 1]],
+      formed: [['C–Cl', 328, 1], ['H–Cl', 431, 1]],
+    },
+    about: 'One chlorine atom swaps in for one hydrogen. Only one C–H bond and the Cl–Cl bond break; the other three C–H bonds stay intact.',
+    fact: 'It needs UV light to split Cl₂ and start a chain reaction. With more chlorine it keeps going: CH₂Cl₂, CHCl₃ (chloroform) and CCl₄.',
+  },
+];
+
+/* =====================================================================
+   Mechanisms — how each kind of reaction plays out on screen
+   window:   part of the timeline (0–1) where bonds break and form
+   mode:     'stepwise' = bonds break first, then new ones form
+             'chain'    = one break, then break/form alternate (radical chain)
+   travel:   how long a freed fragment takes to reach its new partner (relative units)
+   depart:   how far products fly apart; departEase 'out' = explosive, 'inout' = gentle
+   ===================================================================== */
+const MECHS = {
+  combustion: {
+    title: 'Combustion — fast and hot',
+    desc: 'Molecules slam together at speed. Bonds break almost at once, the new, stronger bonds snap shut with a burst of heat and light, and the hot products fly apart still vibrating.',
+    window: [0.22, 0.50], mode: 'stepwise', travel: 1.0, gapB: 0.45, gapF: 0.55,
+    approachEase: 'in', depart: 3.4, departEase: 'out', heat: true,
+  },
+  chain: {
+    title: 'Radical chain reaction',
+    desc: 'The weakest bond splits first, leaving atoms with an unpaired electron (white dots) — radicals. Each radical grabs a partner and frees another radical, so bonds break and form one step at a time.',
+    window: [0.24, 0.80], mode: 'chain', travel: 0.8, gapB: 1, gapF: 1,
+    depart: 2.6, departEase: 'out', radicals: true,
+  },
+  catalytic: {
+    title: 'Surface catalysis',
+    desc: 'Molecules land on a metal surface. The surface weakens their bonds so they break while stuck to it, the atoms recombine on the surface, and the products lift off. The catalyst is not used up.',
+    window: [0.27, 0.82], mode: 'stepwise', travel: 1.3, gapB: 1, gapF: 1,
+    depart: 1.6, departEase: 'inout', surface: true,
+  },
+  ionic: {
+    title: 'Electron transfer — the "harpoon"',
+    desc: 'Sodium throws its outer electron to chlorine from a distance. The Cl–Cl bond then falls apart, and the opposite charges pull the ions together faster and faster until they lock.',
+    window: [0.24, 0.80], mode: 'stepwise', travel: 1.6, gapB: 1, gapF: 0.7,
+    depart: 2.2, departEase: 'out', electrons: true,
+  },
+  endothermic: {
+    title: 'Energy-driven (endothermic)',
+    desc: 'Nothing happens until outside energy arrives. Each strong bond has to be shaken apart, and the products form slowly and drift away calm, because energy went in instead of out.',
+    window: [0.30, 0.84], mode: 'stepwise', travel: 1.4, gapB: 1.3, gapF: 1,
+    depart: 1.7, departEase: 'inout', radicals: true,
+  },
+  gentle: {
+    title: 'Step-by-step reaction',
+    desc: 'A milder reaction: bonds break one after another and the freed atoms join their new partners without much drama. Some energy is released, so the products leave with a little extra jiggle.',
+    window: [0.25, 0.78], mode: 'stepwise', travel: 1.2, gapB: 1, gapF: 1,
+    depart: 2.2, departEase: 'inout',
+  },
+  dimer: {
+    title: 'Radical pairing',
+    desc: 'Each NO₂ already carries an unpaired electron on its nitrogen (white dot). When two meet, the lone electrons pair up into one N–N bond. Nothing has to break first.',
+    window: [0.34, 0.60], mode: 'stepwise', travel: 1, gapB: 1, gapF: 1,
+    depart: 1.4, departEase: 'inout', radicals: true, initialRadicals: ['N'],
+  },
+};
+
+// Which mechanism each reaction uses (forward direction)
+const REACTION_MECH = {
+  water:        { mech: 'combustion' },
+  methane:      { mech: 'combustion' },
+  carbon:       { mech: 'combustion' },
+  co:           { mech: 'combustion' },
+  ammonia:      { mech: 'catalytic', catalyst: 'Fe' },
+  ethene:       { mech: 'catalytic', catalyst: 'Ni' },
+  peroxide:     { mech: 'catalytic', catalyst: 'MnO2' },
+  salt:         { mech: 'ionic' },
+  hcl:          { mech: 'chain', light: 'uv' },
+  chlorination: { mech: 'chain', light: 'uv' },
+  hf:           { mech: 'chain', heat: true },
+  no:           { mech: 'endothermic', light: 'lightning' },
+  ozone:        { mech: 'endothermic', light: 'uv' },
+  smog:         { mech: 'gentle' },
+  dimer:        { mech: 'dimer' },
+};
+
+const CATALYSTS = {
+  Fe:   { name: 'IRON (Fe) CATALYST SURFACE', color: 0x6b6f78 },
+  Ni:   { name: 'NICKEL (Ni) CATALYST SURFACE', color: 0x8c948a },
+  MnO2: { name: 'MnO₂ CATALYST SURFACE', color: 0x5f5763 },
+};
+
+// Atomic masses (u) — heavier atoms move less and vibrate slower
+const MASS = { H: 1.008, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Na: 22.990, Cl: 35.45 };
+
+// Bond energies (kJ/mol) used only to decide which bond breaks first (weakest first)
+const BOND_TABLE = [
+  ['H', 'H', 1, 436], ['O', 'O', 1, 146], ['O', 'O', 2, 498], ['N', 'N', 1, 160], ['N', 'N', 3, 945],
+  ['C', 'H', 1, 413], ['O', 'H', 1, 463], ['N', 'H', 1, 391], ['Cl', 'Cl', 1, 242], ['H', 'Cl', 1, 431],
+  ['F', 'F', 1, 158], ['H', 'F', 1, 568], ['C', 'O', 2, 799], ['C', 'O', 3, 1072], ['C', 'C', 2, 614],
+  ['C', 'C', 1, 348], ['C', 'Cl', 1, 328], ['N', 'O', 2, 607], ['N', 'O', 1, 201], ['Na', 'Cl', 'ionic', 400],
+];
+function bondEnergy(a, b, o) {
+  const row = BOND_TABLE.find(r => r[2] === o && ((r[0] === a && r[1] === b) || (r[0] === b && r[1] === a)));
+  return row ? row[3] : 350 * (o === 'ionic' ? 1 : o);
+}
+const orderNum = o => (o === 'ionic' ? 1 : o);
+
+const DURATION = 10;   // seconds for one run at 1×
+const SPREAD = 2.4;    // how far apart molecules start, relative to the collision layout
+const END_HOLD = 1.4;  // seconds to hold on the products before looping
+const VIB = 30;        // base vibration frequency (cycles per full timeline)
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = x => { x = clamp01(x); return x * x * (3 - 2 * x); };
+const lerp = (a, b, u) => a + (b - a) * u;
+const seeded = i => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+
+function sideHTML(list) {
+  return list
+    .map(({ m, n }) => (n > 1 ? `<b class="coef">${n}</b>` : '') + MOLECULES[m].formula)
+    .join(' <span class="plus">+</span> ');
+}
+
+function formatDH(v) {
+  return `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} kJ`;
+}
+
+/* =====================================================================
+   Three.js setup
+   ===================================================================== */
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
+labelRenderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070a);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+camera.position.set(0, 2, 14);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 3;
+controls.maxDistance = 60;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.35;
+
+const hemiLight = new THREE.HemisphereLight(0xdfe8ff, 0x1a1012, 0.9);
+scene.add(hemiLight);
+// Orange glow light used for combustion heat bursts
+const heatLight = new THREE.PointLight(0xff8a3d, 0, 0, 2);
+scene.add(heatLight);
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+keyLight.position.set(5, 8, 6);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0xff5a5a, 0.6);
+rimLight.position.set(-6, -2, -5);
+scene.add(rimLight);
+
+// Faint starfield
+{
+  const n = 1400;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const u = seeded(i * 3 + 1) * 2 - 1;
+    const th = seeded(i * 3 + 2) * Math.PI * 2;
+    const r = 60 + seeded(i * 3 + 3) * 60;
+    const s = Math.sqrt(1 - u * u);
+    pos[i * 3] = r * s * Math.cos(th);
+    pos[i * 3 + 1] = r * u;
+    pos[i * 3 + 2] = r * s * Math.sin(th);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8890a0, size: 0.18, sizeAttenuation: true, transparent: true, opacity: 0.55 })));
+}
+
+const world = new THREE.Group();
+scene.add(world);
+
+// Shared geometries
+const SPHERE_GEO = new THREE.SphereGeometry(1, 32, 20);
+const BOND_GEO = new THREE.CylinderGeometry(1, 1, 1, 14, 1);
+const FLASH_GEO = new THREE.SphereGeometry(1, 16, 12);
+
+const BOND_BASE = new THREE.Color(0xc4ccd8);
+const BOND_HOT = new THREE.Color(0xff6a2b);
+const BOND_NEW = new THREE.Color(0x37e6ff);
+const IONIC_COLOR = new THREE.Color(0xffd34d);
+
+/* =====================================================================
+   Building a reaction scene
+   ===================================================================== */
+function prepMolecule(key) {
+  const def = MOLECULES[key];
+  const pts = def.atoms.map(a => new THREE.Vector3(a[1], a[2], a[3]));
+  const c = new THREE.Vector3();
+  pts.forEach(p => c.add(p));
+  c.divideScalar(pts.length);
+  pts.forEach(p => p.sub(c));
+  let radius = 0;
+  pts.forEach((p, i) => { radius = Math.max(radius, p.length() + ELEMENTS[def.atoms[i][0]].r); });
+  return { key, def, pts, radius };
+}
+
+// Place molecules on a ring so neighbours almost touch (the "collision" layout)
+function layoutSide(list, angleOffset, seedBase) {
+  const mols = [];
+  list.forEach(({ m, n }) => { for (let i = 0; i < n; i++) mols.push(prepMolecule(m)); });
+  const n = mols.length;
+  const maxR = Math.max(...mols.map(m => m.radius));
+  const ringR = n === 1 ? 0 : (maxR + 0.3) / Math.sin(Math.PI / n);
+  const zAxis = new THREE.Vector3(0, 0, 1);
+
+  mols.forEach((mol, i) => {
+    const th = angleOffset + i * 2 * Math.PI / n;
+    mol.centre = new THREE.Vector3(Math.cos(th) * ringR, Math.sin(th) * ringR, 0);
+    const q = new THREE.Quaternion().setFromAxisAngle(zAxis, th + Math.PI / 2);
+    mol.local = mol.pts.map(p => p.clone().applyQuaternion(q));
+    mol.tumbleAxis = new THREE.Vector3(
+      seeded(seedBase * 100 + i * 3) - 0.5,
+      seeded(seedBase * 100 + i * 3 + 1) - 0.5,
+      seeded(seedBase * 100 + i * 3 + 2) - 0.5
+    ).normalize();
+  });
+  return mols;
+}
+
+function flattenAtoms(mols) {
+  const out = [];
+  mols.forEach((mol, mi) => {
+    mol.def.atoms.forEach((a, ai) => {
+      out.push({
+        el: a[0],
+        q: a[4] || '',
+        mol,
+        molIndex: mi,
+        local: mol.local[ai],
+        pos: mol.centre.clone().add(mol.local[ai]),
+      });
+    });
+  });
+  return out;
+}
+
+// Match each reactant atom to a product atom of the same element (greedy, shortest moves first)
+function assignAtoms(RA, PA) {
+  const pairs = [];
+  RA.forEach((a, i) => PA.forEach((b, j) => {
+    if (a.el === b.el) pairs.push([a.pos.distanceToSquared(b.pos), i, j]);
+  }));
+  pairs.sort((x, y) => x[0] - y[0]);
+  const map = new Array(RA.length).fill(-1);
+  const used = new Array(PA.length).fill(false);
+  let cost = 0;
+  for (const [d, i, j] of pairs) {
+    if (map[i] < 0 && !used[j]) { map[i] = j; used[j] = true; cost += d; }
+  }
+  return { map, cost };
+}
+
+function bondKey(i, j, order) {
+  return `${Math.min(i, j)}-${Math.max(i, j)}-${order}`;
+}
+
+// All bonds of a side, using that side's global atom indices
+function bondsOf(mols) {
+  const out = [];
+  let off = 0;
+  mols.forEach(m => {
+    m.def.bonds.forEach(([a, b, o]) => out.push([off + a, off + b, o]));
+    off += m.def.atoms.length;
+  });
+  return out;
+}
+
+// Lower is better: total travel distance, minus a bonus for every bond that survives unchanged
+const KEEP_BONUS = 4;
+function mappingScore(RA, PA, map, rBonds, pKeys) {
+  let s = 0;
+  for (let i = 0; i < RA.length; i++) s += RA[i].pos.distanceToSquared(PA[map[i]].pos);
+  for (const [a, b, o] of rBonds) {
+    if (pKeys.has(bondKey(map[a], map[b], o))) s -= KEEP_BONUS;
+  }
+  return s;
+}
+
+// Swap same-element atoms while it improves the score (so e.g. NO₂ keeps its own oxygens)
+function improveMapping(RA, PA, startMap, rBonds, pKeys) {
+  const map = startMap.slice();
+  let score = mappingScore(RA, PA, map, rBonds, pKeys);
+  for (let pass = 0; pass < 12; pass++) {
+    let improved = false;
+    for (let i = 0; i < map.length; i++) {
+      for (let k = i + 1; k < map.length; k++) {
+        if (RA[i].el !== RA[k].el) continue;
+        [map[i], map[k]] = [map[k], map[i]];
+        const ns = mappingScore(RA, PA, map, rBonds, pKeys);
+        if (ns < score - 1e-9) { score = ns; improved = true; }
+        else { [map[i], map[k]] = [map[k], map[i]]; }
+      }
+    }
+    if (!improved) break;
+  }
+  return { map, cost: score };
+}
+
+let current = null;
+
+function clearWorld() {
+  // Remove one by one so CSS2D labels get their "removed" event and leave the DOM
+  while (world.children.length) {
+    const child = world.children[0];
+    child.traverse(o => {
+      if (o.material) o.material.dispose();
+      if (o.geometry && o.userData.ownGeometry) o.geometry.dispose();
+    });
+    world.remove(child);
+  }
+}
+
+function resolveMech(rx, reversed, dH) {
+  const spec = REACTION_MECH[rx.id] || { mech: 'gentle' };
+  let key = spec.mech;
+  let light = spec.light || null;
+  let heat = !!spec.heat;
+  if (reversed) {
+    heat = false;
+    if (dH > 0) {
+      // Reverse of an energy-releasing reaction: energy has to go in
+      if (!['catalytic', 'ionic', 'chain', 'dimer'].includes(key)) key = 'endothermic';
+      if (!light || key !== 'chain') light = 'heat';
+    } else {
+      if (key === 'endothermic') key = 'gentle';
+      light = null;
+    }
+  }
+  const base = MECHS[key];
+  return {
+    ...base,
+    key,
+    light,
+    heat: heat || !!base.heat,
+    catalyst: spec.catalyst ? CATALYSTS[spec.catalyst] : null,
+    initialRadicals: reversed ? [] : (base.initialRadicals || []),
+  };
+}
+
+function unionFind(n) {
+  const p = [...Array(n).keys()];
+  const find = x => (p[x] === x ? x : (p[x] = find(p[x])));
+  return { find, union: (a, b) => { p[find(a)] = find(b); } };
+}
+
+/* Decide when each bond breaks and forms, in abstract units (.u).
+   Rules: weakest bond breaks first; a new bond can only form once both of its
+   atoms' fragments are free, plus travel time. */
+function scheduleEvents(compOf, brk, frm, mech) {
+  const byE = brk.slice().sort((x, y) => x.E - y.E);
+  const compBreaks = new Map();
+  const touch = (c, b) => { if (!compBreaks.has(c)) compBreaks.set(c, []); compBreaks.get(c).push(b); };
+  brk.forEach(b => {
+    touch(compOf[b.a], b);
+    if (compOf[b.b] !== compOf[b.a]) touch(compOf[b.b], b);
+  });
+  const avail = c => {
+    const list = compBreaks.get(c);
+    if (!list) return 0;
+    let m = 0;
+    for (const b of list) { if (b.u == null) return null; m = Math.max(m, b.u); }
+    return m;
+  };
+  const readyOf = f => {
+    const x = avail(compOf[f.a]), y = avail(compOf[f.b]);
+    return (x == null || y == null) ? null : Math.max(x, y) + mech.travel;
+  };
+
+  if (mech.mode === 'chain' && byE.length) {
+    // Initiation, then propagation steps
+    let T = 0, bi = 0, lastF = -Infinity, guard = 0;
+    byE[bi++].u = 0;
+    const pending = frm.slice();
+    while ((pending.length || bi < byE.length) && guard++ < 200) {
+      const cand = pending.map(f => [f, readyOf(f)]).filter(([, r]) => r != null).sort((p, q) => p[1] - q[1]);
+      if (cand.length) {
+        const [f, r] = cand[0];
+        f.u = Math.max(r, lastF + mech.gapF * 0.6);
+        lastF = T = f.u;
+        pending.splice(pending.indexOf(f), 1);
+        if (bi < byE.length) byE[bi++].u = T - 0.15; // next bond goes as this one forms
+      } else if (bi < byE.length) {
+        T += mech.gapB;
+        byE[bi++].u = T;
+      } else {
+        break;
+      }
+    }
+    pending.forEach(f => { f.u = (lastF = lastF + mech.gapF); });
+  } else {
+    byE.forEach((b, i) => { b.u = i * mech.gapB; });
+    const order = frm.map(f => [f, readyOf(f) ?? mech.travel]).sort((p, q) => p[1] - q[1]);
+    let lastF = -Infinity;
+    order.forEach(([f, r]) => { f.u = Math.max(r, lastF + mech.gapF); lastF = f.u; });
+  }
+}
+
+function makeBondGroup(order) {
+  const group = new THREE.Group();
+  const ionic = order === 'ionic';
+  const mat = new THREE.MeshStandardMaterial({
+    color: ionic ? IONIC_COLOR.clone() : BOND_BASE.clone(),
+    roughness: 0.4,
+    metalness: 0.1,
+    emissive: new THREE.Color(0, 0, 0),
+    transparent: ionic,
+    opacity: ionic ? 0.45 : 1,
+  });
+  let layout;
+  if (ionic) layout = [[0, 0.05]];
+  else if (order === 3) layout = [[-0.13, 0.05], [0, 0.05], [0.13, 0.05]];
+  else if (order === 2) layout = [[-0.09, 0.06], [0.09, 0.06]];
+  else layout = [[0, 0.09]];
+
+  const meshes = layout.map(([off, r]) => {
+    const m = new THREE.Mesh(BOND_GEO, mat);
+    m.position.x = off;
+    m.userData.r = r;
+    group.add(m);
+    return m;
+  });
+  world.add(group);
+  return { group, mat, meshes, ionic };
+}
+
+// Soft round glow texture shared by every flash, spark and photon
+const GLOW_TEX = (() => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.2, 'rgba(255,255,255,0.75)');
+  gr.addColorStop(0.5, 'rgba(255,255,255,0.18)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+})();
+
+function makeGlow(color) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: GLOW_TEX, color, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  sprite.visible = false;
+  world.add(sprite);
+  return sprite;
+}
+
+function makeSparks(count, color) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    color, size: 0.35, map: GLOW_TEX, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  pts.userData.ownGeometry = true;
+  pts.visible = false;
+  pts.frustumCulled = false;
+  world.add(pts);
+  const dirs = [];
+  for (let i = 0; i < count; i++) {
+    const u = seeded(i * 7 + count) * 2 - 1;
+    const th = seeded(i * 11 + 3) * Math.PI * 2;
+    const s = Math.sqrt(1 - u * u);
+    dirs.push(new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th)).multiplyScalar(0.6 + 0.8 * seeded(i * 5 + 1)));
+  }
+  return { pts, dirs };
+}
+
+function makeBolt() {
+  const n = 14;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 1 }));
+  line.userData.ownGeometry = true;
+  line.visible = false;
+  line.frustumCulled = false;
+  world.add(line);
+  return { line, n };
+}
+
+function buildSurface(cat, zS, half) {
+  const spacing = 1.05;
+  const nSide = Math.ceil((half * 2) / spacing) + 1;
+  const count = nSide * nSide;
+  const mesh = new THREE.InstancedMesh(
+    SPHERE_GEO,
+    new THREE.MeshStandardMaterial({ color: cat.color, roughness: 0.45, metalness: 0.6 }),
+    count
+  );
+  const m = new THREE.Matrix4();
+  let k = 0;
+  for (let i = 0; i < nSide; i++) {
+    for (let j = 0; j < nSide; j++) {
+      const x = -half + i * spacing + (j % 2) * spacing / 2;
+      const y = -half + j * spacing * 0.866;
+      m.compose(new THREE.Vector3(x, y, zS), new THREE.Quaternion(), new THREE.Vector3(0.5, 0.5, 0.5));
+      mesh.setMatrixAt(k++, m);
+    }
+  }
+  world.add(mesh);
+
+  const div = document.createElement('div');
+  div.className = 'atom-label';
+  div.style.color = '#9aa3b1';
+  div.style.fontSize = '10px';
+  div.style.letterSpacing = '0.15em';
+  div.textContent = cat.name;
+  const label = new CSS2DObject(div);
+  label.position.set(0, -half * 0.85, zS + 0.6);
+  world.add(label);
+}
+
+function buildReaction(rx, reversed) {
+  clearWorld();
+
+  const leftList = reversed ? rx.products : rx.reactants;
+  const rightList = reversed ? rx.reactants : rx.products;
+  const dH = reversed ? -rx.dH : rx.dH;
+  const mech = resolveMech(rx, reversed, dH);
+
+  const R = layoutSide(leftList, 0, 1);
+  const RA = flattenAtoms(R);
+
+  // Try several product orientations; keep the one where atoms travel least and unchanged bonds survive
+  const rBondsIdx = bondsOf(R);
+  let best = null;
+  for (let k = 0; k < 24; k++) {
+    const P = layoutSide(rightList, k * Math.PI / 12, 2);
+    const PA = flattenAtoms(P);
+    const pKeys = new Set(bondsOf(P).map(([a, b, o]) => bondKey(a, b, o)));
+    const greedy = assignAtoms(RA, PA);
+    const res = improveMapping(RA, PA, greedy.map, rBondsIdx, pKeys);
+    if (!best || res.cost < best.cost) best = { P, PA, ...res };
+  }
+  const { P, PA, map } = best;
+
+  // ---------- Atoms ----------
+  const atoms = RA.map((ra, i) => {
+    const pa = PA[map[i]];
+    const el = ELEMENTS[ra.el];
+    const mesh = new THREE.Mesh(
+      SPHERE_GEO,
+      new THREE.MeshStandardMaterial({ color: el.color, roughness: 0.32, metalness: 0.08, emissive: new THREE.Color(0, 0, 0) })
+    );
+    mesh.scale.setScalar(el.r);
+    world.add(mesh);
+
+    const div = document.createElement('div');
+    div.className = 'atom-label';
+    const label = new CSS2DObject(div);
+    world.add(label);
+
+    return {
+      index: i,
+      el: ra.el,
+      mass: MASS[ra.el],
+      r: el.r,
+      qR: ra.q,
+      qP: pa.q,
+      chargeT: 0.5,
+      rMol: ra.mol, rLocal: ra.local,
+      pMol: pa.mol, pLocal: pa.local,
+      arc: (i % 2 ? 1 : -1) * (0.35 + 0.3 * seeded(i + 7)),
+      phase: seeded(i + 31) * Math.PI * 2,
+      breaks: [],   // breaking bonds this atom is in
+      forms: [],    // forming bonds this atom is in
+      mesh, label, div,
+      lastText: '',
+      pos: new THREE.Vector3(),
+      radicalInit: mech.initialRadicals.includes(ra.el) ? 1 : 0,
+      dot: null,
+    };
+  });
+
+  const prodToAtom = [];
+  map.forEach((j, i) => { prodToAtom[j] = i; });
+
+  const rBondsRaw = rBondsIdx;
+  const pBondsRaw = bondsOf(P).map(([a, b, o]) => [prodToAtom[a], prodToAtom[b], o]);
+
+  const pKeys = new Set(pBondsRaw.map(([a, b, o]) => bondKey(a, b, o)));
+  const rKeys = new Set(rBondsRaw.map(([a, b, o]) => bondKey(a, b, o)));
+  const kept = rBondsRaw.filter(b => pKeys.has(bondKey(...b)));
+  const breaking = rBondsRaw.filter(b => !pKeys.has(bondKey(...b)));
+  const forming = pBondsRaw.filter(b => !rKeys.has(bondKey(...b)));
+
+  // Fragments that move as one piece = atoms joined by bonds that never change
+  const uf = unionFind(atoms.length);
+  kept.forEach(([a, b]) => uf.union(a, b));
+  const compOf = atoms.map((_, i) => uf.find(i));
+
+  // ---------- Schedule ----------
+  const vibOmega = (a, b, o) => {
+    const mu = (MASS[a] * MASS[b]) / (MASS[a] + MASS[b]);
+    return 2 * Math.PI * VIB * Math.sqrt(orderNum(o) / mu);
+  };
+  const brk = breaking.map(([a, b, o]) => ({
+    a, b, o, E: bondEnergy(atoms[a].el, atoms[b].el, o),
+    L: atoms[a].rLocal.distanceTo(atoms[b].rLocal),
+    omega: vibOmega(atoms[a].el, atoms[b].el, o),
+  }));
+  const frm = forming.map(([a, b, o]) => ({
+    a, b, o, E: bondEnergy(atoms[a].el, atoms[b].el, o),
+    L: atoms[a].pLocal.distanceTo(atoms[b].pLocal),
+    omega: vibOmega(atoms[a].el, atoms[b].el, o),
+  }));
+  scheduleEvents(compOf, brk, frm, mech);
+
+  // Electron transfers (ionic): before the anion's bond breaks, or after ionic bonds break in reverse
+  const eRaw = [];
+  if (mech.electrons || frm.some(f => f.o === 'ionic') || brk.some(b => b.o === 'ionic')) {
+    let k = 0;
+    frm.filter(f => f.o === 'ionic').forEach(f => {
+      const cation = atoms[f.a].qP === '+' ? f.a : f.b;
+      const anion = cation === f.a ? f.b : f.a;
+      const anionBreaks = brk.filter(b => b.a === anion || b.b === anion).map(b => b.u);
+      const base = anionBreaks.length ? Math.min(...anionBreaks) : f.u - 0.6;
+      eRaw.push({ from: cation, to: anion, u: base - 0.45 + 0.2 * k++ });
+    });
+    brk.filter(b => b.o === 'ionic').forEach(b => {
+      const cation = atoms[b.a].qR === '+' ? b.a : b.b;
+      const anion = cation === b.a ? b.b : b.a;
+      eRaw.push({ from: anion, to: cation, u: b.u + 0.35 });
+    });
+  }
+
+  // Map abstract units onto this mechanism's part of the timeline
+  const allU = [...brk.map(b => b.u), ...frm.map(f => f.u), ...eRaw.map(e => e.u)];
+  const uMin = Math.min(...allU), uMax = Math.max(...allU);
+  const [w0, w1] = mech.window;
+  const toT = u => (uMax - uMin < 1e-6 ? (w0 + w1) / 2 : w0 + (u - uMin) / (uMax - uMin) * (w1 - w0));
+  brk.forEach(b => { b.t = toT(b.u); });
+  frm.forEach(f => { f.t = toT(f.u); });
+  eRaw.forEach(e => { e.t = toT(e.u); });
+
+  const tContact = w0 - 0.04;
+  const allT = [...brk.map(b => b.t), ...frm.map(f => f.t), ...eRaw.map(e => e.t)];
+  const lastEvent = Math.max(...allT);
+  const tDepart = Math.min(0.93, lastEvent + 0.05);
+
+  // Warm-up (stretching) window before each break
+  brk.forEach(b => { b.ws = Math.max(tContact - 0.06, b.t - 0.11); });
+
+  // Charges switch when the electron arrives
+  eRaw.forEach(e => { atoms[e.from].chargeT = e.t; atoms[e.to].chargeT = e.t; });
+
+  // Attach bond events to atoms
+  brk.forEach(b => { atoms[b.a].breaks.push(b); atoms[b.b].breaks.push(b); });
+  frm.forEach(f => { atoms[f.a].forms.push(f); atoms[f.b].forms.push(f); });
+
+  // When each fragment is free to move, and when it arrives
+  const comps = new Map();
+  atoms.forEach((a, i) => {
+    const c = compOf[i];
+    if (!comps.has(c)) comps.set(c, { tFree: tContact, tBound: Infinity, hasBreak: false, hasForm: false });
+    const C = comps.get(c);
+    a.breaks.forEach(b => { C.tFree = C.hasBreak ? Math.max(C.tFree, b.t) : b.t; C.hasBreak = true; });
+    a.forms.forEach(f => { C.tBound = Math.min(C.tBound, f.t); C.hasForm = true; });
+  });
+  comps.forEach(C => {
+    if (!C.hasForm) C.tBound = tDepart;
+    if (C.tBound < C.tFree + 0.03) C.tBound = C.tFree + 0.03;
+  });
+  atoms.forEach((a, i) => { a.comp = comps.get(compOf[i]); });
+
+  // ---------- Visual objects ----------
+  const hv = dH < 0 ? Math.min(0.14, Math.max(0.03, Math.abs(dH) / Math.max(1, frm.length) / 1200)) : 0.015;
+
+  const bonds = [];
+  kept.forEach(([a, b, o]) => bonds.push({ a, b, o, kind: 'kept', ...makeBondGroup(o) }));
+  brk.forEach(b => bonds.push(Object.assign(b, { kind: 'break', flash: makeGlow(0xff7a2b) }, makeBondGroup(b.o))));
+  frm.forEach(f => {
+    const extra = { kind: 'form', flash: makeGlow(f.o === 'ionic' ? 0xffd34d : 0x37e6ff) };
+    if (mech.heat) {
+      extra.burst = makeGlow(0xff9a3d);
+      extra.sparks = makeSparks(16, 0xffc070);
+    }
+    bonds.push(Object.assign(f, extra, makeBondGroup(f.o)));
+  });
+
+  const electrons = eRaw.map(e => {
+    const mesh = new THREE.Mesh(SPHERE_GEO, new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+    mesh.scale.setScalar(0.09);
+    mesh.visible = false;
+    world.add(mesh);
+    return { ...e, mesh, glow: makeGlow(0xffd34d) };
+  });
+
+  if (mech.radicals) {
+    atoms.forEach(a => {
+      const dot = new THREE.Mesh(SPHERE_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      dot.scale.setScalar(0.07);
+      dot.visible = false;
+      world.add(dot);
+      a.dot = dot;
+      a.dotGlow = makeGlow(0xbfe9ff);
+    });
+  }
+
+  // Energy coming in from outside (light, lightning or heat)
+  const inputs = [];
+  if (mech.light) {
+    const sorted = brk.slice().sort((x, y) => x.t - y.t);
+    const targets = mech.key === 'chain' ? sorted.slice(0, 1) : sorted;
+    targets.forEach((b, i) => {
+      const dir = new THREE.Vector3(seeded(i + 3) - 0.5, 0.7 + seeded(i + 9) * 0.5, seeded(i + 5) - 0.5).normalize();
+      if (mech.light === 'uv') {
+        inputs.push({ kind: 'uv', bond: b, dir, photon: makeGlow(0xb784ff), core: makeGlow(0xffffff) });
+      } else if (mech.light === 'lightning') {
+        inputs.push({ kind: 'bolt', bond: b, dir, bolt: makeBolt(), strike: makeGlow(0xdff0ff) });
+      } else {
+        const parts = [];
+        for (let k = 0; k < 7; k++) {
+          const u = seeded(k * 3 + i) * 2 - 1, th = seeded(k * 5 + i + 1) * Math.PI * 2, s = Math.sqrt(1 - u * u);
+          parts.push({ dir: new THREE.Vector3(s * Math.cos(th), u, s * Math.sin(th)), mesh: makeGlow(0xff7a2b) });
+        }
+        inputs.push({ kind: 'heat', bond: b, parts });
+      }
+    });
+  }
+
+  // Catalyst surface: tilt the scene so the surface reads as a floor
+  world.rotation.set(0, 0, 0);
+  let zS = 0;
+  if (mech.surface && mech.catalyst) {
+    let minZ = 0, half = 0;
+    [...R, ...P].forEach(m => m.local.forEach((p, i) => {
+      minZ = Math.min(minZ, p.z - 0.5);
+      half = Math.max(half, Math.abs(m.centre.x) + Math.abs(p.x), Math.abs(m.centre.y) + Math.abs(p.y));
+    }));
+    zS = minZ - 0.45;
+    buildSurface(mech.catalyst, zS - 0.5, half * 0.95 + 0.6);
+    world.rotation.x = -1.05;
+  }
+
+  // Camera framing distance
+  let extent = 0;
+  const reach = Math.max(SPREAD, mech.depart);
+  [...R, ...P].forEach(m => { extent = Math.max(extent, m.centre.length() * reach + m.radius * 1.3); });
+  if (mech.surface) extent = Math.max(extent * 1.1, 5);
+
+  const firstBreak = brk.length ? Math.min(...brk.map(b => b.t)) : null;
+  const lastBreak = brk.length ? Math.max(...brk.map(b => b.t)) : null;
+  const firstForm = frm.length ? Math.min(...frm.map(f => f.t)) : null;
+  const lastForm = frm.length ? Math.max(...frm.map(f => f.t)) : null;
+
+  current = {
+    rx, reversed, mech, dH, hv,
+    left: leftList, right: rightList,
+    atoms, bonds, electrons, inputs,
+    nBreak: brk.length,
+    nForm: frm.length,
+    tContact, tDepart, firstBreak, lastBreak, firstForm, lastForm,
+    breakTimes: brk.map(b => b.t).sort((x, y) => x - y),
+    extent,
+  };
+
+  updateTicks();
+  fitCamera();
+  renderInfo();
+}
+
+/* =====================================================================
+   Animation: where is each atom at time t?
+   ===================================================================== */
+const _q = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _ax = new THREE.Vector3();
+const _p = new THREE.Vector3();
+
+const easeIn = x => { x = clamp01(x); return x * x; };
+const easeOut = x => { x = clamp01(x); return 1 - Math.pow(1 - x, 3); };
+
+// Stretch of a breaking bond at time t (Å). Grows, wobbles harder, then recoils after the snap.
+function breakStretch(b, t) {
+  if (t < b.ws) return b.L * 0.04 * Math.sin(b.omega * t);                // thermal vibration
+  if (t < b.t) {
+    const g = (t - b.ws) / (b.t - b.ws);
+    return b.L * (0.45 * g * g) + b.L * (0.04 + 0.16 * g) * Math.sin(b.omega * t);
+  }
+  const tau = t - b.t;
+  return b.L * 0.45
+    + b.L * 0.20 * Math.sin(b.omega * t) * Math.exp(-tau * 40)
+    + 0.9 * (1 - Math.exp(-tau * 30));                                       // recoil
+}
+
+// Extra length of a forming bond (Å): atoms wait slightly apart, then the bond pulls in and rings
+function formStretch(f, t, hv) {
+  const pre = f.o === 'ionic' ? 1.1 : 0.35;
+  if (t < f.t) return f.L * pre;
+  const tau = t - f.t;
+  if (f.o === 'ionic') {
+    const snap = 0.045;
+    if (tau < snap) { const u = tau / snap; return f.L * pre * (1 - u * u); } // Coulomb pull speeds up
+    return -f.L * 0.08 * Math.exp(-(tau - snap) * 25) * Math.sin((tau - snap) * 2 * Math.PI * 12);
+  }
+  return f.L * pre * Math.exp(-tau * 16) * Math.cos(f.omega * tau)
+    + f.L * hv * Math.exp(-tau * 2.5) * Math.sin(f.omega * tau);
+}
+
+function reactantPos(atom, t, out) {
+  const c = current, m = c.mech;
+  let s = 1, z = 0;
+  if (t < c.tContact) {
+    const x = t / c.tContact;
+    const e = m.approachEase === 'in' ? easeIn(x) : ease(x);
+    s = lerp(SPREAD, 1, e);
+    if (m.surface) z = 4.5 * (1 - ease(x));
+  }
+  const tumble = Math.max(0, c.tContact - t) * 4;
+  _q.setFromAxisAngle(atom.rMol.tumbleAxis, tumble);
+  out.copy(atom.rLocal).applyQuaternion(_q);
+  out.add(_v.copy(atom.rMol.centre).multiplyScalar(s));
+  out.z += z;
+
+  // Bond stretching: shared between the two atoms by mass (the light atom moves more)
+  for (const b of atom.breaks) {
+    const other = c.atoms[b.a === atom.index ? b.b : b.a];
+    const sign = b.a === atom.index ? -1 : 1;
+    _ax.copy((b.a === atom.index ? other : atom).rLocal).sub((b.a === atom.index ? atom : other).rLocal)
+      .applyQuaternion(_q).normalize();
+    const share = other.mass / (atom.mass + other.mass);
+    out.addScaledVector(_ax, sign * breakStretch(b, t) * share);
+  }
+  return out;
+}
+
+function productPos(atom, t, out) {
+  const c = current, m = c.mech;
+  let s = 1, z = 0;
+  if (t > c.tDepart) {
+    const x = (t - c.tDepart) / (1 - c.tDepart);
+    const e = m.departEase === 'out' ? easeOut(x) : ease(x);
+    s = lerp(1, m.depart, e);
+    if (m.surface) z = 4.5 * ease(x);
+  }
+  const spin = m.heat ? 9 : c.dH < 0 ? 5 : 2.5;
+  const tumble = Math.max(0, t - c.tDepart) * spin;
+  _q.setFromAxisAngle(atom.pMol.tumbleAxis, tumble);
+  out.copy(atom.pLocal).applyQuaternion(_q);
+  out.add(_v.copy(atom.pMol.centre).multiplyScalar(s));
+  out.z += z;
+
+  for (const f of atom.forms) {
+    const other = c.atoms[f.a === atom.index ? f.b : f.a];
+    const sign = f.a === atom.index ? -1 : 1;
+    _ax.copy((f.a === atom.index ? other : atom).pLocal).sub((f.a === atom.index ? atom : other).pLocal)
+      .applyQuaternion(_q).normalize();
+    const share = other.mass / (atom.mass + other.mass);
+    out.addScaledVector(_ax, sign * formStretch(f, t, c.hv) * share);
+  }
+  return out;
+}
+
+function atomPos(atom, t, out) {
+  const C = atom.comp;
+  if (t <= C.tFree) return reactantPos(atom, t, out);
+  if (t >= C.tBound) return productPos(atom, t, out);
+  const u = ease((t - C.tFree) / (C.tBound - C.tFree));
+  reactantPos(atom, C.tFree, _a);
+  productPos(atom, C.tBound, _b);
+  out.lerpVectors(_a, _b, u);
+  out.z += Math.sin(Math.PI * u) * atom.arc * (current.mech.surface ? 0.35 : 1);
+  return out;
+}
+
+/* =====================================================================
+   Per-frame update
+   ===================================================================== */
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const _dir = new THREE.Vector3();
+const _mid = new THREE.Vector3();
+
+function placeBond(bond, pA, pB, rf) {
+  _dir.subVectors(pB, pA);
+  const len = _dir.length();
+  if (len < 1e-6 || rf <= 0.001) { bond.group.visible = false; return; }
+  bond.group.visible = true;
+  bond.group.position.addVectors(pA, pB).multiplyScalar(0.5);
+  bond.group.quaternion.setFromUnitVectors(Y_AXIS, _dir.divideScalar(len));
+  for (const m of bond.meshes) {
+    const r = m.userData.r * rf;
+    m.scale.set(r, len, r);
+  }
+}
+
+function showGlow(mesh, pos, strength, size) {
+  if (strength <= 0.001) { mesh.visible = false; return; }
+  mesh.visible = true;
+  mesh.position.copy(pos);
+  mesh.scale.setScalar(size * 2.6); // sprite: soft edge needs a bigger quad
+  mesh.material.opacity = Math.min(1, strength);
+}
+
+function phaseAt(t) {
+  const c = current, m = c.mech;
+  const chain = m.mode === 'chain';
+  if (t < c.tContact) {
+    return ['APPROACH', m.heat ? 'Molecules rush together' : m.surface ? 'Molecules drift down onto the catalyst' : 'Molecules drift together'];
+  }
+  if (c.firstBreak != null && t < c.firstBreak) {
+    if (m.light === 'uv') return ['ACTIVATION', 'A UV photon delivers the energy to split a bond'];
+    if (m.light === 'lightning') return ['ACTIVATION', 'A lightning strike pumps in energy'];
+    if (m.light === 'heat') return ['ACTIVATION', 'Heat energy goes into the bonds'];
+    if (m.electrons) return ['ELECTRON JUMP', 'Sodium throws its outer electron to chlorine'];
+    if (m.surface) return ['ADSORPTION', 'Bonds weaken against the metal surface'];
+    return ['COLLISION', 'The impact makes bonds vibrate and stretch'];
+  }
+  if (chain && c.firstBreak != null && c.lastForm != null && t <= c.lastForm + 0.02) {
+    const second = c.breakTimes[1];
+    if (second == null ? t < c.firstForm : t < second) return ['INITIATION', 'The weakest bond splits into two radicals'];
+    if (t < c.lastForm - 0.005) return ['PROPAGATION', 'Each radical grabs a partner and frees another'];
+    return ['TERMINATION', 'The last radicals pair up and the chain stops'];
+  }
+  if (c.firstBreak == null && c.firstForm != null && t < c.firstForm) {
+    return ['ENCOUNTER', 'The two unpaired electrons find each other'];
+  }
+  if (c.firstForm == null && c.lastBreak != null && t < c.lastBreak + 0.05) {
+    return ['BREAKING', 'The bond stretches until it snaps'];
+  }
+  if (c.firstForm != null && t < c.firstForm) {
+    if (chain) return ['INITIATION', 'The weakest bond splits into two radicals'];
+    return ['BREAKING', 'Old bonds snap and the atoms are briefly free'];
+  }
+  if (c.lastForm != null && t <= c.lastForm + 0.02) {
+    if (chain && c.lastBreak != null && t < c.lastBreak + 0.02) return ['PROPAGATION', 'Each radical grabs a partner and frees another'];
+    if (c.firstBreak == null) return ['PAIRING', 'Two unpaired electrons join into one bond'];
+    if (m.electrons) return ['ION SNAP', 'Opposite charges pull the ions together'];
+    return ['BONDING', m.heat ? 'New bonds snap shut, releasing heat and light' : c.dH > 0 ? 'Weaker new bonds form; energy is stored' : 'New bonds form and settle'];
+  }
+  if (c.dH < 0) return ['PRODUCTS', m.heat ? 'Hot products fly apart, still vibrating' : m.surface ? 'Products lift off the catalyst' : 'Products drift apart'];
+  return ['PRODUCTS', 'Products drift away; the energy is stored in them'];
+}
+
+function update(t) {
+  const c = current;
+  if (!c) return;
+
+  // Atoms and labels
+  for (const a of c.atoms) {
+    atomPos(a, t, a.pos);
+    a.mesh.position.copy(a.pos);
+    a.label.position.copy(a.pos);
+    const q = t < a.chargeT ? a.qR : a.qP;
+    const text = a.el + (q ? `<sup>${q}</sup>` : '');
+    if (text !== a.lastText) { a.div.innerHTML = text; a.lastText = text; }
+  }
+
+  // Bonds
+  let broken = 0, formed = 0, heatGlow = 0;
+  for (const b of c.bonds) {
+    const pA = c.atoms[b.a].pos;
+    const pB = c.atoms[b.b].pos;
+    _mid.addVectors(pA, pB).multiplyScalar(0.5);
+
+    if (b.kind === 'kept') {
+      placeBond(b, pA, pB, 1);
+      continue;
+    }
+
+    if (b.kind === 'break') {
+      if (t < b.t) {
+        const g = t > b.ws ? clamp01((t - b.ws) / (b.t - b.ws)) : 0;
+        if (!b.ionic) {
+          b.mat.color.lerpColors(BOND_BASE, BOND_HOT, g);
+          b.mat.emissive.copy(BOND_HOT).multiplyScalar(g * g * 0.9);
+        } else {
+          b.mat.opacity = 0.45 * (1 - g);
+        }
+        placeBond(b, pA, pB, 1 - 0.55 * g);
+      } else {
+        broken++;
+        b.group.visible = false;
+      }
+      const s = 1 - Math.abs(t - b.t) / 0.025;
+      showGlow(b.flash, _mid, s * 0.9, 0.25 + b.E / 1400);
+    }
+
+    if (b.kind === 'form') {
+      if (t >= b.t) {
+        formed++;
+        const tau = t - b.t;
+        const g = ease(tau / 0.025);
+        const glow = 1 - ease(tau / 0.14);
+        if (!b.ionic) {
+          b.mat.color.lerpColors(BOND_BASE, BOND_NEW, glow * 0.8);
+          b.mat.emissive.copy(BOND_NEW).multiplyScalar(glow * 0.8);
+        } else {
+          b.mat.opacity = 0.45 * g;
+          b.mat.emissive.copy(IONIC_COLOR).multiplyScalar(glow * 0.6);
+        }
+        placeBond(b, pA, pB, g);
+
+        if (b.burst) {
+          heatGlow += Math.exp(-tau * 22);
+          const bt = tau / 0.09;
+          showGlow(b.burst, _mid, bt < 1 ? (1 - bt) * 0.75 : 0, 0.3 + bt * 1.6);
+          const st = tau / 0.15;
+          if (st < 1) {
+            const arr = b.sparks.pts.geometry.attributes.position.array;
+            b.sparks.dirs.forEach((d, i) => {
+              const dist = easeOut(st) * 3.2;
+              arr[i * 3] = _mid.x + d.x * dist;
+              arr[i * 3 + 1] = _mid.y + d.y * dist;
+              arr[i * 3 + 2] = _mid.z + d.z * dist;
+            });
+            b.sparks.pts.geometry.attributes.position.needsUpdate = true;
+            b.sparks.pts.material.opacity = 1 - st;
+            b.sparks.pts.visible = true;
+          } else {
+            b.sparks.pts.visible = false;
+          }
+        }
+      } else {
+        b.group.visible = false;
+        if (b.burst) { b.burst.visible = false; b.sparks.pts.visible = false; }
+      }
+      const s = 1 - Math.abs(t - b.t) / 0.025;
+      showGlow(b.flash, _mid, s * 0.8, 0.4);
+    }
+  }
+
+  // Radicals: atoms that have lost more bonds than they have regained carry an unpaired electron
+  if (c.mech.radicals) {
+    for (const a of c.atoms) {
+      let free = a.radicalInit;
+      for (const b of a.breaks) if (t >= b.t) free += orderNum(b.o);
+      for (const f of a.forms) if (t >= f.t) free -= orderNum(f.o);
+      const on = free > 0 && t >= c.tContact * 0.2;
+      if (!on) { a.dot.visible = false; a.dotGlow.visible = false; continue; }
+      const ang = t * 60 + a.phase;
+      const rr = a.r + 0.14;
+      _p.set(Math.cos(ang) * rr, Math.sin(ang) * rr * 0.6, Math.sin(ang) * rr * 0.8).add(a.pos);
+      a.dot.visible = true;
+      a.dot.position.copy(_p);
+      showGlow(a.dotGlow, _p, 0.5, 0.18);
+    }
+  }
+
+  // Electrons hopping between atoms
+  for (const e of c.electrons) {
+    const u = (t - (e.t - 0.06)) / 0.06;
+    if (u <= 0 || u >= 1) { e.mesh.visible = false; e.glow.visible = false; continue; }
+    const k = ease(u);
+    e.mesh.visible = true;
+    e.mesh.position.lerpVectors(c.atoms[e.from].pos, c.atoms[e.to].pos, k);
+    e.mesh.position.y += Math.sin(Math.PI * k) * 0.7;
+    showGlow(e.glow, e.mesh.position, 0.6 * Math.sin(Math.PI * u), 0.28);
+  }
+
+  // Energy arriving from outside
+  let flash = 0;
+  for (const inp of c.inputs) {
+    const b = inp.bond;
+    const pA = c.atoms[b.a].pos, pB = c.atoms[b.b].pos;
+    _mid.addVectors(pA, pB).multiplyScalar(0.5);
+
+    if (inp.kind === 'uv') {
+      const u = (t - (b.t - 0.08)) / 0.08;
+      if (u <= 0 || u >= 1) { inp.photon.visible = false; inp.core.visible = false; continue; }
+      _p.copy(_mid).addScaledVector(inp.dir, 7 * (1 - u));
+      _p.x += Math.sin(u * Math.PI * 10) * 0.25 * (1 - u);
+      showGlow(inp.photon, _p, 0.8, 0.32);
+      showGlow(inp.core, _p, 1, 0.08);
+    } else if (inp.kind === 'bolt') {
+      const u = (t - (b.t - 0.035)) / 0.055;
+      const on = u > 0 && u < 1 && Math.floor(t * 900) % 3 !== 0;
+      inp.bolt.line.visible = on;
+      if (on) {
+        const arr = inp.bolt.line.geometry.attributes.position.array;
+        const seed = Math.floor(t * 300);
+        _p.copy(_mid).addScaledVector(inp.dir, 9);
+        for (let i = 0; i < inp.bolt.n; i++) {
+          const k = i / (inp.bolt.n - 1);
+          const jitter = (i === 0 || i === inp.bolt.n - 1) ? 0 : 0.6;
+          arr[i * 3] = lerp(_p.x, _mid.x, k) + (seeded(seed + i * 3) - 0.5) * jitter;
+          arr[i * 3 + 1] = lerp(_p.y, _mid.y, k) + (seeded(seed + i * 3 + 1) - 0.5) * jitter * 0.5;
+          arr[i * 3 + 2] = lerp(_p.z, _mid.z, k) + (seeded(seed + i * 3 + 2) - 0.5) * jitter;
+        }
+        inp.bolt.line.geometry.attributes.position.needsUpdate = true;
+        flash = Math.max(flash, Math.sin(Math.PI * u));
+      }
+      showGlow(inp.strike, _mid, on ? 0.9 : 0, 0.7);
+    } else if (inp.kind === 'heat') {
+      const u = (t - (b.t - 0.10)) / 0.10;
+      const on = u > 0 && u < 1;
+      inp.parts.forEach(pt => {
+        if (!on) { pt.mesh.visible = false; return; }
+        _p.copy(_mid).addScaledVector(pt.dir, 2.4 * (1 - u));
+        showGlow(pt.mesh, _p, 0.7 * Math.sin(Math.PI * u), 0.18);
+      });
+    }
+  }
+  hemiLight.intensity = 0.9 + 2.2 * flash;
+  heatLight.intensity = c.mech.heat ? 70 * Math.min(1.5, heatGlow) : 0;
+
+  // HUD
+  const [pName, pDesc] = phaseAt(t);
+  if (phaseName.textContent !== pName) phaseName.textContent = pName;
+  if (phaseDesc.textContent !== pDesc) phaseDesc.textContent = pDesc;
+  counters.innerHTML =
+    `<span class="b">BONDS BROKEN ${broken}/${c.nBreak}</span> &nbsp;·&nbsp; ` +
+    `<span class="f">FORMED ${formed}/${c.nForm}</span>`;
+  if (!scrubbing) timeline.value = Math.round(t * 1000);
+  timeReadout.textContent = `${Math.round(t * 100)}%`;
+
+  drawEnergy(t);
+}
+
+function updateTicks() {
+  const c = current;
+  const ticks = document.getElementById('ticks');
+  ticks.innerHTML = '';
+  [c.tContact, c.firstBreak, c.firstForm, c.lastForm != null ? c.lastForm + 0.02 : null]
+    .filter(v => v != null)
+    .forEach(v => {
+      const s = document.createElement('span');
+      s.style.left = `${v * 100}%`;
+      ticks.appendChild(s);
+    });
+}
+
+/* =====================================================================
+   Energy diagram (2D canvas)
+   ===================================================================== */
+let energyCanvas = null;
+
+function drawEnergy(t) {
+  if (!energyCanvas || !energyCanvas.isConnected) return;
+  const cv = energyCanvas;
+  const dpr = Math.min(window.devicePixelRatio, 2);
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (W === 0) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const c = current;
+  const dH = c.dH;
+  // Barrier sits between the first bond event and the first new bond (schematic height)
+  const start = c.firstBreak ?? c.tContact;
+  const end = c.firstForm ?? c.lastBreak ?? (start + 0.1);
+  const tPeak = (start + end) / 2;
+  const wid = Math.max(0.04, (end - start) / 2 + 0.03);
+  const tSettle = Math.max(c.lastForm ?? end, tPeak + 0.05);
+  const B = c.firstBreak == null ? 25 : Math.max(Math.abs(dH) * 0.45, 160);
+  const E = x => dH * ease((x - (tPeak - wid)) / (tSettle - tPeak + wid)) + B * Math.exp(-Math.pow((x - tPeak) / wid, 2));
+
+  let lo = Math.min(0, dH), hi = Math.max(0, dH);
+  for (let i = 0; i <= 200; i++) { const v = E(i / 200); hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  const span = hi - lo || 1;
+  lo -= span * 0.12;
+  hi += span * 0.12;
+
+  const padL = 10, padR = 58, padT = 12, padB = 18;
+  const X = x => padL + x * (W - padL - padR);
+  const Yp = e => padT + (1 - (e - lo) / (hi - lo)) * (H - padT - padB);
+
+  ctx.setLineDash([3, 4]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath(); ctx.moveTo(X(0), Yp(0)); ctx.lineTo(X(1), Yp(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(tPeak), Yp(dH)); ctx.lineTo(X(1), Yp(dH)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.moveTo(X(0), H - padB);
+  for (let i = 0; i <= 200; i++) { const x = i / 200; ctx.lineTo(X(x), Yp(E(x))); }
+  ctx.lineTo(X(1), H - padB);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,43,43,0.07)';
+  ctx.fill();
+
+  const drawCurve = (from, to, style, width) => {
+    ctx.beginPath();
+    const steps = 200;
+    for (let i = 0; i <= steps; i++) {
+      const x = from + (to - from) * (i / steps);
+      const px = X(x), py = Yp(E(x));
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  drawCurve(0, 1, 'rgba(255,43,43,0.35)', 1.5);
+  if (t > 0.001) drawCurve(0, t, '#ff2b2b', 2);
+
+  ctx.beginPath();
+  ctx.arc(X(t), Yp(E(t)), 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+
+  const ax = X(1) + 14;
+  const y0 = Yp(0), y1 = Yp(dH);
+  const col = dH < 0 ? '#ff7a2b' : '#37e6ff';
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(ax, y0); ctx.lineTo(ax, y1); ctx.stroke();
+  const dir = Math.sign(y1 - y0) || 1;
+  ctx.beginPath();
+  ctx.moveTo(ax, y1);
+  ctx.lineTo(ax - 4, y1 - dir * 6);
+  ctx.lineTo(ax + 4, y1 - dir * 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = '9px "Space Mono", monospace';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ΔH', ax + 6, (y0 + y1) / 2 - 6);
+  ctx.fillText(`${dH > 0 ? '+' : '−'}${Math.round(Math.abs(dH))}`, ax + 6, (y0 + y1) / 2 + 6);
+
+  ctx.fillStyle = 'rgba(216,221,230,0.6)';
+  ctx.fillText('REACTANTS', X(0) + 2, Yp(0) + (dH < 0 ? -8 : 9));
+  ctx.textAlign = 'right';
+  ctx.fillText('PRODUCTS', X(1) - 2, Yp(dH) + 9);
+  ctx.textAlign = 'center';
+  ctx.fillText(c.firstBreak == null ? 'NO REAL BARRIER' : 'BARRIER (SCHEMATIC)', X(tPeak), Math.max(padT, Yp(E(tPeak)) - 8));
+  ctx.textAlign = 'left';
+}
+
+/* =====================================================================
+   Info panel
+   ===================================================================== */
+const infoEl = document.getElementById('info');
+
+function countAtoms(list) {
+  const counts = {};
+  list.forEach(({ m, n }) => {
+    MOLECULES[m].atoms.forEach(a => { counts[a[0]] = (counts[a[0]] || 0) + n; });
+  });
+  return counts;
+}
+
+function bondRows(list) {
+  return list.map(([name, e, n]) =>
+    `<tr><td>${n} × ${name}</td><td class="num">${e}</td><td class="num">${n * e}</td></tr>`
+  ).join('');
+}
+
+function renderInfo() {
+  const cur = current;
+  const rx = cur.rx;
+  const dH = cur.dH;
+  const exo = dH < 0;
+
+  const leftCounts = countAtoms(cur.left);
+  const rightCounts = countAtoms(cur.right);
+  const els = Object.keys(leftCounts);
+
+  const countRows = els.map(el => {
+    const ok = leftCounts[el] === rightCounts[el];
+    return `<tr><td>${el}</td><td class="num">${leftCounts[el]}</td><td class="num">${rightCounts[el] ?? 0}</td><td class="num ${ok ? 'ok' : ''}">${ok ? '✓' : '✗'}</td></tr>`;
+  }).join('');
+
+  const legend = els.map(el => {
+    const c = '#' + ELEMENTS[el].color.toString(16).padStart(6, '0');
+    return `<span><i style="background:${c}"></i>${el} · ${ELEMENTS[el].name}</span>`;
+  }).join('');
+
+  const speciesKeys = [...new Set([...cur.left, ...cur.right].map(s => s.m))];
+  const species = speciesKeys.map(k =>
+    `<span class="f">${MOLECULES[k].formula}</span><span class="g">${MOLECULES[k].name} — ${MOLECULES[k].geo}</span>`
+  ).join('');
+
+  let bondSection;
+  if (rx.bonds) {
+    const brokenList = cur.reversed ? rx.bonds.formed : rx.bonds.broken;
+    const formedList = cur.reversed ? rx.bonds.broken : rx.bonds.formed;
+    const sumB = brokenList.reduce((s, [, e, n]) => s + e * n, 0);
+    const sumF = formedList.reduce((s, [, e, n]) => s + e * n, 0);
+    const est = sumB - sumF;
+    bondSection = `
+      <section>
+        <div class="panel-title">// BOND ENERGY BUDGET (kJ/mol)</div>
+        <table class="mini">
+          <tr><th>Broken (energy in)</th><th class="num">each</th><th class="num">total</th></tr>
+          ${bondRows(brokenList)}
+          <tr class="total"><td>Energy in</td><td></td><td class="num">+${sumB}</td></tr>
+          <tr><th>Formed (energy out)</th><th class="num">each</th><th class="num">total</th></tr>
+          ${bondRows(formedList)}
+          <tr class="total"><td>Energy out</td><td></td><td class="num">−${sumF}</td></tr>
+          <tr class="total"><td>Estimate (in − out)</td><td></td><td class="num">${est > 0 ? '+' : '−'}${Math.abs(est)}</td></tr>
+          <tr class="total"><td>Measured ΔH°</td><td></td><td class="num">${formatDH(dH).replace(' kJ', '')}</td></tr>
+        </table>
+        <p class="note">Uses average bond enthalpies, so the estimate is close to the measured value but not exact.</p>
+      </section>`;
+  } else {
+    bondSection = `
+      <section>
+        <div class="panel-title">// BOND ENERGY BUDGET</div>
+        <p>${rx.bondNote}</p>
+      </section>`;
+  }
+
+  infoEl.innerHTML = `
+    <div class="panel-title">// REACTION ${cur.reversed ? '· REVERSED' : ''}</div>
+    <h2>${rx.name}${cur.reversed ? ' (reverse)' : ''}</h2>
+    <div class="tag">${rx.type}</div>
+    <div class="equation">${sideHTML(cur.left)} <span class="arrow">→</span> ${sideHTML(cur.right)}</div>
+    <span class="dh ${exo ? 'exo' : 'endo'}">ΔH° = ${formatDH(dH)} · ${exo ? 'EXOTHERMIC — releases heat' : 'ENDOTHERMIC — absorbs heat'}</span>
+    <p class="note">${rx.dHNote}${cur.reversed ? ' Reversed, so the sign flips.' : ''}</p>
+
+    <section>
+      <div class="panel-title">// ENERGY PROFILE</div>
+      <canvas id="energyCanvas"></canvas>
+    </section>
+
+    <section>
+      <div class="panel-title">// WHAT'S HAPPENING</div>
+      <p class="mech"><b>${cur.mech.title}.</b> ${cur.mech.desc}</p>
+      <p>${rx.about}</p>
+      <p>${rx.fact}</p>
+    </section>
+
+    <section>
+      <div class="panel-title">// ATOM COUNT — EQUATION BALANCE</div>
+      <table class="mini">
+        <tr><th>Atom</th><th class="num">Left</th><th class="num">Right</th><th class="num"></th></tr>
+        ${countRows}
+      </table>
+    </section>
+
+    ${bondSection}
+
+    <section>
+      <div class="panel-title">// MOLECULES</div>
+      <div class="species">${species}</div>
+    </section>
+
+    <section>
+      <div class="panel-title">// ATOMS</div>
+      <div class="legend">${legend}</div>
+      <p class="note">Bond lengths and angles are real. Atom sizes are shrunk so the bonds stay visible. Orange glow = bond breaking, cyan = bond forming, yellow dot = electron transfer.</p>
+    </section>
+  `;
+  energyCanvas = document.getElementById('energyCanvas');
+
+  // Big reaction banner at the top of the scene
+  document.getElementById('rxName').textContent = (rx.name + (cur.reversed ? ' (reverse)' : '')).toUpperCase();
+  document.getElementById('rxEq').innerHTML = `${sideHTML(cur.left)} <span class="arrow">→</span> ${sideHTML(cur.right)}`;
+  const dhEl = document.getElementById('rxDh');
+  dhEl.className = exo ? 'exo' : 'endo';
+  dhEl.textContent = `ΔH° ${formatDH(dH)} · ${exo ? 'RELEASES HEAT' : 'ABSORBS HEAT'}`;
+}
+
+/* =====================================================================
+   UI wiring
+   ===================================================================== */
+const listEl = document.getElementById('reactionList');
+const phaseName = document.getElementById('phaseName');
+const phaseDesc = document.getElementById('phaseDesc');
+const counters = document.getElementById('counters');
+const timeline = document.getElementById('timeline');
+const timeReadout = document.getElementById('timeReadout');
+const playBtn = document.getElementById('playBtn');
+const loopBtn = document.getElementById('loopBtn');
+const reverseBtn = document.getElementById('reverseBtn');
+const labelsBtn = document.getElementById('labelsBtn');
+const resetBtn = document.getElementById('resetBtn');
+const infoToggle = document.getElementById('infoToggle');
+
+let t = 0;
+let playing = true;
+let speed = 1;
+let loop = true;
+let reversed = false;
+let scrubbing = false;
+let holdTimer = 0;
+let activeId = REACTIONS[0].id;
+
+REACTIONS.forEach(rx => {
+  const b = document.createElement('button');
+  b.className = 'rx-btn';
+  b.dataset.id = rx.id;
+  b.innerHTML = `<span class="rx-name">${rx.name}</span><span class="rx-eq">${sideHTML(rx.reactants)} → ${sideHTML(rx.products)}</span>`;
+  b.addEventListener('click', () => selectReaction(rx.id));
+  listEl.appendChild(b);
+});
+
+function updateHash() {
+  const hash = `#${activeId}${reversed ? '-reverse' : ''}`;
+  // Sandboxed previews (e.g. inside apps or iframes) can block this — never let it stop the app
+  try { history.replaceState(null, '', hash); } catch (e) { /* ignore */ }
+}
+
+function selectReaction(id) {
+  const rx = REACTIONS.find(r => r.id === id) || REACTIONS[0];
+  activeId = rx.id;
+  listEl.querySelectorAll('.rx-btn').forEach(b => {
+    const on = b.dataset.id === rx.id;
+    b.classList.toggle('active', on);
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+  buildReaction(rx, reversed);
+  t = 0;
+  holdTimer = 0;
+  setPlaying(true);
+  updateHash();
+  update(t);
+}
+
+function setPlaying(p) {
+  playing = p;
+  playBtn.textContent = p ? 'PAUSE' : 'PLAY';
+}
+
+playBtn.addEventListener('click', () => {
+  if (!playing && t >= 1) t = 0;
+  setPlaying(!playing);
+});
+
+document.querySelectorAll('[data-speed]').forEach(b => {
+  b.addEventListener('click', () => {
+    speed = parseFloat(b.dataset.speed);
+    document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === b));
+  });
+});
+
+loopBtn.addEventListener('click', () => {
+  loop = !loop;
+  loopBtn.classList.toggle('on', loop);
+});
+
+reverseBtn.addEventListener('click', () => {
+  reversed = !reversed;
+  reverseBtn.classList.toggle('on', reversed);
+  selectReaction(activeId);
+});
+
+labelsBtn.addEventListener('click', () => {
+  const on = !labelsBtn.classList.contains('on');
+  labelsBtn.classList.toggle('on', on);
+  labelRenderer.domElement.style.display = on ? '' : 'none';
+});
+
+resetBtn.addEventListener('click', fitCamera);
+
+infoToggle.addEventListener('click', () => {
+  const open = infoEl.classList.toggle('open');
+  infoToggle.classList.toggle('on', open);
+  if (open) drawEnergy(t);
+});
+
+timeline.addEventListener('pointerdown', () => { scrubbing = true; setPlaying(false); });
+timeline.addEventListener('input', () => {
+  t = timeline.value / 1000;
+  holdTimer = 0;
+  update(t);
+});
+window.addEventListener('pointerup', () => { scrubbing = false; });
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    playBtn.click();
+  } else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+    setPlaying(false);
+    t = clamp01(t + (e.code === 'ArrowRight' ? 0.01 : -0.01));
+    update(t);
+  }
+});
+
+function fitCamera() {
+  if (!current) return;
+  const vfov = camera.fov * Math.PI / 180;
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const fov = Math.min(vfov, hfov);
+  const wide = window.innerWidth > 860;
+  const dist = (current.extent / Math.sin(fov / 2)) * (wide ? 1.2 : 1.05);
+  camera.position.set(0, dist * 0.18, dist);
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  labelRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* =====================================================================
+   Main loop
+   ===================================================================== */
+const clock = new THREE.Clock();
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+
+  if (playing && !scrubbing) {
+    if (t < 1) {
+      t = Math.min(1, t + (dt / DURATION) * speed);
+    } else if (loop) {
+      holdTimer += dt;
+      if (holdTimer > END_HOLD) { t = 0; holdTimer = 0; }
+    } else {
+      setPlaying(false);
+    }
+  }
+
+  update(t);
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// Start from the link hash if there is one (e.g. #ammonia or #water-reverse)
+{
+  let id = location.hash.replace('#', '');
+  if (id.endsWith('-reverse')) {
+    reversed = true;
+    reverseBtn.classList.add('on');
+    id = id.replace(/-reverse$/, '');
+  }
+  selectReaction(REACTIONS.some(r => r.id === id) ? id : REACTIONS[0].id);
+}
+frame();
+</script>
+</body>
+</html>
