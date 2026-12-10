@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<!--
+Prime Number Spiral - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Plot the prime numbers as the Ulam spiral, the Sacks spiral, a sunflower or a grid, and watch hidden lines and patterns appear. Zoom to see the numbers, change the colours and save the picture.">
+
+<title>Prime Number Spiral – Ulam and Sacks Spirals, Interactive | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/prime-number-spiral">
+<meta property="og:title" content="Prime Number Spiral – Ulam and Sacks Spirals, Interactive">
+<meta property="og:description" content="Plot up to two million numbers and see where the primes line up. Ulam spiral, Sacks spiral, sunflower and grid views.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/prime-number-spiral">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/prime-number-spiral.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+  /* left drawer: search, filters, list of every system */
+  html,body,#labels,.lbl,#canvas-wrap,#hud-layer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #q,#panel-body{-webkit-user-select:text;user-select:text;}
+  #list{position:fixed;left:20px;top:52px;bottom:150px;width:292px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-330px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #list.show{transform:none;opacity:1;pointer-events:auto;}
+  #list-head{padding:10px 12px 8px;border-bottom:1px solid var(--red-dim);}
+  #q{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 9px;outline:none;}
+  #q:focus{border-color:var(--red);}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  #sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  #sort{background:transparent;border:1px solid #ffffff2a;color:var(--text);font-size:9px;letter-spacing:1px;padding:3px 4px;color-scheme:dark;}
+  #items{flex:1;overflow-y:auto;scrollbar-width:thin;}
+  #items::-webkit-scrollbar{width:3px;}
+  #items::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .li{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;border-left:2px solid transparent;font-size:10.5px;letter-spacing:.5px;}
+  .li:hover{background:rgba(255,255,255,.04);}
+  .li.sel{background:rgba(255,43,43,.10);border-left-color:var(--red);}
+  .li i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 6px var(--c,#fff);background:var(--c,#fff);}
+  .li .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .li .d{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .li .p{color:var(--cyan);font-size:9px;}
+  #items .none{padding:20px 12px;color:var(--dim);font-size:10px;letter-spacing:1px;}
+
+  /* name labels over the 3D map */
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:54;overflow:hidden;}
+  .lbl{position:absolute;left:0;top:0;display:none;font-size:10px;letter-spacing:1.2px;color:var(--c,#cfd5dc);opacity:.95;padding:2px 3px;white-space:nowrap;cursor:pointer;pointer-events:auto;text-shadow:0 0 4px #000,0 0 2px #000,0 0 8px #000;will-change:transform;}
+  .lbl:hover,.lbl.hov{color:#fff;}
+  .lbl.sel{color:var(--red);}
+  .lbl.ring{color:#7a8494;font-size:9px;pointer-events:none;opacity:.8;}
+  .lbl .pl{color:var(--cyan);}
+  #sel-ring{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--red);z-index:55;pointer-events:none;display:none;box-shadow:0 0 10px var(--red-dim);}
+
+  /* right panel: the selected system */
+  #panel{--c:#6fd3ff;position:fixed;top:52px;right:20px;width:366px;max-height:calc(100vh - 214px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10),inset 0 0 40px rgba(255,43,43,.05);z-index:58;opacity:0;transform:translateX(20px);pointer-events:none;transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(8px);}
+  #panel.show{opacity:1;transform:none;pointer-events:auto;}
+  #panel::before{content:"";position:absolute;left:0;top:0;width:14px;height:2px;background:var(--red);box-shadow:0 0 6px var(--red);}
+  #panel-head{padding:12px 16px 10px;border-bottom:1px solid var(--red-dim);position:relative;}
+  #panel-acq{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:3px;color:var(--red);opacity:.9;}
+  #panel-acq i{width:6px;height:6px;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.1s steps(2,end) infinite;}
+  @keyframes blink{50%{opacity:.15;}}
+  #panel-title{font-size:19px;font-weight:700;letter-spacing:2px;margin-top:6px;color:#fff;text-shadow:0 0 10px color-mix(in srgb,var(--c) 40%,transparent);}
+  #panel-aka{font-size:9.5px;letter-spacing:1px;color:var(--dim);margin-top:3px;line-height:1.5;}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .tag{font-size:8.5px;letter-spacing:1.4px;padding:2px 6px;border:1px solid var(--c,#ffffff40);color:var(--c,var(--text));}
+  .tag.pl{--c:var(--cyan);} .tag.fl{--c:#ffb04f;}
+  #panel-x{position:absolute;right:10px;top:10px;background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:1px 7px;cursor:pointer;}
+  #panel-x:hover{color:var(--red);border-color:var(--red);}
+  #panel-body{overflow-y:auto;padding:4px 16px 14px;scrollbar-width:thin;}
+  #panel-body::-webkit-scrollbar{width:3px;} #panel-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #panel-body h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 6px;opacity:.9;}
+  .desc{font-size:11px;line-height:1.65;color:#c3c9d1;margin-top:10px;}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;letter-spacing:.8px;padding:3px 0;border-bottom:1px solid #ffffff0d;}
+  .row .k{color:var(--dim);white-space:nowrap;} .row .v{text-align:right;color:var(--text);}
+  .comp{margin-top:8px;padding:8px 9px;border:1px solid #ffffff14;background:rgba(255,255,255,.015);}
+  .comp.me{border-color:var(--red-dim);}
+  .comp .ch{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1px;}
+  .comp .ch i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 7px var(--c);}
+  .comp .ch em{font-style:normal;color:var(--dim);margin-left:auto;font-size:10px;}
+  .cg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:6px;}
+  .cg div{display:flex;justify-content:space-between;font-size:9.8px;letter-spacing:.6px;}
+  .cg span{color:var(--dim);}
+  .est{color:#ffb04f;}
+  svg.cmp{display:block;margin-top:7px;width:100%;height:50px;}
+  .pitem{padding:5px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;}
+  .pitem b{color:var(--cyan);font-weight:700;letter-spacing:.8px;}
+  .pitem .m{color:var(--dim);font-size:9.8px;margin-top:1px;line-height:1.5;}
+  .pitem .hz{color:#7dff9c;}
+  .nb{display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;cursor:pointer;border-bottom:1px solid #ffffff0d;}
+  .nb:hover{color:var(--red);} .nb span:last-child{color:var(--dim);}
+  .src{font-size:9px;line-height:1.6;color:var(--dim);margin-top:12px;}
+
+  /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+  /* H-R diagram */
+  
+  #hr-unused{position:fixed;left:20px;bottom:150px;z-index:59;width:340px;background:rgba(7,8,11,.94);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.12);backdrop-filter:blur(8px);display:none;padding:8px 10px 10px;}
+  #hr.show{display:block;}
+  #hr .hh{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:3px;color:var(--red);margin-bottom:5px;}
+  #hr .hh button{background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:0 6px;cursor:pointer;}
+  #hr canvas{width:100%;height:250px;cursor:crosshair;}
+  #hr .cap{font-size:9px;line-height:1.55;color:var(--dim);margin-top:5px;letter-spacing:.5px;}
+  #hr-tip{position:absolute;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid var(--red-dim);font-size:9.5px;padding:2px 6px;display:none;white-space:nowrap;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+  /* ---- fractal explorer ---- */
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #gl.dragging{cursor:grabbing;} #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:52;}
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .swatch{display:inline-block;width:34px;height:8px;margin-right:6px;vertical-align:middle;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #jbox{display:none;} #jbox.on{display:block;}
+  #jmap{display:block;width:100%;height:150px;border:1px solid #ffffff22;cursor:crosshair;touch-action:none;background:#000;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:900px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+  .pbox{display:none;} .pbox.on{display:block;}
+  #readout .hv{color:#fff;}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">COUNTING THE PRIMES</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="t" id="ro-title">—</div><div class="f" id="ro-formula">—</div>
+  <div class="rr">
+    <div class="r"><span>NUMBERS SHOWN</span><span id="ro-n">—</span></div>
+    <div class="r"><span>PRIMES FOUND</span><span id="ro-pi">—</span></div>
+    <div class="r"><span>SHARE THAT ARE PRIME</span><span id="ro-dens">—</span></div>
+    <div class="r"><span>TWIN PRIME PAIRS</span><span id="ro-twin">—</span></div>
+    <div class="r"><span>BIGGEST GAP</span><span id="ro-gap">—</span></div>
+  </div>
+  <div class="r"><span>UNDER THE CURSOR</span><span id="ro-hover">—</span></div>
+  <div class="r"><span>FACTORS</span><span id="ro-fact">—</span></div>
+  <div class="an" id="ro-an"></div>
+</div>
+<div id="cursor-info"></div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>PICTURE</h4>
+    <div class="chips" id="modes"></div>
+    <div class="note" id="mode-note"></div>
+
+    <div class="pbox" id="pb-ulam">
+      <h4>FIRST NUMBER</h4>
+      <div class="chips" id="ustart-chips"></div>
+      <div class="rangewrap"><span>START</span><input id="ustart" type="range" min="1" max="500" step="1" value="1"><b id="ustart-val">1</b></div>
+      <div class="note" id="ustart-note"></div>
+    </div>
+    <div class="pbox" id="pb-sun">
+      <h4>ANGLE BETWEEN NUMBERS</h4>
+      <div class="chips" id="ang-chips"></div>
+      <div class="rangewrap"><span>DEGREES</span><input id="ang" type="range" min="0" max="360" step="0.001" value="137.508"><b id="ang-val">137.508</b></div>
+      <div class="note">Each number is placed a little further around than the last. At the golden angle the dots spread evenly like seeds. Tiny changes make lines appear.</div>
+    </div>
+    <div class="pbox" id="pb-grid">
+      <h4>ROW WIDTH</h4>
+      <div class="chips" id="gw-chips"></div>
+      <div class="rangewrap"><span>WIDTH</span><input id="gw" type="range" min="2" max="210" step="1" value="210"><b id="gw-val">210</b></div>
+      <div class="note">Numbers are written in rows of this width. Try 6 and 30 and 210: columns appear, and most columns hold no primes at all.</div>
+    </div>
+
+    <h4>HOW MANY NUMBERS</h4>
+    <div class="rangewrap"><span>COUNT</span><input id="nn" type="range" min="0" max="100" step="1" value="48"><b id="nn-val">—</b></div>
+
+    <h4>COLOURS</h4>
+    <div class="chips" id="cols"></div>
+    <div class="note" id="col-note"></div>
+    <div class="chips" style="margin-top:8px"><button class="chip" id="btn-comps">SHOW OTHER NUMBERS: OFF</button></div>
+    <div class="rangewrap"><span>DOT SIZE</span><input id="pt" type="range" min="30" max="250" step="5" value="100"><b id="pt-val">100%</b></div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO MOVE · SCROLL OR PINCH TO ZOOM · ZOOM IN FAR ENOUGH TO READ THE NUMBERS</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Pictures, colours and settings (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn" id="btn-build" title="Watch the numbers get laid out one by one (B)">BUILD</button>
+    <button class="btn" id="btn-home" title="Fit everything on screen (R)">HOME</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-save4k" title="Render and save a 3840×2160 picture">SAVE 4K</button>
+    <button class="btn" id="btn-share" title="Copy a link to exactly this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<div id="scale-note">—</div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE MATHS</h3>
+  <p><b>PRIME NUMBERS</b> A prime is a whole number above 1 that only divides by 1 and itself: 2, 3, 5, 7, 11… This page finds every prime up to the largest number you ask for with the sieve of Eratosthenes, in your own browser, and then places the numbers on the screen in different ways.</p>
+  <p><b>THE ULAM SPIRAL</b> Write 1, 2, 3… in a square spiral and mark the primes. Stanislaw Ulam noticed in 1963 that the primes fall along diagonal lines. Each line is a formula of the form 4n² + bn + c that happens to give many primes. Start at 41 and the long diagonal is Euler’s formula n² + n + 41, which gives primes for n = 0 to 39.</p>
+  <p><b>THE SACKS SPIRAL</b> Robert Sacks drew the numbers on a spiral where the radius grows as the square root of the number and every perfect square sits on one line. Curved arms of primes appear, which are again the quadratic formulas.</p>
+  <p><b>THE SUNFLOWER</b> Each number sits a fixed angle further round than the last, at a distance that grows with its square root. At the golden angle (about 137.5°) the dots fill the space evenly, as seeds do in a sunflower. Change the angle slightly and spokes appear.</p>
+  <p><b>THE GRID</b> Writing the numbers in rows of a fixed width shows why primes avoid some columns. In rows of 6, every prime above 3 sits in the column of 1 or the column of 5, because all the other columns are divisible by 2 or 3.</p>
+  <p><b>HOW MANY PRIMES?</b> Around a number n about one in ln(n) numbers is prime, which is the prime number theorem. The panel shows the share that are prime in your picture, so you can watch it fall as you add more numbers.</p>
+  <p><b>THE NUMBER UNDER THE CURSOR</b> In the Ulam spiral and the grid the number is exact. In the other pictures it is found by searching the dots near the cursor.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+// ================================================================================================
+//  PRIME NUMBER SPIRAL
+//  Finds all the primes with a sieve, lays the numbers out in one of five ways, and draws them
+//  as instanced squares or dots on the graphics card.
+// ================================================================================================
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const TAU = Math.PI*2;
+
+const MODES = [
+  {n:'ULAM SPIRAL', f:'1, 2, 3… in a square spiral', cell:true,
+   note:'Write the numbers in a square spiral and mark the primes. They line up along diagonals. Zoom in until you can read the numbers.',
+   an:'Each diagonal is a formula that gives many primes. Try START = 41 to see the longest one: Euler’s n² + n + 41.'},
+  {n:'SACKS SPIRAL', f:'radius = √n, angle = 2π√n',
+   note:'Every perfect square lies on one line going right. The primes make curved arms that sweep around the centre.',
+   an:'The arms are quadratic formulas again. The bare spots are where numbers share a small factor.'},
+  {n:'POLAR n, n', f:'radius = n, angle = n radians',
+   note:'Each number is both the distance from the centre and the angle in radians. You get arms of dots, which come from 2π being close to simple fractions.',
+   an:'The arms are spokes where nearby numbers differ by almost a whole turn. Primes thin out along some of them.'},
+  {n:'SUNFLOWER', f:'radius = √n, angle = n × a',
+   note:'Each number sits a fixed angle further round than the last. The default is the golden angle, which spreads the dots like seeds. Change the angle to find patterns.',
+   an:'At the golden angle the picture looks even. Tiny angle changes produce spokes and swirls.'},
+  {n:'GRID', f:'rows of w numbers', cell:true,
+   note:'Write the numbers in rows of a fixed width. Primes avoid whole columns, because most columns are divisible by a small number.',
+   an:'With width 6, every prime above 3 sits in the column of 1 or 5. Width 30 leaves 8 columns, and 210 leaves 48.'}
+];
+const COLS = [
+  ['PRIMES', 'All primes in red.'],
+  ['TWIN PRIMES', 'Twin primes are pairs like 11 and 13 that differ by 2. They are shown in blue.'],
+  ['LAST DIGIT', 'Every prime above 5 ends in 1, 3, 7 or 9. The four endings are four colours, and they are shared almost equally.'],
+  ['MOD 6', 'Every prime above 3 is one more or one less than a multiple of 6. Red is 6k+1 and blue is 6k−1.'],
+  ['GAP TO NEXT', 'The colour shows the distance to the next prime. Blue is a gap of 2, and red is a long gap.'],
+  ['BY SIZE', 'The colour runs through the rainbow from the smallest number to the largest.']
+];
+const START_PRE = [['1', 1], ['17', 17], ['41', 41]];
+const ANG_PRE = [['GOLDEN', 137.5077640], ['1 RADIAN', 57.2957795], ['90°', 90], ['120°', 120], ['60°', 60], ['144°', 144]];
+const GW_PRE = [['6', 6], ['12', 12], ['30', 30], ['60', 60], ['210', 210]];
+
+const S = {mode:0, N:40000, start:1, w:210, ang:137.507764, col:0, comps:false, pt:1, cx:0, cy:0, sc:1, show:1e12, moved:false};
+let W = innerWidth, H = innerHeight, dpr = 1;
+let dirty = true, needBuild = true, hudHidden = false, build = null, zoomGoal = null;
+let mouseX = -1, mouseY = -1, hover = null;
+
+// ---------- the sieve ----------
+let sieve = new Uint8Array(0), sieveMax = 0;            // sieve[n] = 1 means n is NOT prime
+function ensureSieve(maxN){
+  if(maxN <= sieveMax) return;
+  const m = Math.max(maxN, sieveMax*2, 1000); sieve = new Uint8Array(m + 2); sieve[0] = sieve[1] = 1;
+  for(let i = 2; i*i <= m; i++) if(!sieve[i]) for(let j = i*i; j <= m; j += i) sieve[j] = 1;
+  sieveMax = m;
+}
+const isPrime = n => n >= 2 && !sieve[n];
+function factorize(n){
+  if(n < 2) return String(n); const f = []; let m = n;
+  for(let p = 2; p*p <= m; p += (p === 2 ? 1 : 2)){ let e = 0; while(m % p === 0){ m /= p; e++; } if(e) f.push(e > 1 ? p + '<sup>' + e + '</sup>' : String(p)); }
+  if(m > 1) f.push(String(m)); return f.join(' × ');
+}
+
+// ---------- where each number goes ----------
+const P = {x:0, y:0};
+function posUlam(k){
+  if(k <= 0){ P.x = 0; P.y = 0; return; }
+  const m = Math.floor((Math.sqrt(k) + 1)/2), d = k - (2*m - 1)*(2*m - 1);
+  if(d < 2*m){ P.x = m; P.y = -(m - 1) + d; }
+  else if(d < 4*m){ P.x = m - 1 - (d - 2*m); P.y = m; }
+  else if(d < 6*m){ P.x = -m; P.y = m - 1 - (d - 4*m); }
+  else { P.x = -m + 1 + (d - 6*m); P.y = -m; }
+}
+function kOfUlam(x, y){
+  const m = Math.max(Math.abs(x), Math.abs(y)); if(m === 0) return 0; const b = (2*m - 1)*(2*m - 1);
+  if(x === m && y > -m) return b + (y + m - 1);
+  if(y === m && x < m) return b + 2*m + (m - 1 - x);
+  if(x === -m && y < m) return b + 4*m + (m - 1 - y);
+  return b + 6*m + (x + m - 1);
+}
+function posOf(n){
+  switch(S.mode){
+    case 0: posUlam(n - S.start); break;
+    case 1: { const r = Math.sqrt(n), a = TAU*r; P.x = r*Math.cos(a); P.y = r*Math.sin(a); break; }
+    case 2: P.x = n*Math.cos(n); P.y = n*Math.sin(n); break;
+    case 3: { const r = Math.sqrt(n), a = n*S.ang*Math.PI/180; P.x = r*Math.cos(a); P.y = r*Math.sin(a); break; }
+    default: P.x = (n - 1) % S.w; P.y = -Math.floor((n - 1)/S.w);
+  }
+}
+const lo = () => S.mode === 0 ? S.start : 1;
+const hi = () => lo() + S.N - 1;
+function dotWorld(){ return S.mode === 1 ? 0.78 : S.mode === 2 ? Math.max(1, S.N/1500) : S.mode === 3 ? 0.9 : 0.9; }
+function fitHome(){
+  const m = S.mode;
+  if(m === 4){ const rows = Math.ceil(S.N/S.w) + 1, all = Math.min((W - 40)/(S.w + 1), (H - 190)/rows); S.sc = Math.max(all, Math.min(4, (W - 40)/(S.w + 1))); S.cx = (S.w - 1)/2; S.cy = S.sc > all + 1e-9 ? -(H/2 - 70)/S.sc + 1 : -(rows - 1)/2 + 0.5; }
+  else {
+    const R = m === 0 ? Math.sqrt(S.N)/2 + 1.5 : m === 2 ? S.N + 1 : Math.sqrt(S.N) + 1;
+    S.sc = Math.min(W, H - 110)/(2*R)*0.96; S.cx = 0; S.cy = 0;
+  }
+  S.moved = false; dirty = true;
+}
+const scMin = () => S.sc0*0.25, scMax = () => S.mode === 2 ? 4000 : 300;
+
+// ================================================================================================
+//  WEBGL
+// ================================================================================================
+const canvas = $('gl');
+const gl = canvas.getContext('webgl2', {antialias:false, preserveDrawingBuffer:true, alpha:false});
+if(!gl){ document.querySelector('#loading .txt').textContent = 'THIS BROWSER DOES NOT SUPPORT WEBGL2'; throw new Error('no webgl2'); }
+const VS = `#version 300 es
+in vec2 aPos; in vec4 aCol;
+uniform vec2 uRes; uniform vec2 uCenter; uniform float uScale; uniform float uSize; uniform float uMinPx;
+out vec4 vCol; out vec2 vUV;
+void main(){
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1))*2.0 - 1.0;
+  float sz = max(uSize*uScale, uMinPx);
+  vec2 px = (aPos - uCenter)*uScale + c*sz*0.5;
+  gl_Position = vec4(px/(uRes*0.5), 0.0, 1.0);
+  vCol = aCol; vUV = c;
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec4 vCol; in vec2 vUV; uniform int uShape; out vec4 o;
+void main(){
+  float a = 1.0;
+  if(uShape == 1){ float d = length(vUV); if(d > 1.0) discard; a = 1.0 - smoothstep(0.7, 1.0, d); }
+  o = vec4(vCol.rgb, vCol.a*a);
+}`;
+function sh(t, s){ const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if(!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+const UL = {}; ['uRes', 'uCenter', 'uScale', 'uSize', 'uMinPx', 'uShape'].forEach(n => UL[n] = gl.getUniformLocation(prog, n));
+const aPos = gl.getAttribLocation(prog, 'aPos'), aCol = gl.getAttribLocation(prog, 'aCol');
+function makeSet(){
+  const vao = gl.createVertexArray(), pb = gl.createBuffer(), cb = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(aPos, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, 0, 0); gl.vertexAttribDivisor(aCol, 1);
+  gl.bindVertexArray(null); return {vao, pb, cb, n:0, ns:new Uint32Array(0)};
+}
+const PR = makeSet(), CO = makeSet();      // primes, and the other numbers
+
+// ---------- colours ----------
+function hsv(h, s, v){ const i = Math.floor(h*6), f = h*6 - i, p = v*(1 - s), q = v*(1 - f*s), t = v*(1 - (1 - f)*s); const m = i % 6; return [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][m].map(x => Math.round(x*255)); }
+const lerp3 = (a, b, t) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i])*t));
+function colorOf(p, idx, total, gap){
+  switch(S.col){
+    case 1: return (isPrime(p - 2) || isPrime(p + 2)) && p > 3 ? [79, 216, 255] : (p === 3 || p === 5) ? [79, 216, 255] : [255, 70, 60];
+    case 2: { const d = p % 10; return d === 1 ? [255, 70, 60] : d === 3 ? [255, 200, 60] : d === 7 ? [90, 230, 140] : d === 9 ? [79, 160, 255] : [255, 255, 255]; }
+    case 3: { const r = p % 6; return r === 1 ? [255, 70, 60] : r === 5 ? [79, 216, 255] : [255, 255, 255]; }
+    case 4: { const t = clamp((gap - 2)/28, 0, 1); return t < 0.5 ? lerp3([79, 216, 255], [255, 255, 255], t*2) : lerp3([255, 255, 255], [255, 60, 50], (t - 0.5)*2); }
+    case 5: return hsv(0.02 + 0.8*(idx/Math.max(total - 1, 1)), 0.75, 1);
+    default: return [255, 70, 60];
+  }
+}
+
+// ---------- build the point buffers ----------
+const stats = {pi:0, twin:0, gap:0, shown:0};
+function rebuild(){
+  needBuild = false;
+  const L = lo(), Hh = hi(); ensureSieve(Hh + 120);
+  const primes = []; for(let n = Math.max(L, 2); n <= Hh; n++) if(!sieve[n]) primes.push(n);
+  const wantC = S.comps && S.N <= 600000;
+  if(S.comps && !wantC){ S.comps = false; $('btn-comps').textContent = 'SHOW OTHER NUMBERS: OFF'; $('btn-comps').classList.remove('on'); showToast('OTHER NUMBERS ARE SHOWN FOR UP TO 600,000 NUMBERS'); }
+  let twin = 0, maxGap = 0;
+  const np = primes.length, pp = new Float32Array(np*2), pc = new Uint8Array(np*4), pn = new Uint32Array(np);
+  for(let i = 0; i < np; i++){
+    const p = primes[i]; posOf(p); pp[2*i] = P.x; pp[2*i + 1] = P.y; pn[i] = p;
+    let nx = p + 1; while(nx <= sieveMax && sieve[nx]) nx++;
+    const gap = nx - p; if(!sieve[p + 2] && p + 2 <= Hh) twin++; if(gap > maxGap && p + gap <= Hh) maxGap = gap;
+    const c = colorOf(p, i, np, gap); pc[4*i] = c[0]; pc[4*i + 1] = c[1]; pc[4*i + 2] = c[2]; pc[4*i + 3] = 255;
+  }
+  upload(PR, pp, pc, pn);
+  if(wantC){
+    const nc = S.N - np, cp = new Float32Array(Math.max(nc, 0)*2), cc = new Uint8Array(Math.max(nc, 0)*4), cn = new Uint32Array(Math.max(nc, 0)); let j = 0;
+    for(let n = L; n <= Hh; n++){ if(n >= 2 && !sieve[n]) continue; posOf(n); cp[2*j] = P.x; cp[2*j + 1] = P.y; cn[j] = n; cc[4*j] = 92; cc[4*j + 1] = 102; cc[4*j + 2] = 122; cc[4*j + 3] = S.mode === 0 || S.mode === 4 ? 70 : 60; j++; }
+    upload(CO, cp.subarray(0, 2*j), cc.subarray(0, 4*j), cn.subarray(0, j));
+  } else upload(CO, new Float32Array(0), new Uint8Array(0), new Uint32Array(0));
+  stats.pi = np; stats.twin = twin; stats.gap = maxGap;
+  dirty = true; updateReadout();
+}
+function upload(set, pos, col, ns){
+  set.n = ns.length; set.ns = ns;
+  gl.bindBuffer(gl.ARRAY_BUFFER, set.pb); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, set.cb); gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
+}
+function countUpTo(set, limit){ let a = 0, b = set.n; while(a < b){ const m = (a + b) >> 1; if(set.ns[m] <= limit) a = m + 1; else b = m; } return a; }
+
+// ---------- drawing ----------
+function draw(w, h, scaleMul){
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(0.027, 0.031, 0.043, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(prog);
+  const sc = S.sc*scaleMul, cell = MODES[S.mode].cell;
+  gl.uniform2f(UL.uRes, w, h); gl.uniform2f(UL.uCenter, S.cx, S.cy); gl.uniform1f(UL.uScale, sc);
+  gl.uniform1f(UL.uSize, dotWorld()*S.pt); gl.uniform1f(UL.uMinPx, (cell ? 1.3 : 1.7)*scaleMul); gl.uniform1i(UL.uShape, cell ? 0 : 1);
+  const lim = S.start*0 + Math.min(S.show, hi());
+  [CO, PR].forEach(set => { if(!set.n) return; const k = lim >= hi() ? set.n : countUpTo(set, lim); if(!k) return; gl.bindVertexArray(set.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k); });
+  gl.bindVertexArray(null);
+}
+const ov = $('ov'), ox = ov.getContext('2d');
+function drawOverlay(){
+  ox.setTransform(dpr, 0, 0, dpr, 0, 0); ox.clearRect(0, 0, W, H);
+  const cell = MODES[S.mode].cell;
+  if(cell && S.sc >= 24 && S.show >= hi()){
+    const x0 = Math.floor(S.cx - W/2/S.sc) - 1, x1 = Math.ceil(S.cx + W/2/S.sc) + 1, y0 = Math.floor(S.cy - H/2/S.sc) - 1, y1 = Math.ceil(S.cy + H/2/S.sc) + 1;
+    if((x1 - x0)*(y1 - y0) < 4000){
+      ox.textAlign = 'center'; ox.textBaseline = 'middle'; const fs = clamp(S.sc*0.34, 8, 34);
+      for(let y = y0; y <= y1; y++) for(let x = x0; x <= x1; x++){
+        let n; if(S.mode === 0){ n = S.start + kOfUlam(x, y); } else { if(x < 0 || x >= S.w || y > 0) continue; n = 1 - y*S.w + x; }
+        if(n < lo() || n > hi()) continue;
+        const sx = (x - S.cx)*S.sc + W/2, sy = H/2 - (y - S.cy)*S.sc, pr = isPrime(n);
+        ox.font = (pr ? '700 ' : '400 ') + fs + 'px "Space Mono", monospace'; ox.fillStyle = pr ? '#0a0b0f' : 'rgba(190,200,215,.6)'; ox.fillText(String(n), sx, sy + 1);
+      }
+    }
+  }
+  if(hover){ ox.lineWidth = 1.6; ox.strokeStyle = '#4fd8ff'; ox.beginPath(); const r = Math.max(7, MODES[S.mode].cell ? S.sc*0.5 : 7); if(MODES[S.mode].cell) ox.rect(hover.sx - r, hover.sy - r, 2*r, 2*r); else ox.arc(hover.sx, hover.sy, r, 0, TAU); ox.stroke(); }
+}
+function render(){
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  draw(Math.round(W*dpr), Math.round(H*dpr), dpr); drawOverlay();
+}
+
+// ---------- reading the picture ----------
+const toWorld = (px, py) => [S.cx + (px - W/2)/S.sc, S.cy - (py - H/2)/S.sc];
+function pickAt(px, py){
+  const [wx, wy] = toWorld(px, py), m = S.mode; let n = null;
+  if(m === 0){ n = S.start + kOfUlam(Math.round(wx), Math.round(wy)); }
+  else if(m === 4){ const x = Math.round(wx), y = Math.round(wy); if(x >= 0 && x < S.w && y <= 0) n = 1 - y*S.w + x; }
+  else {
+    const r = Math.hypot(wx, wy); let n0, K;
+    if(m === 2){ n0 = Math.round(r); K = Math.max(2, Math.ceil(10/Math.max(S.sc, 1e-6))); K = Math.min(K, 300); }
+    else { n0 = Math.round(r*r); K = Math.min(400, Math.max(3, Math.ceil(r*14/Math.max(S.sc*3, 1)))); }
+    let best = 1e18;
+    for(let k = Math.max(1, n0 - K); k <= Math.min(hi(), n0 + K); k++){ posOf(k); const dx = (P.x - wx)*S.sc, dy = (P.y - wy)*S.sc, d = dx*dx + dy*dy; if(d < best){ best = d; n = k; } }
+    if(n !== null && best > 18*18) n = null;
+  }
+  if(n === null || n < lo() || n > hi()) return null;
+  posOf(n); return {n, sx:(P.x - S.cx)*S.sc + W/2, sy:H/2 - (P.y - S.cy)*S.sc};
+}
+function updateReadout(){
+  const M = MODES[S.mode], h = hi();
+  $('ro-title').textContent = M.n; $('ro-formula').textContent = M.f + (S.mode === 0 && S.start !== 1 ? ' · starts at ' + S.start : S.mode === 3 ? ' · a = ' + S.ang.toFixed(3) + '°' : S.mode === 4 ? ' · w = ' + S.w : '');
+  $('ro-n').textContent = fmt(S.N) + (S.mode === 0 && S.start !== 1 ? ' (' + fmt(S.start) + ' to ' + fmt(h) + ')' : '');
+  $('ro-pi').textContent = fmt(stats.pi); $('ro-dens').textContent = (100*stats.pi/S.N).toFixed(S.N > 1e5 ? 2 : 1) + '%  ·  1/ln(n) ≈ ' + (100/Math.log(Math.max(h, 3))).toFixed(1) + '%';
+  $('ro-twin').textContent = fmt(stats.twin); $('ro-gap').textContent = stats.gap || '—';
+  $('ro-an').textContent = M.an;
+  const hv = hover ? hover.n : null;
+  $('ro-hover').innerHTML = hv === null ? '—' : '<span class="hv">' + fmt(hv) + '</span>' + (isPrime(hv) ? ' · PRIME' : hv < 2 ? '' : ' · COMPOSITE');
+  $('ro-fact').innerHTML = hv === null ? '—' : isPrime(hv) ? 'none, it is prime' : factorize(hv);
+  $('stat').innerHTML = M.n + ' · <b style="color:#fff;font-weight:400">' + fmt(S.N) + '</b> NUMBERS';
+  $('scale-note').textContent = S.sc >= 24 && M.cell ? 'ZOOMED IN: NUMBERS SHOWN' : S.sc.toFixed(S.sc < 10 ? 2 : 0) + ' PX PER UNIT';
+}
+
+// ================================================================================================
+//  POINTER
+// ================================================================================================
+const ptrs = new Map(); let pinch = 0, dragging = false, downAt = null;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault(); canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); zoomGoal = null;
+  if(ptrs.size === 1){ dragging = true; canvas.classList.add('dragging'); downAt = {x:e.clientX, y:e.clientY}; }
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); dragging = false; }
+});
+canvas.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId); mouseX = e.clientX; mouseY = e.clientY;
+  if(prev) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if(pinch > 0) zoomAt((a.x + b.x)/2, (a.y + b.y)/2, d/pinch); pinch = d; return; }
+  if(dragging && prev){ S.cx -= (e.clientX - prev.x)/S.sc; S.cy += (e.clientY - prev.y)/S.sc; S.moved = true; dirty = true; }
+  hover = pickAt(mouseX, mouseY); updateReadout(); dirty = true;
+});
+const endPtr = e => { ptrs.delete(e.pointerId); if(ptrs.size < 2) pinch = 0; if(ptrs.size === 0){ dragging = false; canvas.classList.remove('dragging'); } };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('pointerleave', () => { if(!dragging){ hover = null; updateReadout(); dirty = true; } });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); const dy = clamp(e.deltaMode === 1 ? e.deltaY*30 : e.deltaY, -240, 240)*0.0022;
+  zoomGoal = {px:e.clientX, py:e.clientY, lf:clamp((zoomGoal ? zoomGoal.lf : 0) - dy, -2.5, 2.5)};
+}, {passive:false});
+function zoomAt(px, py, f){
+  const sc = clamp(S.sc*f, scMin(), scMax()), [wx, wy] = toWorld(px, py), r = sc/S.sc;
+  S.cx = wx - (px - W/2)/sc; S.cy = wy + (py - H/2)/sc; S.sc = sc; S.moved = true; dirty = true; return r !== 1;
+}
+canvas.addEventListener('dblclick', e => { zoomGoal = {px:e.clientX, py:e.clientY, lf:Math.log(2.2)}; });
+
+// ================================================================================================
+//  CONTROLS
+// ================================================================================================
+function showToast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 4200); }
+function chips(id, list, onclick){ const box = $(id); box.innerHTML = ''; list.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = Array.isArray(it) ? it[0] : it; b.addEventListener('click', () => onclick(i, b)); box.appendChild(b); }); }
+function setOn(id, i){ [...$(id).children].forEach((c, k) => c.classList.toggle('on', k === i)); }
+const NN = v => Math.round(Math.pow(10, 3 + v/100*3.3));
+function setMode(i, keep){
+  S.mode = i; setOn('modes', i); $('mode-note').textContent = MODES[i].note;
+  $('pb-ulam').classList.toggle('on', i === 0); $('pb-sun').classList.toggle('on', i === 3); $('pb-grid').classList.toggle('on', i === 4);
+  if(i !== 0) S.start = 1; else S.start = +$('ustart').value;
+  S.sc0 = 0; needBuild = true; fitHome(); S.sc0 = S.sc; if(!keep) writeHash();
+}
+function setCol(i){ S.col = i; setOn('cols', i); $('col-note').textContent = COLS[i][1]; needBuild = true; writeHash(); }
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); ov.style.display = hudHidden ? 'none' : ''; }
+function refitIfHome(){ const c = S.sc0; fitHome(); S.sc0 = S.sc; }
+function buildUI(){
+  chips('modes', MODES.map(m => m.n), i => setMode(i));
+  chips('cols', COLS.map(c => c[0]), i => setCol(i));
+  chips('ustart-chips', START_PRE, i => { $('ustart').value = START_PRE[i][1]; S.start = START_PRE[i][1]; ustartNote(); needBuild = true; fitHome(); S.sc0 = S.sc; writeHash(); });
+  chips('ang-chips', ANG_PRE, i => { S.ang = ANG_PRE[i][1]; $('ang').value = S.ang; $('ang-val').textContent = S.ang.toFixed(3); needBuild = true; writeHash(); });
+  chips('gw-chips', GW_PRE, i => { S.w = GW_PRE[i][1]; $('gw').value = S.w; $('gw-val').textContent = S.w; needBuild = true; fitHome(); S.sc0 = S.sc; writeHash(); });
+  $('ustart').addEventListener('input', e => { S.start = +e.target.value; $('ustart-val').textContent = S.start; ustartNote(); needBuild = true; dirty = true; });
+  $('ang').addEventListener('input', e => { S.ang = +e.target.value; $('ang-val').textContent = S.ang.toFixed(3); needBuild = true; });
+  $('gw').addEventListener('input', e => { S.w = +e.target.value; $('gw-val').textContent = S.w; needBuild = true; fitHome(); S.sc0 = S.sc; });
+  $('nn').addEventListener('input', e => { S.N = NN(+e.target.value); $('nn-val').textContent = fmt(S.N); needBuild = true; if(!S.moved){ fitHome(); S.sc0 = S.sc; } else S.sc0 = Math.min(S.sc0, S.sc); });
+  $('pt').addEventListener('input', e => { S.pt = +e.target.value/100; $('pt-val').textContent = e.target.value + '%'; dirty = true; });
+  $('btn-comps').addEventListener('click', () => { S.comps = !S.comps; $('btn-comps').textContent = 'SHOW OTHER NUMBERS: ' + (S.comps ? 'ON' : 'OFF'); $('btn-comps').classList.toggle('on', S.comps); needBuild = true; writeHash(); });
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { zoomGoal = {px:W/2, py:H/2, lf:Math.log(2)}; });
+  $('btn-out').addEventListener('click', () => { zoomGoal = {px:W/2, py:H/2, lf:-Math.log(2)}; });
+  $('btn-home').addEventListener('click', () => { fitHome(); S.sc0 = S.sc; });
+  $('btn-build').addEventListener('click', () => { if(build){ build = null; S.show = 1e12; $('btn-build').classList.remove('active'); dirty = true; return; } fitHome(); S.sc0 = S.sc; build = {t0:performance.now(), dur:Math.min(14000, 5000 + S.N/200)}; $('btn-build').classList.add('active'); setCtl(false); });
+  $('btn-save').addEventListener('click', () => saveImage(false)); $('btn-save4k').addEventListener('click', () => saveImage(true));
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show')); $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return; const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if($('ctl').classList.contains('show')) setCtl(false); }
+    else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+    else if(k === 'r' || k === 'R') $('btn-home').click(); else if(k === 'b' || k === 'B') $('btn-build').click();
+    else if(k >= '1' && k <= '5') setMode(+k - 1);
+    else if(k.startsWith('Arrow')){ e.preventDefault(); const s = 80/S.sc; S.cx += (k === 'ArrowRight' ? s : k === 'ArrowLeft' ? -s : 0); S.cy += (k === 'ArrowUp' ? s : k === 'ArrowDown' ? -s : 0); S.moved = true; dirty = true; }
+  });
+}
+function ustartNote(){ $('ustart-val').textContent = S.start; $('ustart-note').textContent = S.start === 41 ? 'With 41 at the centre, the long diagonal is Euler’s n² + n + 41: all primes for the first 40 steps.' : S.start === 17 ? 'Starting at 17 gives a different set of diagonals.' : 'Any start works. Try 17 or 41 and look at the diagonals.'; }
+
+// ---------- saving ----------
+function saveImage(big){
+  showToast('RENDERING…');
+  setTimeout(() => {
+    const ar = W/H, w = big ? (ar >= 1.7 ? 3840 : Math.round(2160*ar)) : Math.round(W*dpr), h = big ? (ar >= 1.7 ? Math.round(3840/ar) : 2160) : Math.round(H*dpr);
+    draw(w, h, w/W);
+    const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; const t = tmp.getContext('2d'); t.drawImage(canvas, 0, 0);
+    if(!big) t.drawImage(ov, 0, 0, w, h);
+    tmp.toBlob(b => {
+      if(!b){ showToast('COULD NOT SAVE THE IMAGE'); dirty = true; return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'prime-' + MODES[S.mode].n.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + S.N + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('SAVED ' + w + ' × ' + h); dirty = true;
+    }, 'image/png');
+  }, 60);
+}
+
+// ---------- share links ----------
+function writeHash(){
+  const p = new URLSearchParams(); p.set('m', S.mode); p.set('n', S.N); p.set('c', S.col);
+  if(S.mode === 0 && S.start !== 1) p.set('s', S.start); if(S.mode === 3) p.set('a', S.ang.toFixed(4)); if(S.mode === 4) p.set('w', S.w); if(S.comps) p.set('o', 1);
+  if(S.moved){ p.set('x', S.cx.toFixed(3)); p.set('y', S.cy.toFixed(3)); p.set('z', S.sc.toPrecision(5)); }
+  try{ history.replaceState(null, '', '#' + p.toString()); }catch(e){}
+}
+function readHash(){
+  if(!location.hash) return null; const p = new URLSearchParams(location.hash.slice(1)); if(p.get('m') == null) return null;
+  const num = (k, d) => (p.get(k) != null && isFinite(+p.get(k))) ? +p.get(k) : d;
+  S.N = clamp(Math.round(num('n', 40000)), 1000, 2000000); S.col = clamp(Math.round(num('c', 0)), 0, COLS.length - 1); S.start = clamp(Math.round(num('s', 1)), 1, 500);
+  S.ang = clamp(num('a', 137.507764), 0, 360); S.w = clamp(Math.round(num('w', 30)), 2, 210); S.comps = !!p.get('o');
+  return {m:clamp(Math.round(num('m', 0)), 0, MODES.length - 1), view:p.get('z') ? {x:num('x', 0), y:num('y', 0), z:num('z', 1)} : null};
+}
+function syncUI(){
+  $('nn').value = Math.round((Math.log10(S.N) - 3)/3.3*100); $('nn-val').textContent = fmt(S.N);
+  $('ustart').value = S.start; ustartNote(); $('ang').value = S.ang; $('ang-val').textContent = S.ang.toFixed(3); $('gw').value = S.w; $('gw-val').textContent = S.w;
+  $('btn-comps').textContent = 'SHOW OTHER NUMBERS: ' + (S.comps ? 'ON' : 'OFF'); $('btn-comps').classList.toggle('on', S.comps);
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['WELCOME', 'Every dot is a prime number, placed on a square spiral: 1 in the middle, then 2, 3, 4 winding outwards. If primes were random you would see snow. Instead you see diagonal lines. Nobody fully understands why.'],
+  ['READ THE NUMBERS', 'Zoom in with the scroll wheel or by pinching, and the numbers appear in the cells. Primes are bold and white. Move the cursor over a number to see its factors in the panel.'],
+  ['OTHER PICTURES', 'Open ☰ CONTROLS to switch to the Sacks spiral, polar dots, a sunflower or a grid. The sunflower has an angle slider, and the grid has a row width. Each reveals different patterns.'],
+  ['TRY START = 41', 'In the Ulam spiral, set the first number to 41. A very long diagonal of primes appears. It is Euler’s formula n² + n + 41, which gives primes for the first 40 values.'],
+  ['COLOURS', 'Colour the primes by their last digit, by twin primes, by 6k±1, or by the size of the gap to the next prime. SHOW OTHER NUMBERS adds the non-primes as faint dots.'],
+  ['BUILD AND SAVE', 'BUILD lays the numbers out one by one, which is good for screen recording. SAVE IMAGE and SAVE 4K keep the picture, and SHARE copies a link to your exact view.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length - 1 ? 'CLOSE' : 'SKIP') + '</button><span style="display:flex;gap:8px">' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button>' : '') + (i < TOUR.length - 1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show'); $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i + 1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i - 1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+// ================================================================================================
+//  FRAME LOOP
+// ================================================================================================
+function resize(){ W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); ov.width = Math.round(W*dpr); ov.height = Math.round(H*dpr); dirty = true; }
+addEventListener('resize', () => { resize(); if(!S.moved){ fitHome(); S.sc0 = S.sc; } });
+let last = performance.now(), hashT = 0;
+function frame(now){
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last)/1000); last = now;
+  if(needBuild) rebuild();
+  if(zoomGoal){
+    const step = Math.abs(zoomGoal.lf) < 2e-3 ? zoomGoal.lf : zoomGoal.lf*(1 - Math.exp(-dt*10)), before = S.sc;
+    zoomAt(zoomGoal.px, zoomGoal.py, Math.exp(step)); zoomGoal.lf -= step; hover = pickAt(zoomGoal.px, zoomGoal.py);
+    if(Math.abs(zoomGoal.lf) < 1e-4 || S.sc === before) zoomGoal = null;
+  }
+  if(build){
+    const t = clamp((now - build.t0)/build.dur, 0, 1); S.show = lo() + (hi() - lo() + 1)*t*t; dirty = true;
+    if(t >= 1){ build = null; S.show = 1e12; $('btn-build').classList.remove('active'); }
+  }
+  if(dirty){ dirty = false; render(); if(now - hashT > 500){ writeHash(); hashT = now; } }
+}
+
+// ---------- start ----------
+buildUI(); resize(); S.N = NN(48);
+const hs = readHash();
+syncUI(); setCol(S.col); setMode(hs ? hs.m : 0, true);
+if(hs && hs.view){ S.cx = hs.view.x; S.cy = hs.view.y; S.sc = hs.view.z; S.moved = true; }
+syncUI(); ustartNote();
+if(innerWidth > 1100) setCtl(true);
+$('loading').classList.add('done');
+if(!localStorage.getItem('rv-prime-tour')){ setTimeout(() => openTour(0), 900); try{ localStorage.setItem('rv-prime-tour', '1'); }catch(e){} }
+requestAnimationFrame(frame);
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

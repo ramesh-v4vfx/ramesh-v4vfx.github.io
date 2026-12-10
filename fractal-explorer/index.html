@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<!--
+Fractal Explorer - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Explore the Mandelbrot set, Julia sets, the Burning Ship and more in real time, zooming in trillions of times. Pick your colours, follow famous spots, trace an orbit and save the image.">
+
+<title>Fractal Explorer – Mandelbrot and Julia Sets with Deep Zoom | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/fractal-explorer">
+<meta property="og:title" content="Fractal Explorer – Mandelbrot and Julia Sets with Deep Zoom">
+<meta property="og:description" content="Zoom into the Mandelbrot set trillions of times, explore Julia sets and the Burning Ship, and save your own images.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/fractal-explorer">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/fractal-explorer.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+  /* left drawer: search, filters, list of every system */
+  html,body,#labels,.lbl,#canvas-wrap,#hud-layer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #q,#panel-body{-webkit-user-select:text;user-select:text;}
+  #list{position:fixed;left:20px;top:52px;bottom:150px;width:292px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-330px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #list.show{transform:none;opacity:1;pointer-events:auto;}
+  #list-head{padding:10px 12px 8px;border-bottom:1px solid var(--red-dim);}
+  #q{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 9px;outline:none;}
+  #q:focus{border-color:var(--red);}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  #sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  #sort{background:transparent;border:1px solid #ffffff2a;color:var(--text);font-size:9px;letter-spacing:1px;padding:3px 4px;color-scheme:dark;}
+  #items{flex:1;overflow-y:auto;scrollbar-width:thin;}
+  #items::-webkit-scrollbar{width:3px;}
+  #items::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .li{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;border-left:2px solid transparent;font-size:10.5px;letter-spacing:.5px;}
+  .li:hover{background:rgba(255,255,255,.04);}
+  .li.sel{background:rgba(255,43,43,.10);border-left-color:var(--red);}
+  .li i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 6px var(--c,#fff);background:var(--c,#fff);}
+  .li .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .li .d{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .li .p{color:var(--cyan);font-size:9px;}
+  #items .none{padding:20px 12px;color:var(--dim);font-size:10px;letter-spacing:1px;}
+
+  /* name labels over the 3D map */
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:54;overflow:hidden;}
+  .lbl{position:absolute;left:0;top:0;display:none;font-size:10px;letter-spacing:1.2px;color:var(--c,#cfd5dc);opacity:.95;padding:2px 3px;white-space:nowrap;cursor:pointer;pointer-events:auto;text-shadow:0 0 4px #000,0 0 2px #000,0 0 8px #000;will-change:transform;}
+  .lbl:hover,.lbl.hov{color:#fff;}
+  .lbl.sel{color:var(--red);}
+  .lbl.ring{color:#7a8494;font-size:9px;pointer-events:none;opacity:.8;}
+  .lbl .pl{color:var(--cyan);}
+  #sel-ring{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--red);z-index:55;pointer-events:none;display:none;box-shadow:0 0 10px var(--red-dim);}
+
+  /* right panel: the selected system */
+  #panel{--c:#6fd3ff;position:fixed;top:52px;right:20px;width:366px;max-height:calc(100vh - 214px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10),inset 0 0 40px rgba(255,43,43,.05);z-index:58;opacity:0;transform:translateX(20px);pointer-events:none;transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(8px);}
+  #panel.show{opacity:1;transform:none;pointer-events:auto;}
+  #panel::before{content:"";position:absolute;left:0;top:0;width:14px;height:2px;background:var(--red);box-shadow:0 0 6px var(--red);}
+  #panel-head{padding:12px 16px 10px;border-bottom:1px solid var(--red-dim);position:relative;}
+  #panel-acq{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:3px;color:var(--red);opacity:.9;}
+  #panel-acq i{width:6px;height:6px;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.1s steps(2,end) infinite;}
+  @keyframes blink{50%{opacity:.15;}}
+  #panel-title{font-size:19px;font-weight:700;letter-spacing:2px;margin-top:6px;color:#fff;text-shadow:0 0 10px color-mix(in srgb,var(--c) 40%,transparent);}
+  #panel-aka{font-size:9.5px;letter-spacing:1px;color:var(--dim);margin-top:3px;line-height:1.5;}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .tag{font-size:8.5px;letter-spacing:1.4px;padding:2px 6px;border:1px solid var(--c,#ffffff40);color:var(--c,var(--text));}
+  .tag.pl{--c:var(--cyan);} .tag.fl{--c:#ffb04f;}
+  #panel-x{position:absolute;right:10px;top:10px;background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:1px 7px;cursor:pointer;}
+  #panel-x:hover{color:var(--red);border-color:var(--red);}
+  #panel-body{overflow-y:auto;padding:4px 16px 14px;scrollbar-width:thin;}
+  #panel-body::-webkit-scrollbar{width:3px;} #panel-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #panel-body h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 6px;opacity:.9;}
+  .desc{font-size:11px;line-height:1.65;color:#c3c9d1;margin-top:10px;}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;letter-spacing:.8px;padding:3px 0;border-bottom:1px solid #ffffff0d;}
+  .row .k{color:var(--dim);white-space:nowrap;} .row .v{text-align:right;color:var(--text);}
+  .comp{margin-top:8px;padding:8px 9px;border:1px solid #ffffff14;background:rgba(255,255,255,.015);}
+  .comp.me{border-color:var(--red-dim);}
+  .comp .ch{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1px;}
+  .comp .ch i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 7px var(--c);}
+  .comp .ch em{font-style:normal;color:var(--dim);margin-left:auto;font-size:10px;}
+  .cg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:6px;}
+  .cg div{display:flex;justify-content:space-between;font-size:9.8px;letter-spacing:.6px;}
+  .cg span{color:var(--dim);}
+  .est{color:#ffb04f;}
+  svg.cmp{display:block;margin-top:7px;width:100%;height:50px;}
+  .pitem{padding:5px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;}
+  .pitem b{color:var(--cyan);font-weight:700;letter-spacing:.8px;}
+  .pitem .m{color:var(--dim);font-size:9.8px;margin-top:1px;line-height:1.5;}
+  .pitem .hz{color:#7dff9c;}
+  .nb{display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;cursor:pointer;border-bottom:1px solid #ffffff0d;}
+  .nb:hover{color:var(--red);} .nb span:last-child{color:var(--dim);}
+  .src{font-size:9px;line-height:1.6;color:var(--dim);margin-top:12px;}
+
+  /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+  /* H-R diagram */
+  
+  #hr-unused{position:fixed;left:20px;bottom:150px;z-index:59;width:340px;background:rgba(7,8,11,.94);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.12);backdrop-filter:blur(8px);display:none;padding:8px 10px 10px;}
+  #hr.show{display:block;}
+  #hr .hh{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:3px;color:var(--red);margin-bottom:5px;}
+  #hr .hh button{background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:0 6px;cursor:pointer;}
+  #hr canvas{width:100%;height:250px;cursor:crosshair;}
+  #hr .cap{font-size:9px;line-height:1.55;color:var(--dim);margin-top:5px;letter-spacing:.5px;}
+  #hr-tip{position:absolute;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid var(--red-dim);font-size:9.5px;padding:2px 6px;display:none;white-space:nowrap;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+  /* ---- fractal explorer ---- */
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #gl.dragging{cursor:grabbing;} #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:52;}
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .swatch{display:inline-block;width:34px;height:8px;margin-right:6px;vertical-align:middle;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #jbox{display:none;} #jbox.on{display:block;}
+  #jmap{display:block;width:100%;height:150px;border:1px solid #ffffff22;cursor:crosshair;touch-action:none;background:#000;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:900px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">STARTING THE FRACTAL ENGINE</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="t" id="ro-title">—</div><div class="f" id="ro-formula">—</div>
+  <div class="rr">
+    <div class="r"><span>CENTRE (RE)</span><span id="ro-x">—</span></div>
+    <div class="r"><span>CENTRE (IM)</span><span id="ro-y">—</span></div>
+  </div>
+  <div class="r"><span>ZOOM</span><span id="ro-zoom">—</span></div>
+  <div class="r"><span>ITERATIONS</span><span id="ro-it">—</span></div>
+  <div class="an" id="ro-an"></div>
+</div>
+<div id="cursor-info"></div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>FRACTAL</h4>
+    <div class="chips" id="types"></div>
+    <div class="note" id="type-note"></div>
+    <div id="jbox">
+      <h4>JULIA CONSTANT · CLICK THE MAP</h4>
+      <canvas id="jmap" width="300" height="200"></canvas>
+      <div class="chips" id="jpresets" style="margin-top:8px"></div>
+      <div class="chips" style="margin-top:8px"><button class="chip" id="btn-morph">MORPH: OFF</button></div>
+      <div class="note" id="jc-val"></div>
+    </div>
+    <h4 id="places-h">FAMOUS PLACES</h4>
+    <div id="places"></div>
+    <h4>COLOURS</h4>
+    <div class="chips" id="pals"></div>
+    <div class="rangewrap"><span>DENSITY</span><input id="dens" type="range" min="2" max="80" step="1" value="30"><b id="dens-val">30</b></div>
+    <div class="rangewrap"><span>SHIFT</span><input id="shift" type="range" min="0" max="100" step="1" value="0"><b id="shift-val">0</b></div>
+    <div class="chips" style="margin-top:8px"><button class="chip" id="btn-cycle">CYCLE COLOURS: OFF</button><button class="chip" id="btn-inside">INSIDE: BLACK</button></div>
+    <h4>DETAIL</h4>
+    <div class="chips"><button class="chip on" id="btn-auto">AUTO ITERATIONS</button></div>
+    <div class="rangewrap"><span>ITERATIONS</span><input id="iters" type="range" min="0" max="100" step="1" value="40"><b id="iters-val">—</b></div>
+    <div class="note">More iterations reveal finer detail near the edge of the set, but take longer to draw. Auto raises it as you zoom in.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO MOVE · SCROLL OR PINCH TO ZOOM · DOUBLE-CLICK TO ZOOM IN</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Fractals, places and colours (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn" id="btn-dive" title="Keep zooming in on the centre (D)">AUTO DIVE</button>
+    <button class="btn" id="btn-orbit" title="Draw the path the point under the cursor takes (O)">ORBIT: OFF</button>
+    <button class="btn" id="btn-home" title="Back to the full view (R)">HOME</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-quality" title="Edge smoothing when the picture stops moving (Q)">SMOOTH: 2×</button>
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-save4k" title="Render and save a 3840×2160 picture">SAVE 4K</button>
+    <button class="btn" id="btn-share" title="Copy a link to exactly this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<div id="scale-note">—</div>
+<div id="scalebar"><div class="txt">1</div><div class="bar" style="width:100px"></div></div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE MATHS</h3>
+  <p><b>THE MANDELBROT SET</b> Take a point c on the plane and repeat z → z² + c, starting from z = 0. If z stays small forever, c is in the set and is drawn black. If it flies off to infinity, c is outside, and the colour shows how quickly it escaped. The edge of the set is endlessly detailed.</p>
+  <p><b>JULIA SETS</b> The same rule, but c is fixed and the starting point z is the one you vary. Each point on the Mandelbrot set gives a different Julia set, and the map in the controls lets you choose it.</p>
+  <p><b>THE OTHERS</b> The Burning Ship takes the absolute value of the parts of z before squaring. The Tricorn uses the complex conjugate. The Multibrot uses z³ + c. The Newton fractal colours each point by which of the three roots of z³ − 1 Newton’s method finds, and shows how a simple method can behave chaotically.</p>
+  <p><b>DEEP ZOOM</b> A graphics card normally runs out of precision after zooming in about a hundred thousand times. For the Mandelbrot set this page works out one centre point very precisely and draws every pixel as a small difference from it (perturbation theory), which allows zooms of trillions. After that the picture would blur, so the zoom stops. The other fractals stop earlier.</p>
+  <p><b>COLOURS</b> The colour comes from a smooth escape count, so there are no hard bands. Inside points are black.</p>
+  <p><b>HOW THE ZOOM COMPARISON WORKS</b> It pretends the first full view was as wide as the distance from the Earth to the Sun, then tells you what your current view would measure on that scale.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+// ================================================================================================
+//  FRACTAL EXPLORER
+//  Everything is drawn by the graphics card (WebGL2), one fragment shader per pixel.
+//  Mandelbrot deep zoom: one reference point is iterated in JavaScript doubles, and every pixel is
+//  drawn as a small difference from it (perturbation theory), which is what allows zooms of trillions.
+// ================================================================================================
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const BASE_H = 2.6;                         // the height of the full view in the complex plane, so zoom = BASE_H / height
+
+// ---------- the fractals ----------
+const TYPES = [
+  {n:'MANDELBROT SET', f:'z → z² + c', home:[-0.5, 0, 2.6], max:1e12, note:'The classic. Black points never escape; the colours show how fast the others do. Zoom anywhere along the edge.'},
+  {n:'JULIA SET', f:'z → z² + c, with c fixed', home:[0, 0, 2.6], max:1e12, note:'One Julia set for every point of the Mandelbrot set. Choose c on the map below, or press MORPH to watch it change.'},
+  {n:'BURNING SHIP', f:'z → (|Re z| + i|Im z|)² + c', home:[-0.5, -0.5, 3.4], max:1e4, note:'Take the absolute value of each part before squaring and a burning ship appears, with the mast at the lower left.'},
+  {n:'TRICORN', f:'z → z̄² + c', home:[0, 0, 3.4], max:2e4, note:'Like the Mandelbrot set but with the complex conjugate. It has three-fold symmetry.'},
+  {n:'MULTIBROT (POWER 3)', f:'z → z³ + c', home:[0, 0, 3.0], max:2e4, note:'Raise z to the third power instead of the second and the set grows two bulbs.'},
+  {n:'NEWTON FRACTAL', f:'z → z − (z³ − 1) / 3z²', home:[0, 0, 3.0], max:2e4, note:'Each colour is one of the three roots of z³ = 1. Newton’s method picks a root, and near the borders it cannot decide.'}
+];
+const PLACES = {
+  0: [
+    ['FULL VIEW', -0.5, 0, 1],
+    ['SEAHORSE VALLEY', -0.7436438870371587, 0.13182590420531198, 5e8],
+    ['SPIRAL', -0.761574, -0.0847596, 4000],
+    ['TRIPLE SPIRAL', -0.088, 0.654, 800],
+    ['MINI MANDELBROT', -1.7548776662466927, 0, 120],
+    ['ELEPHANT VALLEY', 0.2549870375144766, 0.0005679790528465, 3e5],
+    ['FEIGENBAUM POINT', -1.4011551890920506, 0, 5e3]
+  ],
+  2: [['THE SHIP', -0.5, -0.5, 1], ['THE MAST', -1.762, -0.028, 60]]
+};
+const JULIAS = [['DENDRITE', 0, 1], ['RABBIT', -0.123, 0.745], ['SAN MARCO', -0.75, 0], ['SIEGEL DISK', -0.391, -0.587], ['SPIRAL', -0.7269, 0.1889], ['AIRPLANE', -1.7549, 0], ['FLAME', 0.285, 0.01]];
+// cosine palettes: colour = a + b cos(2π(c t + d))
+const PALS = [
+  ['FIRE', [0.5,0.5,0.5], [0.5,0.5,0.5], [1,0.7,0.4], [0,0.15,0.2]],
+  ['OCEAN', [0.2,0.5,0.65], [0.2,0.4,0.4], [1,1,1], [0,0.1,0.3]],
+  ['NEON', [0.5,0.5,0.5], [0.5,0.5,0.5], [1,1,1], [0.8,0.9,0.3]],
+  ['SUNSET', [0.8,0.5,0.4], [0.2,0.4,0.2], [2,1,1], [0,0.25,0.25]],
+  ['GOLD', [0.5,0.4,0.2], [0.5,0.4,0.2], [1,1,1], [0,0.05,0.1]],
+  ['RAINBOW', [0.5,0.5,0.5], [0.5,0.5,0.5], [1,1,1], [0,0.33,0.67]],
+  ['ICE', [0.6,0.75,0.9], [0.4,0.25,0.1], [1,1,1], [0,0.1,0.2]],
+  ['HUD RED', [0.5,0.12,0.1], [0.5,0.2,0.2], [1,1,1], [0,0.08,0.18]],
+  ['MONO', [0.5,0.5,0.5], [0.5,0.5,0.5], [1,1,1], [0,0,0]]
+];
+
+// ---------- state ----------
+const S = {type:0, cx:-0.5, cy:0, vh:2.6, jx:-0.8, jy:0.156, pal:0, dens:30, shift:0, cycle:false, inside:0, auto:true, iters:400, aa:2};
+let W = innerWidth, H = innerHeight;
+let phase = 0, morph = false, morphT = 0, dive = false, orbitOn = false, anim = null;
+let dirty = true, lastMove = 0, hudHidden = false;
+const zoomOf = () => BASE_H / S.vh;
+const maxZoom = () => TYPES[S.type].max;
+
+// ================================================================================================
+//  WEBGL
+// ================================================================================================
+const canvas = $('gl');
+const gl = canvas.getContext('webgl2', {antialias:false, preserveDrawingBuffer:true, powerPreference:'high-performance'});
+if(!gl){ document.querySelector('#loading .txt').textContent = 'THIS BROWSER DOES NOT SUPPORT WEBGL2'; throw new Error('no webgl2'); }
+
+const VERT = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }`;
+
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform vec2 uRes; uniform vec2 uCenter; uniform float uViewH; uniform int uMax; uniform int uType; uniform vec2 uJulia; uniform int uAA;
+uniform vec3 uPA, uPB, uPC, uPD; uniform float uDens, uOff; uniform vec3 uInside;
+out vec4 outColor;
+vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x + a.y*b.y, a.y*b.x - a.x*b.y) / dot(b, b); }
+vec3 palette(float t){ return uPA + uPB*cos(6.28318530718*(uPC*t + uPD)); }
+vec3 colorize(vec2 r){
+  float nu = r.x, aux = r.y;
+  if(aux < 0.0) return uInside;
+  if(aux > 0.0){ return min(palette(aux*0.31 + uOff) * (0.3 + 0.7*exp(-max(nu,0.0)*0.07)), vec3(1.0)); }       // Newton: one colour per root, darker the longer it took
+  return palette(pow(nu, 0.4)*uDens*0.0075 + uOff);
+}
+`;
+const DIRECT = COMMON + `
+vec2 newton(vec2 z){
+  for(int i = 0; i < 8000; i++){
+    if(i >= uMax) return vec2(0.0, -1.0);
+    vec2 z2 = cmul(z, z); vec2 z3 = cmul(z2, z); vec2 den = 3.0*z2; if(dot(den, den) < 1e-12) den.x += 1e-6;
+    z = cdiv(2.0*z3 + vec2(1.0, 0.0), den);
+    float d0 = length(z - vec2(1.0, 0.0)), d1 = length(z - vec2(-0.5, 0.8660254)), d2 = length(z - vec2(-0.5, -0.8660254));
+    float d = min(d0, min(d1, d2));
+    if(d < 1e-4) return vec2(float(i) - log2(log(d)/log(1e-4)), d0 < 1e-4 ? 1.0 : (d1 < 1e-4 ? 2.0 : 3.0));
+  }
+  return vec2(0.0, -1.0);
+}
+vec2 fractal(vec2 p){
+  if(uType == 5) return newton(p);
+  vec2 z, c;
+  if(uType == 1){ z = p; c = uJulia; } else { z = vec2(0.0); c = p; if(uType == 2) c.y = -c.y; }
+  if(uType == 0){                                   // skip the two big black regions at once
+    float q = (c.x - 0.25)*(c.x - 0.25) + c.y*c.y;
+    if(q*(q + (c.x - 0.25)) < 0.25*c.y*c.y) return vec2(0.0, -1.0);
+    if((c.x + 1.0)*(c.x + 1.0) + c.y*c.y < 0.0625) return vec2(0.0, -1.0);
+  }
+  float r2 = 0.0; int i = 0;
+  for(i = 0; i < 8000; i++){
+    if(i >= uMax) return vec2(0.0, -1.0);
+    if(uType == 4) z = vec2(z.x*z.x*z.x - 3.0*z.x*z.y*z.y, 3.0*z.x*z.x*z.y - z.y*z.y*z.y) + c;
+    else if(uType == 2) z = vec2(z.x*z.x - z.y*z.y, 2.0*abs(z.x*z.y)) + c;
+    else if(uType == 3) z = vec2(z.x*z.x - z.y*z.y, -2.0*z.x*z.y) + c;
+    else z = vec2(z.x*z.x - z.y*z.y, 2.0*z.x*z.y) + c;
+    r2 = dot(z, z); if(r2 > 65536.0) break;
+  }
+  float pw = (uType == 4) ? 3.0 : 2.0;
+  return vec2(max(float(i) + 1.0 - log2(0.5*log(r2))/log2(pw), 0.0), 0.0);
+}
+void main(){
+  vec3 acc = vec3(0.0); float n = float(uAA*uAA);
+  for(int ay = 0; ay < 4; ay++){ if(ay >= uAA) break; for(int ax = 0; ax < 4; ax++){ if(ax >= uAA) break;
+    vec2 off = (vec2(float(ax), float(ay)) + 0.5)/float(uAA) - 0.5;
+    vec2 p = uCenter + (gl_FragCoord.xy + off - 0.5*uRes)/uRes.y*uViewH;
+    acc += colorize(fractal(p));
+  } }
+  outColor = vec4(acc/n, 1.0);
+}`;
+const PERTURB = COMMON + `
+uniform sampler2D uRef; uniform int uRefLen; uniform int uJ;
+vec2 refAt(int m){ return texelFetch(uRef, ivec2(m & 2047, m >> 11), 0).rg; }
+vec2 fractal(vec2 off){
+  vec2 d = (uJ == 1) ? off : vec2(0.0); vec2 dc = (uJ == 1) ? vec2(0.0) : off; int m = 0;      // Mandelbrot: the pixel is a change in c. Julia: the pixel is a change in the starting z.
+  for(int i = 0; i < 8000; i++){
+    if(i >= uMax) return vec2(0.0, -1.0);
+    vec2 Z = refAt(m);
+    d = 2.0*cmul(Z, d) + cmul(d, d) + dc;
+    m++;
+    vec2 z = refAt(m) + d; float r2 = dot(z, z);
+    if(r2 > 65536.0) return vec2(max(float(i) + 1.0 - log2(0.5*log(r2)), 0.0), 0.0);
+    if(r2 < dot(d, d) || m >= uRefLen - 1){ d = z - refAt(0); m = 0; }            // rebase onto the start of the reference orbit when the difference stops being small
+  }
+  return vec2(0.0, -1.0);
+}
+void main(){
+  vec3 acc = vec3(0.0); float n = float(uAA*uAA);
+  for(int ay = 0; ay < 4; ay++){ if(ay >= uAA) break; for(int ax = 0; ax < 4; ax++){ if(ax >= uAA) break;
+    vec2 off = (vec2(float(ax), float(ay)) + 0.5)/float(uAA) - 0.5;
+    vec2 dc = (gl_FragCoord.xy + off - 0.5*uRes)/uRes.y*uViewH;
+    acc += colorize(fractal(dc));
+  } }
+  outColor = vec4(acc/n, 1.0);
+}`;
+
+function compile(type, src){
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(s)); throw new Error('shader: ' + gl.getShaderInfoLog(s)); }
+  return s;
+}
+function program(frag){
+  const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, frag)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+  p.u = {}; return p;
+}
+const progDirect = program(DIRECT), progPerturb = program(PERTURB);
+const vao = gl.createVertexArray();
+function U(p, name){ if(!(name in p.u)) p.u[name] = gl.getUniformLocation(p, name); return p.u[name]; }
+
+// the reference orbit for deep zoom: a 2048 x 4 float texture holding up to 8192 points of z
+const REF_W = 2048, REF_H = 4, REF_MAX = REF_W*REF_H;
+const refTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, refTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, REF_W, REF_H, 0, gl.RG, gl.FLOAT, new Float32Array(REF_W*REF_H*2));
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const refBuf = new Float32Array(REF_W*REF_H*2);
+let refKey = '', refLen = 1;
+function buildRef(cx, cy, maxN, jul){
+  const key = cx + ',' + cy + ',' + maxN + ',' + jul + ',' + (jul ? S.jx + ',' + S.jy : ''); if(key === refKey) return;
+  refKey = key; let zx = jul ? cx : 0, zy = jul ? cy : 0, n = 0; const N = Math.min(maxN + 2, REF_MAX), kx = jul ? S.jx : cx, ky = jul ? S.jy : cy;
+  for(n = 0; n < N; n++){
+    refBuf[2*n] = zx; refBuf[2*n+1] = zy;
+    if(zx*zx + zy*zy > 1e8){ n++; break; }
+    const t = zx*zx - zy*zy + kx; zy = 2*zx*zy + ky; zx = t;
+  }
+  refLen = Math.max(n, 2);
+  gl.bindTexture(gl.TEXTURE_2D, refTex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, REF_W, REF_H, gl.RG, gl.FLOAT, refBuf);
+}
+
+// ---------- how many iterations ----------
+function itersFromSlider(v){ return Math.round(50*Math.pow(160, v/100)); }
+function currentIters(){ return S.auto ? clamp(Math.round(150 + 110*Math.log2(Math.max(zoomOf(), 1))), 200, 8000) : S.iters; }
+const usePerturb = () => (S.type === 0 || S.type === 1) && zoomOf() > 1500 && !window.__noDeep;
+
+// ---------- one draw ----------
+function draw(w, h, aa){
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  const deep = usePerturb(), p = deep ? progPerturb : progDirect, it = currentIters();
+  gl.useProgram(p);
+  gl.uniform2f(U(p, 'uRes'), w, h);
+  gl.uniform1f(U(p, 'uViewH'), S.vh);
+  gl.uniform1i(U(p, 'uMax'), it); gl.uniform1i(U(p, 'uType'), S.type); gl.uniform1i(U(p, 'uAA'), aa);
+  gl.uniform2f(U(p, 'uJulia'), S.jx, S.jy);
+  const P = PALS[S.pal]; gl.uniform3fv(U(p, 'uPA'), P[1]); gl.uniform3fv(U(p, 'uPB'), P[2]); gl.uniform3fv(U(p, 'uPC'), P[3]); gl.uniform3fv(U(p, 'uPD'), P[4]);
+  gl.uniform1f(U(p, 'uDens'), S.dens); gl.uniform1f(U(p, 'uOff'), S.shift/100 + phase);
+  gl.uniform3f(U(p, 'uInside'), S.inside ? 1 : 0, S.inside ? 1 : 0, S.inside ? 1 : 0);
+  if(deep){
+    buildRef(S.cx, S.cy, it, S.type === 1); gl.uniform1i(U(p, 'uJ'), S.type === 1 ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(U(p, 'uRef'), 0); gl.uniform1i(U(p, 'uRefLen'), refLen);
+    gl.uniform2f(U(p, 'uCenter'), 0, 0);
+  } else gl.uniform2f(U(p, 'uCenter'), S.cx, S.cy);
+  gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let lowScale = 0.6, lastLowMs = 0;
+function drawLow(){
+  const t0 = performance.now(); draw(Math.max(2, Math.round(W*lowScale)), Math.max(2, Math.round(H*lowScale)), 1);
+  gl.finish(); lastLowMs = performance.now() - t0;                         // adapt the quality while moving to the speed of this graphics card
+  if(lastLowMs > 30) lowScale = Math.max(0.22, lowScale*0.85); else if(lastLowMs < 12) lowScale = Math.min(1, lowScale*1.06);
+}
+function drawFinal(){ const d = Math.min(devicePixelRatio || 1, 2); draw(Math.round(W*d), Math.round(H*d), S.aa); }
+
+// ================================================================================================
+//  NUMBERS ON SCREEN
+// ================================================================================================
+function fmtZoom(z){
+  if(z < 1000) return (z < 10 ? z.toFixed(2) : z < 100 ? z.toFixed(1) : Math.round(z)) + '×';
+  const e = Math.floor(Math.log10(z)), m = z/Math.pow(10, e);
+  return m.toFixed(1) + '×10' + String(e).replace(/\d/g, d => SUP[d]);
+}
+const OBJECTS = [['a proton', 1.7e-15], ['an atom', 1e-10], ['a DNA helix', 2.5e-9], ['a virus', 1e-7], ['a bacterium', 2e-6], ['a red blood cell', 8e-6], ['a human hair', 7e-5], ['a grain of salt', 3e-4], ['an ant', 4e-3], ['a coin', 0.024], ['a banana', 0.2], ['a person', 1.7], ['a bus', 12], ['a football pitch', 105], ['a small town', 3000], ['a big city', 5e4], ['the Moon’s width', 3.5e6], ['the Earth', 1.27e7], ['Jupiter', 1.4e8], ['the Sun', 1.39e9], ['the Earth–Sun distance', 1.496e11]];
+function analogy(){
+  const wm = 1.496e11/zoomOf(); let best = OBJECTS[0], bd = 1e9;
+  OBJECTS.forEach(o => { const d = Math.abs(Math.log10(o[1]) - Math.log10(wm)); if(d < bd){ bd = d; best = o; } });
+  return zoomOf() < 1.5 ? 'This is the full view. Pretend it is as wide as the distance from the Earth to the Sun.' : 'If the full view were as wide as the Earth–Sun distance, this view would be about as wide as ' + best[0] + '.';
+}
+function updateReadout(){
+  const T = TYPES[S.type], z = zoomOf(), dg = clamp(Math.ceil(Math.log10(Math.max(z, 1))) + 6, 6, 17);
+  $('ro-title').textContent = T.n; $('ro-formula').textContent = T.f;
+  $('ro-x').textContent = S.cx.toFixed(Math.min(dg, 16)); $('ro-y').textContent = S.cy.toFixed(Math.min(dg, 16));
+  $('ro-zoom').textContent = fmtZoom(z) + (z >= maxZoom()*0.98 ? ' (MAX)' : '');
+  $('ro-it').textContent = currentIters().toLocaleString('en-US') + (S.auto ? ' · AUTO' : '') + (usePerturb() ? ' · DEEP' : '');
+  $('ro-an').textContent = analogy();
+  $('stat').innerHTML = T.n + ' · ZOOM <b style="color:#fff;font-weight:400">' + fmtZoom(z) + '</b>';
+  if(S.auto) $('iters-val').textContent = currentIters().toLocaleString('en-US');
+  const ppl = (H/S.vh);                                     // pixels per unit
+  const nice = [1e-13,1e-12,1e-11,1e-10,1e-9,1e-8,1e-7,1e-6,1e-5,1e-4,1e-3,1e-2,0.1,0.2,0.5,1,2]; let u = nice[0]; for(const v of nice) if(v*ppl <= 160) u = v;
+  $('scalebar').firstElementChild.textContent = u >= 0.01 ? String(u) : u.toExponential(0).replace('e-', '×10⁻').replace(/⁻(\d+)/, (m, d) => '⁻' + d.replace(/\d/g, x => SUP[x]));
+  $('scalebar').lastElementChild.style.width = (u*ppl).toFixed(0) + 'px';
+  const vw = S.vh*W/H, vs = vw >= 0.01 ? vw.toFixed(vw < 1 ? 3 : 2) : (vw/Math.pow(10, Math.floor(Math.log10(vw)))).toFixed(2) + '×10' + String(Math.floor(Math.log10(vw))).replace('-', '⁻').replace(/\d/g, d => SUP[d]);
+  $('scale-note').textContent = 'VIEW ' + vs + ' WIDE';
+}
+
+// ================================================================================================
+//  VIEW CHANGES
+// ================================================================================================
+function setView(cx, cy, vh){
+  stage1 = false;
+  S.vh = clamp(vh, BASE_H/maxZoom(), BASE_H*8); S.cx = cx; S.cy = cy; dirty = true; lastMove = performance.now();
+}
+function zoomAt(px, py, factor){
+  const wx = S.cx + (px - W/2)/H*S.vh, wy = S.cy - (py - H/2)/H*S.vh;
+  const vh = clamp(S.vh*factor, BASE_H/maxZoom(), BASE_H*8), r = vh/S.vh;
+  if(factor < 1 && S.vh*factor < BASE_H/maxZoom() && performance.now() - (zoomAt.t || 0) > 4000){ zoomAt.t = performance.now(); showToast('MAXIMUM ZOOM FOR THIS FRACTAL (' + fmtZoom(maxZoom()) + '). BEYOND THIS THE GRAPHICS CARD RUNS OUT OF PRECISION'); }
+  setView(wx - (wx - S.cx)*r, wy - (wy - S.cy)*r, vh);
+}
+function flyTo(cx, cy, zoom, secs){
+  const vh1 = BASE_H/zoom, lr = Math.abs(Math.log10(S.vh) - Math.log10(vh1));
+  anim = {t0:performance.now(), dur:(secs || clamp(1.2 + 0.45*lr, 1.2, 8))*1000, cx0:S.cx, cy0:S.cy, vh0:S.vh, cx1:cx, cy1:cy, vh1};
+  dive = false; $('btn-dive').classList.remove('active');
+}
+// ---------- finding the edge of the set, so a dive never ends inside the black ----------
+function escIter(x, y, max){
+  const T = S.type; let zx, zy, cx, cy;
+  if(T === 1){ zx = x; zy = y; cx = S.jx; cy = S.jy; } else { zx = 0; zy = 0; cx = x; cy = (T === 2) ? -y : y; }
+  for(let i = 0; i < max; i++){
+    let nx, ny;
+    if(T === 4){ nx = zx*zx*zx - 3*zx*zy*zy + cx; ny = 3*zx*zx*zy - zy*zy*zy + cy; }
+    else if(T === 2){ nx = zx*zx - zy*zy + cx; ny = 2*Math.abs(zx*zy) + cy; }
+    else if(T === 3){ nx = zx*zx - zy*zy + cx; ny = -2*zx*zy + cy; }
+    else { nx = zx*zx - zy*zy + cx; ny = 2*zx*zy + cy; }
+    zx = nx; zy = ny; if(zx*zx + zy*zy > 4e4) return i;
+  }
+  return max;
+}
+function findEdge(hx, hy, half, maxIt){
+  const N = 28, step = 2*half/(N - 1), ins = [], out = [];
+  for(let i = 0; i < N; i++) for(let j = 0; j < N; j++){
+    const x = hx + (i/(N - 1) - 0.5)*2*half, y = hy + (j/(N - 1) - 0.5)*2*half;
+    (escIter(x, y, maxIt) >= maxIt ? ins : out).push([x, y]);
+  }
+  if(!ins.length || !out.length) return null;
+  const pairs = [];
+  ins.forEach(a => { let bd = 1e9, bb = null; for(const b of out){ const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if(d < bd){ bd = d; bb = b; } } if(bd < 2.2*step) pairs.push([a, bb]); });
+  if(!pairs.length) return null;
+  let [a, b] = pairs[Math.floor(Math.random()*pairs.length)];
+  for(let k = 0; k < 52; k++){ const m = [(a[0] + b[0])/2, (a[1] + b[1])/2]; if(escIter(m[0], m[1], maxIt) >= maxIt) a = m; else b = m; }
+  return [(a[0] + b[0])/2, (a[1] + b[1])/2];
+}
+function startDive(){
+  const T = TYPES[S.type]; let tgt = null;
+  if(S.type !== 5){
+    tgt = zoomOf() > 30 ? findEdge(S.cx, S.cy, S.vh*0.7, clamp(currentIters(), 300, 3000)) : findEdge(T.home[0], T.home[1], T.home[2]*0.5, 1200);
+  }
+  if(!tgt) tgt = [S.cx, S.cy];
+  const z = maxZoom()*0.5, lr = Math.abs(Math.log10(z) - Math.log10(zoomOf()));
+  flyTo(tgt[0], tgt[1], z, clamp(6 + 3.2*lr, 8, 45));
+  anim.dive = true; anim.lin = true; $('btn-dive').classList.add('active');
+}
+function stepAnim(now){
+  if(!anim) return false;
+  let s = clamp((now - anim.t0)/anim.dur, 0, 1); const e = anim.lin ? s : s*s*(3 - 2*s);
+  const vh = Math.exp(Math.log(anim.vh0) + (Math.log(anim.vh1) - Math.log(anim.vh0))*e), r = anim.vh1/anim.vh0;
+  const g = Math.abs(1 - r) < 1e-6 ? 1 - e : (vh/anim.vh0 - r)/(1 - r);
+  S.vh = vh; S.cx = anim.cx1 + (anim.cx0 - anim.cx1)*g; S.cy = anim.cy1 + (anim.cy0 - anim.cy1)*g;
+  if(s >= 1){ S.vh = anim.vh1; S.cx = anim.cx1; S.cy = anim.cy1; if(anim.dive){ $('btn-dive').classList.remove('active'); showToast('MAXIMUM ZOOM REACHED FOR THIS FRACTAL'); } anim = null; }
+  return true;
+}
+
+// ================================================================================================
+//  POINTER
+// ================================================================================================
+const ptrs = new Map(); let pinch = 0, dragging = false, mouseX = -1, mouseY = -1;
+function stopAuto(){ anim = null; $('btn-dive').classList.remove('active'); }
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault(); canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); stopAuto();
+  if(ptrs.size === 1){ dragging = true; canvas.classList.add('dragging'); }
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); dragging = false; }
+  mouseX = e.clientX; mouseY = e.clientY; drawOrbit();
+});
+canvas.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId); mouseX = e.clientX; mouseY = e.clientY;
+  if(prev) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 2){
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if(pinch > 0) zoomAt((a.x + b.x)/2, (a.y + b.y)/2, pinch/d); pinch = d; return;
+  }
+  if(dragging && prev){ setView(S.cx - (e.clientX - prev.x)/H*S.vh, S.cy + (e.clientY - prev.y)/H*S.vh, S.vh); }
+  cursorInfo(); drawOrbit();
+});
+const endPtr = e => { ptrs.delete(e.pointerId); if(ptrs.size < 2) pinch = 0; if(ptrs.size === 0){ dragging = false; canvas.classList.remove('dragging'); } };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('pointerleave', () => { if(!dragging){ mouseX = -1; $('cursor-info').textContent = ''; drawOrbit(); } });
+let zoomGoal = null;
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); stopAuto(); const dy = clamp(e.deltaMode === 1 ? e.deltaY*30 : e.deltaY, -240, 240)*0.0022;
+  zoomGoal = {px:e.clientX, py:e.clientY, lf:clamp((zoomGoal ? zoomGoal.lf : 0) + dy, -2.5, 2.5)}; mouseX = e.clientX; mouseY = e.clientY;
+}, {passive:false});
+canvas.addEventListener('dblclick', e => {
+  stopAuto(); const f = e.shiftKey ? 2.5 : 0.4, vh = clamp(S.vh*f, BASE_H/maxZoom(), BASE_H*8), r = vh/S.vh;
+  const wx = S.cx + (e.clientX - W/2)/H*S.vh, wy = S.cy - (e.clientY - H/2)/H*S.vh;
+  anim = {t0:performance.now(), dur:450, cx0:S.cx, cy0:S.cy, vh0:S.vh, cx1:wx - (wx - S.cx)*r, cy1:wy - (wy - S.cy)*r, vh1:vh};
+  anim.cx1 = anim.cx1; 
+});
+function cursorInfo(){
+  if(mouseX < 0) return;
+  const wx = S.cx + (mouseX - W/2)/H*S.vh, wy = S.cy - (mouseY - H/2)/H*S.vh, dg = clamp(Math.ceil(Math.log10(Math.max(zoomOf(), 1))) + 5, 5, 15);
+  $('cursor-info').textContent = wx.toFixed(dg) + (wy < 0 ? ' − ' : ' + ') + Math.abs(wy).toFixed(dg) + ' i';
+}
+
+// ---------- the orbit overlay: the path that the point under the cursor takes ----------
+const ov = $('ov'), ox = ov.getContext('2d');
+function orbitPoints(wx, wy){
+  const pts = []; let x, y, cx = wx, cy = wy;
+  const T = S.type;
+  if(T === 1){ x = wx; y = wy; cx = S.jx; cy = S.jy; } else { x = 0; y = 0; if(T === 2) cy = -wy; }
+  if(T === 5){ x = wx; y = wy; }
+  pts.push([x, T === 2 ? -y : y]);
+  for(let i = 0; i < 60; i++){
+    let nx, ny;
+    if(T === 5){ const r2 = x*x + y*y; const x2 = x*x - y*y, y2 = 2*x*y, x3 = x2*x - y2*y, y3 = x2*y + y2*x; const nxr = 2*x3 + 1, nyr = 2*y3, dx = 3*x2, dy = 3*y2, dd = dx*dx + dy*dy || 1e-12; nx = (nxr*dx + nyr*dy)/dd; ny = (nyr*dx - nxr*dy)/dd; }
+    else if(T === 4){ nx = x*x*x - 3*x*y*y + cx; ny = 3*x*x*y - y*y*y + cy; }
+    else if(T === 2){ nx = x*x - y*y + cx; ny = 2*Math.abs(x*y) + cy; }
+    else if(T === 3){ nx = x*x - y*y + cx; ny = -2*x*y + cy; }
+    else { nx = x*x - y*y + cx; ny = 2*x*y + cy; }
+    x = nx; y = ny; pts.push([x, T === 2 ? -y : y]);
+    if(x*x + y*y > 1e6) break;
+  }
+  return pts;
+}
+function drawOrbit(){
+  ox.clearRect(0, 0, ov.width, ov.height);
+  if(!orbitOn || mouseX < 0) return;
+  const d = ov.width/W, wx = S.cx + (mouseX - W/2)/H*S.vh, wy = S.cy - (mouseY - H/2)/H*S.vh;
+  const pts = orbitPoints(wx, wy), sx = p => ((p[0] - S.cx)/S.vh*H + W/2)*d, sy = p => (H/2 - (p[1] - S.cy)/S.vh*H)*d;
+  ox.lineWidth = 1.3*d; ox.strokeStyle = 'rgba(255,255,255,.75)'; ox.beginPath();
+  pts.forEach((p, i) => { const x = sx(p), y = sy(p); i ? ox.lineTo(x, y) : ox.moveTo(x, y); }); ox.stroke();
+  pts.forEach((p, i) => { ox.fillStyle = i === 0 ? '#ff2b2b' : 'rgba(79,216,255,' + (1 - i/pts.length*0.7) + ')'; ox.beginPath(); ox.arc(sx(p), sy(p), (i === 0 ? 4.5 : 2.6)*d, 0, 6.2832); ox.fill(); });
+}
+
+// ================================================================================================
+//  CONTROLS
+// ================================================================================================
+function showToast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 4200); }
+function setType(i, keepView){
+  S.type = i; const T = TYPES[i];
+  [...$('types').children].forEach((b, k) => b.classList.toggle('on', k === i));
+  $('type-note').textContent = T.note; $('jbox').classList.toggle('on', i === 1);
+  buildPlaces();
+  if(!keepView){ setView(T.home[0], T.home[1], T.home[2]); anim = null; }
+  else S.vh = clamp(S.vh, BASE_H/maxZoom(), BASE_H*8);
+  dirty = true; drawOrbit(); writeHash();
+}
+function buildPlaces(){
+  const list = PLACES[S.type] || [], box = $('places'); box.innerHTML = '';
+  $('places-h').style.display = list.length ? '' : 'none';
+  list.forEach(p => {
+    const el = document.createElement('div'); el.className = 'place'; el.innerHTML = '<span>' + esc(p[0]) + '</span><span>' + fmtZoom(p[3]) + '</span>';
+    el.addEventListener('click', () => { flyTo(p[1], p[2], p[3]); if(innerWidth <= 900) setCtl(false); });
+    box.appendChild(el);
+  });
+}
+function buildUI(){
+  TYPES.forEach((T, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = T.n.replace(' (POWER 3)', ' 3').replace(' FRACTAL', ''); b.addEventListener('click', () => setType(i)); $('types').appendChild(b); });
+  PALS.forEach((P, i) => { const b = document.createElement('button'); b.className = 'chip' + (i === S.pal ? ' on' : ''); b.textContent = P[0]; b.addEventListener('click', () => { S.pal = i; [...$('pals').children].forEach((c, k) => c.classList.toggle('on', k === i)); dirty = true; writeHash(); }); $('pals').appendChild(b); });
+  JULIAS.forEach(j => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = j[0]; b.addEventListener('click', () => { S.jx = j[1]; S.jy = j[2]; morph = false; $('btn-morph').textContent = 'MORPH: OFF'; $('btn-morph').classList.remove('on'); julia(); dirty = true; }); $('jpresets').appendChild(b); });
+  $('dens').addEventListener('input', e => { S.dens = +e.target.value; $('dens-val').textContent = S.dens; dirty = true; lastMove = performance.now(); });
+  $('shift').addEventListener('input', e => { S.shift = +e.target.value; $('shift-val').textContent = S.shift; dirty = true; lastMove = performance.now(); });
+  $('iters').addEventListener('input', e => { S.auto = false; $('btn-auto').classList.remove('on'); S.iters = itersFromSlider(+e.target.value); $('iters-val').textContent = S.iters.toLocaleString('en-US'); dirty = true; lastMove = performance.now(); });
+  $('btn-auto').addEventListener('click', () => { S.auto = !S.auto; $('btn-auto').classList.toggle('on', S.auto); if(!S.auto){ S.iters = currentIters(); $('iters').value = Math.round(100*Math.log(S.iters/50)/Math.log(160)); $('iters-val').textContent = S.iters.toLocaleString('en-US'); } dirty = true; });
+  $('btn-cycle').addEventListener('click', () => { S.cycle = !S.cycle; $('btn-cycle').textContent = 'CYCLE COLOURS: ' + (S.cycle ? 'ON' : 'OFF'); $('btn-cycle').classList.toggle('on', S.cycle); dirty = true; });
+  $('btn-inside').addEventListener('click', () => { S.inside = (S.inside + 1) % 2; $('btn-inside').textContent = 'INSIDE: ' + ['BLACK', 'WHITE'][S.inside]; dirty = true; });
+  $('btn-morph').addEventListener('click', () => { morph = !morph; $('btn-morph').textContent = 'MORPH: ' + (morph ? 'ON' : 'OFF'); $('btn-morph').classList.toggle('on', morph); dirty = true; });
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { stopAuto(); zoomGoal = {px:W/2, py:H/2, lf:Math.log(0.5)}; });
+  $('btn-out').addEventListener('click', () => { stopAuto(); zoomGoal = {px:W/2, py:H/2, lf:Math.log(2)}; });
+  $('btn-dive').addEventListener('click', () => { if(anim && anim.dive){ stopAuto(); return; } setCtl(false); startDive(); });
+  $('btn-orbit').addEventListener('click', () => { orbitOn = !orbitOn; $('btn-orbit').textContent = 'ORBIT: ' + (orbitOn ? 'ON' : 'OFF'); $('btn-orbit').classList.toggle('active', orbitOn); if(orbitOn) showToast('MOVE THE CURSOR OVER THE PICTURE TO SEE THE PATH A POINT TAKES'); drawOrbit(); });
+  $('btn-home').addEventListener('click', () => { const T = TYPES[S.type]; flyTo(T.home[0], T.home[1], BASE_H/T.home[2], 1.4); });
+  $('btn-quality').addEventListener('click', () => { S.aa = S.aa === 1 ? 2 : S.aa === 2 ? 3 : 1; $('btn-quality').textContent = 'SMOOTH: ' + S.aa + '×'; dirty = true; });
+  $('btn-save').addEventListener('click', () => saveImage(Math.round(W*Math.min(devicePixelRatio || 1, 2)), Math.round(H*Math.min(devicePixelRatio || 1, 2))));
+  $('btn-save4k').addEventListener('click', () => { const ar = W/H; saveImage(ar >= 1.7 ? 3840 : Math.round(2160*ar), ar >= 1.7 ? Math.round(3840/ar) : 2160); });
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show'));
+  $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return;
+    const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if($('ctl').classList.contains('show')) setCtl(false); }
+    else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+    else if(k === 'd' || k === 'D') $('btn-dive').click(); else if(k === 'o' || k === 'O') $('btn-orbit').click();
+    else if(k === 'r' || k === 'R') $('btn-home').click(); else if(k === 'q' || k === 'Q') $('btn-quality').click();
+    else if(k === 'p' || k === 'P'){ S.pal = (S.pal + 1) % PALS.length; [...$('pals').children].forEach((c, i) => c.classList.toggle('on', i === S.pal)); dirty = true; }
+    else if(k === 'f' || k === 'F') setType((S.type + 1) % TYPES.length);
+    else if(k === ' '){ e.preventDefault(); $('btn-cycle').click(); }
+    else if(k.startsWith('Arrow')){ e.preventDefault(); stopAuto(); const s = S.vh*0.12; setView(S.cx + (k === 'ArrowRight' ? s : k === 'ArrowLeft' ? -s : 0), S.cy + (k === 'ArrowUp' ? s : k === 'ArrowDown' ? -s : 0), S.vh); }
+  });
+}
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); ov.style.display = hudHidden ? 'none' : ''; }
+
+// ---------- the Julia constant map: a small Mandelbrot set you click on ----------
+const jm = $('jmap'), jctx = jm.getContext('2d'); let jImg = null;
+function julia(){
+  const w = jm.width, h = jm.height;
+  if(!jImg){
+    jImg = jctx.createImageData(w, h);
+    for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+      const cr = -2.2 + x/w*3.0, ci = 1 - y/h*2.0; let zr = 0, zi = 0, i = 0;
+      for(; i < 50; i++){ const t = zr*zr - zi*zi + cr; zi = 2*zr*zi + ci; zr = t; if(zr*zr + zi*zi > 4) break; }
+      const v = i === 50 ? 0 : 40 + 215*Math.pow(i/50, 0.5), o = (y*w + x)*4;
+      jImg.data[o] = v; jImg.data[o+1] = i === 50 ? 0 : v*0.45; jImg.data[o+2] = i === 50 ? 0 : v*0.35; jImg.data[o+3] = 255;
+    }
+  }
+  jctx.putImageData(jImg, 0, 0);
+  const px = (S.jx + 2.2)/3.0*w, py = (1 - S.jy)/2.0*h;
+  jctx.strokeStyle = '#4fd8ff'; jctx.lineWidth = 1.5; jctx.beginPath(); jctx.moveTo(px - 9, py); jctx.lineTo(px + 9, py); jctx.moveTo(px, py - 9); jctx.lineTo(px, py + 9); jctx.stroke();
+  $('jc-val').textContent = 'c = ' + S.jx.toFixed(4) + (S.jy < 0 ? ' − ' : ' + ') + Math.abs(S.jy).toFixed(4) + ' i';
+}
+function jpick(e){ const r = jm.getBoundingClientRect(); S.jx = -2.2 + (e.clientX - r.left)/r.width*3.0; S.jy = 1 - (e.clientY - r.top)/r.height*2.0; morph = false; $('btn-morph').textContent = 'MORPH: OFF'; $('btn-morph').classList.remove('on'); julia(); dirty = true; lastMove = performance.now(); }
+let jdrag = false; jm.addEventListener('pointerdown', e => { jdrag = true; jm.setPointerCapture(e.pointerId); jpick(e); }); jm.addEventListener('pointermove', e => { if(jdrag) jpick(e); }); jm.addEventListener('pointerup', () => { jdrag = false; });
+
+// ---------- saving a picture ----------
+function saveImage(w, h){
+  try{
+    showToast('RENDERING ' + w + ' × ' + h + '…');
+    setTimeout(() => {
+      draw(w, h, Math.min(S.aa, 2));
+      canvas.toBlob(b => {
+        if(!b){ showToast('COULD NOT SAVE THE IMAGE'); dirty = true; return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+        a.download = 'fractal-' + TYPES[S.type].n.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + fmtZoom(zoomOf()).replace(/[^0-9a-z.]/gi, '') + '.png';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        showToast('SAVED ' + w + ' × ' + h); dirty = true;
+      }, 'image/png');
+    }, 60);
+  } catch(err){ showToast('COULD NOT SAVE THE IMAGE'); dirty = true; }
+}
+
+// ---------- share links ----------
+function writeHash(){
+  const p = new URLSearchParams(); p.set('t', S.type); p.set('x', S.cx.toPrecision(17)); p.set('y', S.cy.toPrecision(17)); p.set('v', S.vh.toExponential(8)); p.set('p', S.pal);
+  if(S.type === 1){ p.set('jx', S.jx.toFixed(5)); p.set('jy', S.jy.toFixed(5)); }
+  if(S.dens !== 30) p.set('d', S.dens); if(S.shift) p.set('s', S.shift); if(!S.auto) p.set('i', S.iters); if(S.inside) p.set('w', 1);
+  try{ history.replaceState(null, '', '#' + p.toString()); }catch(e){}
+}
+function readHash(){
+  if(!location.hash) return false;
+  const p = new URLSearchParams(location.hash.slice(1)); if(!p.get('x')) return false;
+  const num = (k, d) => (p.get(k) != null && isFinite(+p.get(k))) ? +p.get(k) : d;
+  S.type = clamp(Math.round(num('t', 0)), 0, TYPES.length - 1); S.cx = num('x', -0.5); S.cy = num('y', 0); S.vh = clamp(num('v', 2.6), BASE_H/maxZoom(), BASE_H*8);
+  S.pal = clamp(Math.round(num('p', 0)), 0, PALS.length - 1); S.jx = num('jx', S.jx); S.jy = num('jy', S.jy);
+  S.dens = clamp(num('d', 30), 2, 80); S.shift = clamp(num('s', 0), 0, 100); S.inside = p.get('w') ? 1 : 0;
+  if(p.get('i')){ S.auto = false; S.iters = clamp(Math.round(num('i', 400)), 50, 8000); }
+  return true;
+}
+function syncUI(){
+  $('dens').value = S.dens; $('dens-val').textContent = S.dens; $('shift').value = S.shift; $('shift-val').textContent = S.shift;
+  [...$('pals').children].forEach((c, i) => c.classList.toggle('on', i === S.pal));
+  $('btn-auto').classList.toggle('on', S.auto); $('btn-inside').textContent = 'INSIDE: ' + ['BLACK', 'WHITE'][S.inside];
+  if(!S.auto){ $('iters').value = Math.round(100*Math.log(S.iters/50)/Math.log(160)); $('iters-val').textContent = S.iters.toLocaleString('en-US'); }
+  else $('iters').value = 40;
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['WELCOME', 'This is the Mandelbrot set, one of the most famous shapes in mathematics. The black part is a simple rule applied again and again, and the colours around it come from how fast points escape. Drag to move, scroll or pinch to zoom, and double-click to zoom in on a spot.'],
+  ['ZOOM FOREVER', 'Keep zooming at the edge and new shapes keep appearing, including tiny copies of the whole set. The zoom goes in trillions of times, and the panel at the right turns your zoom into a size: it tells you how small the view has become compared with the distance from the Earth to the Sun.'],
+  ['PLACES AND COLOURS', 'Open ☰ CONTROLS to fly to famous places, pick other fractals, and change the colours. AUTO DIVE keeps zooming for you, which is good for screen recording. Choose CYCLE COLOURS for the shifting colour look.'],
+  ['JULIA SETS', 'Choose JULIA SET and click on the small map. Every point on the Mandelbrot set gives a different Julia set, and points inside the set give connected shapes, while points outside give dust. MORPH walks around a loop and shows them change.'],
+  ['ORBIT', 'ORBIT draws the path that one point takes as the rule is applied. Move the cursor over the black part and the path stays small. Move it outside and the path flies away. That is the whole idea behind the picture.'],
+  ['SAVE AND SHARE', 'SAVE IMAGE saves what you see as a PNG, and SAVE 4K renders a larger one. SHARE copies a link that opens at exactly your spot, zoom and colours.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i+1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length-1 ? 'CLOSE' : 'SKIP') + '</button><span style="display:flex;gap:8px">' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button>' : '') + (i < TOUR.length-1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i+1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i-1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+let blackT = 0;
+function checkBlack(){
+  if(S.inside || S.type === 5 || performance.now() - blackT < 7000) return;
+  const w = canvas.width, h = canvas.height, px = new Uint8Array(4); let dark = 0, n = 0;
+  for(let i = 1; i < 6; i++) for(let j = 1; j < 6; j++){ gl.readPixels(Math.round(w*i/6), Math.round(h*j/6), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); n++; if(px[0] + px[1] + px[2] < 14) dark++; }
+  if(dark === n){ blackT = performance.now(); showToast('THIS VIEW IS ENTIRELY INSIDE THE SET, SO IT IS BLACK. ZOOM OUT, OR PRESS AUTO DIVE TO FIND THE EDGE AGAIN'); }
+}
+// ================================================================================================
+//  FRAME LOOP
+// ================================================================================================
+function resize(){
+  W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 2);
+  ov.width = Math.round(W*d); ov.height = Math.round(H*d); dirty = true;
+}
+addEventListener('resize', resize);
+let last = performance.now(), hashT = 0, stage1 = false;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last)/1000); last = now; let busy = false;
+  if(stepAnim(now)) { busy = true; lastMove = now; dirty = true; }
+  if(zoomGoal){
+    const step = Math.abs(zoomGoal.lf) < 2e-3 ? zoomGoal.lf : zoomGoal.lf*(1 - Math.exp(-dt*9)), before = S.vh;
+    zoomAt(zoomGoal.px, zoomGoal.py, Math.exp(step)); zoomGoal.lf -= step; busy = true; drawOrbit();
+    if(Math.abs(zoomGoal.lf) < 1e-4 || S.vh === before) zoomGoal = null;
+  }
+  if(S.cycle){ phase += dt*0.06; busy = true; dirty = true; lastMove = now; }
+  if(morph && S.type === 1){ morphT += dt*0.22; S.jx = 0.7885*Math.cos(morphT); S.jy = 0.7885*Math.sin(morphT); julia(); busy = true; dirty = true; lastMove = now; }
+  if(dirty){
+    if(busy || now - lastMove < 150){ drawLow(); updateReadout(); }
+    else if(!stage1){ stage1 = true; draw(Math.round(W*Math.min(devicePixelRatio || 1, 1.5)), Math.round(H*Math.min(devicePixelRatio || 1, 1.5)), 1); updateReadout(); }   // quick sharp pass first
+    else if(now - lastMove > 450){ stage1 = false; drawFinal(); updateReadout(); dirty = false; checkBlack(); if(now - hashT > 400){ writeHash(); hashT = now; } }
+  }
+}
+
+// ---------- start ----------
+buildUI(); resize();
+const fromHash = readHash();
+setType(S.type, true); julia(); syncUI();
+if(!fromHash){ const T = TYPES[0]; S.cx = T.home[0]; S.cy = T.home[1]; S.vh = T.home[2]; }
+if(innerWidth > 1100) setCtl(true);
+$('loading').classList.add('done');
+if(!localStorage.getItem('rv-fractal-tour')){ setTimeout(() => openTour(0), 900); try{ localStorage.setItem('rv-fractal-tour', '1'); }catch(e){} }
+requestAnimationFrame(frame);
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
