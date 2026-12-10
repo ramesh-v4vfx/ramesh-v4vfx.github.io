@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<!--
+Layers of the Earth - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Slice through the Earth to scale. See the crust, mantle and core, the temperature, pressure and density at every depth, and how far the deepest hole ever drilled, the Kola Superdeep Borehole, really got.">
+
+<title>Layers of the Earth – Temperature, Pressure and Depth, and the Deepest Hole | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/layers-of-the-earth">
+<meta property="og:title" content="Layers of the Earth – Temperature, Pressure and Depth">
+<meta property="og:description" content="A true-scale cutaway of the Earth from the crust to the inner core, with temperature, pressure and density at any depth, and the deepest hole ever drilled.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/layers-of-the-earth">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/layers-of-the-earth.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+    .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+    /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+    /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+    #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:899px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+
+  /* ---- layers of the earth ---- */
+  #marklist{margin-top:2px;} #marklist .place{padding:4px 0;gap:10px;} #marklist .place span:first-child{min-width:0;}
+  #chart{display:block;width:100%;height:96px;margin-top:10px;}
+  #slider{width:100%;margin:2px 0 8px;accent-color:#ff2b2b;}
+  #legend{position:fixed;display:none;z-index:6;pointer-events:none;width:170px;font-size:9.5px;letter-spacing:1.2px;color:var(--cyan,#4fd8ff);text-shadow:0 0 6px #000;bottom:154px;left:50%;transform:translateX(-50%);}
+  #legend .bar{height:8px;margin:4px 0 3px;border:1px solid rgba(255,255,255,.25);}
+  #legend .lr{display:flex;justify-content:space-between;color:#c9d6e6;}
+  #legend .nm{text-align:center;}
+  @media (min-width:900px){ #legend{left:calc(50% - 5px);} }
+  @media (max-width:899px){ #legend{bottom:auto;top:96px;} #chart{display:none;} }
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #cv3{position:fixed;inset:0;width:100%;height:100%;display:none;pointer-events:none;}
+  #flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4;background:radial-gradient(circle at 50% 52%,#fff 0,rgba(255,205,130,.85) 26%,rgba(255,100,30,.35) 55%,transparent 80%);}
+  .v3d #cv3{display:block;} #c3d{display:none;} .v3d #c3d{display:block;}
+  .v3d #scalebar,.v3d #scale-note{display:none !important;}
+  @media (min-width:900px){ .v3d #legend{bottom:auto;top:92px;left:350px;transform:none;} }
+  #ctl .note{display:none !important;}
+  #c3d #ex-slider{width:100%;margin:2px 0 4px;accent-color:#ff2b2b;}
+  #cv.dragging{cursor:grabbing;} #cv.pick{cursor:pointer;}
+  #scalebar{display:flex;flex-direction:column;align-items:center;}
+  .place{align-items:center;} .place.sel{color:var(--red);} .place.sel span:last-child{color:var(--red);}
+  .place span:first-child{display:flex;align-items:center;gap:8px;min-width:0;}
+  .sw{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 6px var(--c);}
+  #marklist{margin-top:2px;} #marklist .place{padding:4px 0;}
+  #readout .sub{color:var(--cyan);margin-top:1px;letter-spacing:1px;font-size:9.5px;line-height:1.5;}
+  #ctl .chips + .chips{margin-top:6px;}
+  #stat,#logo,#scale-note,#scalebar,#cursor-info,#hint,#credit{text-shadow:0 0 6px #000,0 0 3px #000,0 0 10px #000;}
+  #readout .r span:last-child{word-break:normal;overflow-wrap:break-word;}
+  @media (max-width:899px){ #hint{white-space:normal;max-width:92vw;margin:0 auto;line-height:1.5;font-size:9px;} }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">DRILLING DOWN</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="cv"></canvas>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="t" id="ro-title">—</div><div class="sub" id="ro-sub">—</div>
+  <div class="r" style="margin-top:6px"><span>DEPTH</span><span id="ro-depth">—</span></div>
+  <div class="rr">
+    <div class="r"><span>FROM THE CENTRE</span><span id="ro-centre">—</span></div>
+    <div class="r"><span>TEMPERATURE (EST.)</span><span id="ro-temp">—</span></div>
+    <div class="r"><span>PRESSURE</span><span id="ro-pres">—</span></div>
+    <div class="r"><span>DENSITY</span><span id="ro-dens">—</span></div>
+    <div class="r"><span>ON A 1 M GLOBE</span><span id="ro-globe">—</span></div>
+    <div class="r"><span>VERSUS KOLA</span><span id="ro-kola">—</span></div>
+    <div class="r"><span>WAY TO THE CENTRE</span><span id="ro-way">—</span></div>
+  </div>
+  <canvas id="chart"></canvas>
+  <div class="an" id="ro-an"></div>
+</div>
+<div id="cursor-info"></div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="c3d">
+      <h4>EXPLODE</h4>
+      <input type="range" id="ex-slider" min="0" max="100" value="100" step="1">
+      <div class="note" id="ex-note"></div>
+      <div class="chips"><button class="chip" id="t-auto">SWAY: ON</button><button class="chip" id="t-reset">RESET VIEW</button></div>
+    </div>
+
+    <h4>VIEW</h4>
+    <div class="chips" id="views"></div>
+    <div class="note" id="view-note"></div>
+
+    <h4>DRILL DEPTH</h4>
+    <input type="range" id="slider" min="0" max="1000" value="124" step="1">
+    <div class="chips" id="jump"></div>
+
+    <h4>COLOUR BY</h4>
+    <div class="chips" id="colors"></div>
+    <div class="note" id="col-note"></div>
+
+    <h4>PLACES AND DEPTHS · KM</h4>
+    <div id="marklist"></div>
+
+    <h4>SHOW</h4>
+    <div class="chips"><button class="chip" id="t-lbl">LAYER LABELS: ON</button></div>
+    <div class="chips"><button class="chip" id="t-mk">DEPTH MARKERS: ON</button></div>
+  </div>
+</div>
+
+<div id="legend"><div class="nm">—</div><div class="bar"></div><div class="lr"><span class="lo">0</span><span class="hi">—</span></div></div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">CLICK THE EARTH TO DRILL · SCROLL OR PINCH TO ZOOM · ◀ ▶ STEP THROUGH THE DEPTHS</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Depth, view, colours and list (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn" id="btn-prev" title="Previous depth marker (left arrow)">◀</button>
+    <button class="btn" id="btn-next" title="Next depth marker (right arrow)">▶</button>
+    <button class="btn" id="btn-drill" title="Drill from the surface to the centre (D or space)">DRILL DOWN</button>
+    <button class="btn" id="btn-home" title="Show the whole Earth (R)">WHOLE EARTH</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-save4k" title="Render and save a 3840×2160 picture">SAVE 4K</button>
+    <button class="btn" id="btn-share" title="Copy a link to exactly this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<div id="scale-note">—</div>
+<div id="scalebar"><div id="sb-label">—</div><div class="bar" id="sb-bar"></div></div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE NUMBERS</h3>
+  <p><b>TO SCALE</b> The globe, the layers and the drill are all drawn at one scale, 6,371 km from the surface to the centre. That is why the crust looks so thin: at 35 km it is about half of one percent of the way down. Zoom in to see it.</p>
+  <p><b>THE DEEPEST HOLE</b> The Kola Superdeep Borehole SG-3, in Russia, reached 12,262 m in 1989. It is the deepest hole ever drilled straight down and the lowest point underground on Earth. It is 23 cm wide. A fourth hole there read 180 °C at 11,882 m in 1992 and was halted because of the heat; the project ended in 1995 for lack of funds. Longer wells exist, such as Al Shaheen BD-04A at 12,289 m, but they run sideways and are only about 1.4 km deep.</p>
+  <p><b>PRESSURE AND DENSITY</b> Values below the crust follow the Preliminary Reference Earth Model (PREM), the standard model made from earthquake waves. Pressure is about 136 GPa at the core–mantle boundary, about 329 GPa at the inner core boundary, and about 364 GPa at the centre. Near the surface the pressure is worked out from the weight of the rock above.</p>
+  <p><b>TEMPERATURE IS AN ESTIMATE</b> Nobody has measured the temperature of the deep Earth. Mponeng mine (about 66 °C at over 4 km) and Kola (180 °C at 11,882 m) are real readings; below that, the curve is a smooth estimate that passes through published values. The inner core boundary is about 5,430 °C (5,700 K), and estimates range from 5,400 to 6,300 K. Temperatures at one depth also vary a lot from place to place.</p>
+  <p><b>THE BOUNDARIES</b> The crust is drawn at 35 km, a typical value for continents. It is 5 to 10 km under oceans and up to about 70 km under mountains. The 410 km and 660 km boundaries, the core at about 2,890 km and the inner core at about 5,150 km come from earthquake waves, and they move by a few kilometres from place to place.</p>
+  <p><b>EARTH IMAGE</b> The picture of the Earth’s surface in the 3D view: day imagery by Reto Stöckli, NASA Earth Observatory, NASA Goddard Space Flight Center, enhanced by Robert Simmon. The clouds, rock and lava textures are generated in code.</p>
+  <p><b>SOURCES</b> Wikipedia pages on the Kola Superdeep Borehole, the Internal structure of Earth, Earth’s inner and outer core, the Transition zone and the Mponeng mine, and the published PREM table (Dziewonski and Anderson, 1981).</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+// Layers of the Earth · RameshVerse · 2D canvas cutaway with a depth probe, temperature, pressure and density
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TAU = Math.PI*2;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+
+const R = 6371;                 // mean radius of the Earth, km
+const KOLA = 12.262;            // km, true vertical depth of the Kola Superdeep Borehole SG-3 (1989)
+const GPA_ATM = 9869.23;        // atmospheres in one gigapascal
+const WEDGE = [40, 140];        // the cut-away wedge, degrees, centred on north
+
+// ---------- the layers ----------
+// T = temperature in °C (estimates), P = pressure in GPa (PREM), rho = density in g/cm³ (PREM). Each is [depth km, value] anchors, interpolated inside a layer.
+const LAYERS = [
+  {id:'crust', n:'CRUST', a:0, b:35, col:'#b08a5c', state:'SOLID ROCK',
+   T:[[0, 15], [4, 66], [11.9, 180], [35, 600]], P:[[0, 0], [35, 1.0]], D:[[0, 2.6], [35, 2.9]],
+   an:'The thin outer shell we live on. Oceanic crust is only about 5 to 10 km thick; continental crust is thicker and reaches up to about 70 km. It is drawn here at 35 km, a typical continental value.'},
+  {id:'um', n:'UPPER MANTLE', a:35, b:410, col:'#e98a3c', state:'SOLID ROCK THAT FLOWS VERY SLOWLY',
+   T:[[35, 600], [100, 1300], [220, 1450], [410, 1600]], P:[[35, 1.0], [220, 7.1], [371, 12.3], [410, 13.7]], D:[[35, 3.37], [220, 3.44], [371, 3.53], [410, 3.55]],
+   an:'Hot rock that is solid, yet creeps over millions of years. Its top, joined to the crust, makes the rigid plates that carry the continents.'},
+  {id:'tz', n:'TRANSITION ZONE', a:410, b:660, col:'#ef6a2e', state:'SOLID ROCK THAT FLOWS VERY SLOWLY',
+   T:[[410, 1600], [660, 1730]], P:[[410, 13.7], [660, 23.8]], D:[[410, 3.72], [660, 3.99]],
+   an:'Between 410 and 660 km, minerals such as olivine are squeezed into denser forms. Earthquake waves speed up sharply at both edges, which is how these boundaries were found.'},
+  {id:'lm', n:'LOWER MANTLE', a:660, b:2890, col:'#d9452b', state:'SOLID ROCK, STIFF UNDER HUGE PRESSURE',
+   T:[[660, 1730], [2890, 3900]], P:[[660, 23.8], [2890, 135.8]], D:[[660, 4.38], [2890, 5.57]],
+   an:'The biggest layer, from 660 km down to the core at about 2,890 km. Pressure climbs from about 24 to about 136 GPa, and the rock gets denser and stiffer with depth.'},
+  {id:'oc', n:'OUTER CORE', a:2890, b:5150, col:'#ffb23e', state:'LIQUID IRON-NICKEL',
+   T:[[2890, 3900], [5150, 5430]], P:[[2890, 135.8], [5150, 328.9]], D:[[2890, 9.90], [5150, 12.17]],
+   an:'A liquid layer of iron and nickel about 2,260 km thick. Earthquake shear waves cannot cross it, which is how we know it is liquid. Its slow churning drives the Earth’s magnetic field.'},
+  {id:'ic', n:'INNER CORE', a:5150, b:6371, col:'#fff0a8', state:'SOLID IRON-NICKEL',
+   T:[[5150, 5430], [6371, 5500]], P:[[5150, 328.9], [6371, 363.9]], D:[[5150, 12.76], [6371, 13.09]],
+   an:'A solid ball of iron and nickel about 1,220 km in radius, roughly 19% of the Earth’s radius. It stays solid even though it is about as hot as the Sun’s surface, because the pressure is enormous.'}
+];
+LAYERS.forEach((l, i) => { l.i = i; l.rgb = [parseInt(l.col.slice(1, 3), 16), parseInt(l.col.slice(3, 5), 16), parseInt(l.col.slice(5, 7), 16)]; });
+const layerAt = d => { for(const l of LAYERS) if(d < l.b) return l; return LAYERS[LAYERS.length - 1]; };
+function interp(arr, d){ if(d <= arr[0][0]) return arr[0][1]; for(let i = 1; i < arr.length; i++) if(d <= arr[i][0]){ const [d0, v0] = arr[i - 1], [d1, v1] = arr[i]; return v0 + (v1 - v0)*(d - d0)/(d1 - d0); } return arr[arr.length - 1][1]; }
+function props(d, side){ // side -1 / +1 picks the layer when exactly on a boundary
+  d = clamp(d, 0, R); let l = layerAt(d); if(side < 0 && d === l.a && l.i > 0) l = LAYERS[l.i - 1];
+  return {l, T:interp(l.T, d), P:interp(l.P, d), D:interp(l.D, d)};
+}
+const T_MAX = 5500, P_MAX = 364, D_MAX = 13.1;
+
+// ---------- landmarks ----------
+const MARKS = [
+  {id:'surface', n:'THE SURFACE', d:0, short:'SURFACE', an:'Sea level. Everything on the list below is measured straight down from here.'},
+  {id:'mponeng', n:'DEEPEST MINE · MPONENG', d:4.0, approx:true, short:'MPONENG MINE',
+   an:'South Africa’s Mponeng gold mine, the deepest mine on Earth, reaches over 4 km down. The rock there is about 66 °C, so ice is pumped underground to keep the air below about 30 °C.'},
+  {id:'challenger', n:'DEEPEST OCEAN · CHALLENGER DEEP', d:10.9, approx:true, short:'CHALLENGER DEEP',
+   an:'The deepest known point of the ocean floor, about 10.9 km below sea level (surveys give 10,902 to 10,994 m). It is measured from the sea surface, not from underground.'},
+  {id:'kola', n:'DEEPEST HOLE · KOLA SG-3', d:KOLA, short:'KOLA · DEEPEST HOLE', hot:true,
+   an:'The Kola Superdeep Borehole in Russia reached 12,262 m in 1989: the deepest hole ever drilled and the lowest point underground on Earth. It is only 23 cm wide and got just 0.19% of the way to the centre. A later hole there read 180 °C at 11,882 m in 1992, hotter than expected, and was halted because of the heat. Some wells are longer, but they run sideways.'},
+  {id:'moho', n:'THE MOHO · BASE OF THE CRUST', d:35, approx:true, short:'MOHO (TYPICAL)',
+   an:'The boundary between crust and mantle, found from the way earthquake waves speed up. It lies anywhere from 5 km under oceans to about 70 km under mountains. About 35 km is typical under continents.'},
+  {id:'z410', n:'410 KM DISCONTINUITY', d:410, short:'410 KM',
+   an:'Olivine turns into a denser crystal structure here, at about 14 GPa. This is the top of the transition zone.'},
+  {id:'z660', n:'660 KM DISCONTINUITY', d:660, short:'660 KM',
+   an:'Ringwoodite breaks down into two denser minerals, bridgmanite and periclase, at about 24 GPa. This is the bottom of the transition zone and the top of the lower mantle.'},
+  {id:'cmb', n:'CORE–MANTLE BOUNDARY', d:2890, short:'CORE–MANTLE BOUNDARY',
+   an:'Solid rocky mantle meets the liquid iron outer core, about 2,890 km down. Density jumps from about 5.6 to 9.9 g/cm³, and the pressure is about 136 GPa, over a million atmospheres.'},
+  {id:'icb', n:'INNER CORE BOUNDARY', d:5150, short:'INNER CORE BOUNDARY',
+   an:'The liquid outer core meets the solid inner core, about 5,150 km down. Pressure is about 329 GPa and the temperature about 5,430 °C (5,700 K), though estimates run from 5,400 to 6,300 K.'},
+  {id:'centre', n:'THE CENTRE OF THE EARTH', d:R, short:'CENTRE',
+   an:'6,371 km down, where the pressure is about 364 GPa and the density about 13.1 g/cm³. The temperature is an estimate of roughly 5,500 °C.'}
+];
+const byMark = {}; MARKS.forEach((m, i) => { m.i = i; byMark[m.id] = m; });
+const nearMark = d => MARKS.find(m => m.d > 0 && Math.abs(d - m.d) <= Math.max(0.03, m.d*0.004)) || null;
+
+// ---------- state ----------
+const S = {view:2, color:0, d:KOLA, labels:true, landmarks:true, note:true, moved:false, exT:1};
+const cam = {x:0, y:0, k:0.04, anim:null};
+let W = innerWidth, H = innerHeight, dpr = 1, dirty = true, hudHidden = false, fullGeo = false;
+let zoomGoal = null, hoverD = null, drill = null, mouseX = -1, mouseY = -1;
+const cv = $('cv'), ctx0 = cv.getContext('2d');
+
+// ---------- formats ----------
+const fmt0 = n => Math.round(n).toLocaleString('en-US');
+function fmtKm(d){
+  if(d <= 0) return '0 KM';
+  if(Math.abs(d - KOLA) < 0.0006) return '12.262 KM';
+  if(d < 1) return fmt0(d*1000) + ' M';
+  if(d < 10) return (+d.toFixed(2)).toString() + ' KM';
+  if(d < 100) return (+d.toFixed(1)).toString() + ' KM';
+  return fmt0(d) + ' KM';
+}
+function fmtMM(mm){ if(mm <= 0) return '0 MM'; if(mm < 0.1) return (mm*1000).toFixed(0) + ' µM'; if(mm < 10) return mm.toFixed(2) + ' MM'; if(mm < 100) return mm.toFixed(1) + ' MM'; return fmt0(mm/10) + ' CM'; }
+function fmtP(gpa){
+  const atm = gpa*GPA_ATM, a = atm < 1e3 ? '1 ATM' : atm < 1e6 ? fmt0(atm) + ' ATM' : (atm/1e6).toFixed(atm < 1e7 ? 2 : 1) + ' MILLION ATM';
+  return (gpa < 0.01 ? '0 GPA' : gpa < 10 ? gpa.toFixed(2) + ' GPA' : gpa < 100 ? gpa.toFixed(1) + ' GPA' : fmt0(gpa) + ' GPA') + ' · ' + (gpa < 0.0001 ? '1 ATM (SURFACE)' : a);
+}
+const fmtT = t => '≈ ' + fmt0(Math.round(t/10)*10 === 0 ? t : (t < 100 ? t : Math.round(t/10)*10)) + ' °C';
+
+// ---------- stage ----------
+function geo(){
+  const mob = W < 900, full = fullGeo || hudHidden;
+  let l = 0, r = W, t = 64, b = H - 150;
+  if(full){ t = 30; b = H - 40; }
+  else if(mob){ t = 118; b = H - 250; }
+  else { l = $('ctl').classList.contains('show') ? 330 : 0; r = W - 320; }
+  return {l, r, t, b, cx:(l + r)/2, cy:(t + b)/2, w:r - l, h:b - t};
+}
+const fitK = g => 0.43*Math.min(g.w, g.h)/R;
+const K_MAX = 140;
+const limits = g => [fitK(g)*0.5, K_MAX];
+const sx = (g, wx) => g.cx + (wx - cam.x)*cam.k;
+const sy = (g, wy) => g.cy - (wy - cam.y)*cam.k;
+function viewFor(d, g){   // camera that shows the probe from the surface down to depth d
+  const hs = Math.max(d*0.6, 5), k = clamp((g.h/2*0.92)/hs, ...limits(g));
+  return {x:0, y:R - Math.max(d, 1)/2, k};
+}
+function wholeView(g){ return {x:0, y:0, k:fitK(g)}; }
+function refit(){ const t = S.moved ? null : wholeView(geo()); if(t){ cam.anim = null; cam.x = t.x; cam.y = t.y; cam.k = t.k; } dirty = true; }
+
+// ---------- camera flights (van Wijk and Nuij) ----------
+function flyTo(t, instant, onEnd, dTo){
+  const g = geo(); cam.anim = null; S.moved = true;
+  if(instant){ cam.x = t.x; cam.y = t.y; cam.k = t.k; if(dTo != null) S.d = dTo; dirty = true; if(onEnd) setTimeout(onEnd, 0); return; }
+  const dx = t.x - cam.x, dy = t.y - cam.y, d = Math.hypot(dx, dy), w0 = g.w/cam.k, w1 = g.w/t.k;
+  const a = {t0:performance.now(), x0:cam.x, y0:cam.y, ux:d ? dx/d : 0, uy:d ? dy/d : 0, d, w0, w1, g:g.w, onEnd, tx:t.x, ty:t.y, tk:t.k, d0:S.d, d1:dTo};
+  if(d < 1e-9 && Math.abs(Math.log(w1/w0)) < 1e-4){ if(dTo != null) S.d = dTo; dirty = true; if(onEnd) setTimeout(onEnd, 0); return; }
+  if(d < 0.02*Math.min(w0, w1)){ a.mode = 0; a.dur = clamp(Math.abs(Math.log(w1/w0))*600, 600, 2400); }
+  else {
+    const b0 = (w1*w1 - w0*w0 + 4*d*d)/(4*w0*d), b1 = (w1*w1 - w0*w0 - 4*d*d)/(4*w1*d);
+    const r0 = Math.log(Math.sqrt(b0*b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1*b1 + 1) - b1);
+    a.mode = 1; a.r0 = r0; a.S = (r1 - r0)/Math.SQRT2; a.dur = clamp(a.S*380, 1100, 4800);
+  }
+  cam.anim = a;
+}
+function stepAnim(now){
+  const a = cam.anim; if(!a) return;
+  const t = clamp((now - a.t0)/a.dur, 0, 1), e = t*t*(3 - 2*t);
+  if(a.mode === 0){ cam.x = a.x0 + a.ux*a.d*e; cam.y = a.y0 + a.uy*a.d*e; cam.k = a.g/(a.w0*Math.pow(a.w1/a.w0, e)); }
+  else { const p = Math.SQRT2, s = e*a.S, c0 = Math.cosh(a.r0), u = (a.w0/2)*(c0*Math.tanh(p*s + a.r0) - Math.sinh(a.r0)), w = a.w0*c0/Math.cosh(p*s + a.r0); cam.x = a.x0 + a.ux*u; cam.y = a.y0 + a.uy*u; cam.k = a.g/w; }
+  if(a.d1 != null) S.d = a.d0 + (a.d1 - a.d0)*e;
+  dirty = true;
+  if(t >= 1){ cam.x = a.tx; cam.y = a.ty; cam.k = a.tk; if(a.d1 != null) S.d = a.d1; cam.anim = null; if(a.onEnd) a.onEnd(); }
+}
+
+// ---------- backdrop and surface ----------
+const STARS = (() => { let a = 4242; const r = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296, o = []; for(let i = 0; i < 170; i++) o.push([r(), r(), r() < 0.1 ? 1.6 : 1, 0.2 + r()*0.55]); return o; })();
+const LAND = (() => { let a = 99; const r = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296, o = []; for(let i = 0; i < 30; i++){ const ang = r()*TAU, d = Math.sqrt(r())*0.9; o.push([Math.cos(ang)*d, Math.sin(ang)*d, 0.06 + r()*0.2]); } return o; })();
+const CLOUD = (() => { let a = 7; const r = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296, o = []; for(let i = 0; i < 26; i++){ const ang = r()*TAU, d = Math.sqrt(r())*0.95; o.push([Math.cos(ang)*d, Math.sin(ang)*d, 0.04 + r()*0.12]); } return o; })();
+
+// colour ramps for the temperature, pressure and density views
+function ramp(stops, t){ t = clamp(t, 0, 1); for(let i = 1; i < stops.length; i++) if(t <= stops[i][0]){ const [t0, c0] = stops[i - 1], [t1, c1] = stops[i], f = (t - t0)/(t1 - t0); return c0.map((v, j) => Math.round(v + (c1[j] - v)*f)); } return stops[stops.length - 1][1]; }
+const RAMPS = [
+  null,
+  [[0, [20, 36, 110]], [0.12, [60, 40, 150]], [0.3, [170, 30, 110]], [0.55, [240, 70, 40]], [0.8, [255, 170, 50]], [1, [255, 245, 190]]],
+  [[0, [10, 40, 60]], [0.2, [20, 100, 140]], [0.5, [40, 180, 210]], [0.8, [150, 230, 240]], [1, [240, 255, 255]]],
+  [[0, [40, 20, 70]], [0.3, [100, 50, 140]], [0.6, [190, 90, 170]], [0.85, [250, 160, 150]], [1, [255, 235, 215]]]
+];
+const PNAME = ['LAYERS', 'TEMPERATURE', 'PRESSURE', 'DENSITY'];
+const PUNIT = [null, '°C', 'GPA', 'G/CM³'];
+function propVal(mode, d){ const p = props(d, 1); return mode === 1 ? p.T/T_MAX : mode === 2 ? p.P/P_MAX : (p.D - 2.4)/(D_MAX - 2.4); }
+function propColour(mode, d, side){ const p = props(d, side), v = mode === 1 ? p.T/T_MAX : mode === 2 ? p.P/P_MAX : (p.D - 2.4)/(D_MAX - 2.4); return ramp(RAMPS[mode], v); }
+
+// ---------- drawing the Earth ----------
+const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+const mixc = (c, t, to) => c.map(v => Math.round(v + (to - v)*t));
+function drawRings(ctx, g){
+  const k = cam.k, cx = sx(g, 0), cy = sy(g, 0);
+  if(S.color === 0){
+    for(const l of LAYERS){
+      const ro = (R - l.a)*k, ri = (R - l.b)*k; if(ro < 0.5) continue;
+      const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, ro), f = clamp(ri/ro, 0, 0.9999);
+      gr.addColorStop(0, rgba(mixc(l.rgb, 0.22, 255), 1)); gr.addColorStop(f, rgba(mixc(l.rgb, 0.22, 255), 1)); gr.addColorStop(1, rgba(mixc(l.rgb, 0.3, 0), 1));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, ro, 0, TAU); ctx.fill();
+    }
+  } else {
+    const ro = R*k, gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, ro), N = 64;
+    for(let i = 0; i <= N; i++){ const f = i/N, d = R*(1 - f); gr.addColorStop(f, rgba(propColour(S.color, d, 1), 1)); }
+    // extra stops near the surface and at each boundary, where things change quickly
+    const stops = [];
+    for(const l of LAYERS){ for(const e of [0.0004, 0.002, 0.01]){ stops.push(l.a + (l.b - l.a)*e); stops.push(l.b - (l.b - l.a)*e); } stops.push(l.a, l.b); }
+    stops.sort((a, b) => b - a).forEach(d => { const f = clamp(1 - d/R, 0, 1); gr.addColorStop(f, rgba(propColour(S.color, d, 1), 1)); });
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, ro, 0, TAU); ctx.fill();
+  }
+  // boundaries
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.45)';
+  for(const l of LAYERS){ const r = (R - l.a)*k; if(l.i > 0 && r > 1.5 && r < 4e5){ ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); } }
+}
+function surfaceAlpha(g){ if(S.view !== 0) return 0; const Rpx = R*cam.k; return 1 - clamp((Rpx - 1500)/3500, 0, 1); }
+function drawSurface(ctx, g, alpha){
+  const k = cam.k, cx = sx(g, 0), cy = sy(g, 0), Rpx = R*k;
+  ctx.save(); ctx.globalAlpha = alpha;
+  // clip to the globe minus the wedge
+  ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, TAU);
+  const a0 = -WEDGE[1]*Math.PI/180, a1 = -WEDGE[0]*Math.PI/180;   // canvas y points down, so north is -90°
+  ctx.moveTo(cx, cy); ctx.arc(cx, cy, Rpx*1.05, a0, a1); ctx.closePath(); ctx.clip('evenodd');
+  const gr = ctx.createRadialGradient(cx - Rpx*0.35, cy - Rpx*0.4, Rpx*0.05, cx, cy, Rpx*1.05); gr.addColorStop(0, '#5aa9ff'); gr.addColorStop(0.55, '#1f67c6'); gr.addColorStop(1, '#08265a');
+  ctx.fillStyle = gr; ctx.fillRect(cx - Rpx - 2, cy - Rpx - 2, 2*Rpx + 4, 2*Rpx + 4);
+  ctx.fillStyle = '#3f9a4e'; ctx.globalAlpha = alpha*0.85; for(const b of LAND){ ctx.beginPath(); ctx.arc(cx + b[0]*Rpx, cy + b[1]*Rpx, b[2]*Rpx, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.globalAlpha = alpha*0.4; for(const b of CLOUD){ ctx.beginPath(); ctx.arc(cx + b[0]*Rpx, cy + b[1]*Rpx, b[2]*Rpx, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = alpha; const sh = ctx.createRadialGradient(cx - Rpx*0.45, cy - Rpx*0.45, Rpx*0.5, cx, cy, Rpx*1.15); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = sh; ctx.fillRect(cx - Rpx - 2, cy - Rpx - 2, 2*Rpx + 4, 2*Rpx + 4);
+  ctx.restore();
+  // atmosphere glow
+  ctx.save(); ctx.globalAlpha = alpha; const ag = ctx.createRadialGradient(cx, cy, Rpx*0.99, cx, cy, Rpx*1.06); ag.addColorStop(0, 'rgba(120,190,255,.5)'); ag.addColorStop(1, 'rgba(120,190,255,0)');
+  ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(cx, cy, Rpx*1.06, 0, TAU); ctx.arc(cx, cy, Rpx*0.99, 0, TAU, true); ctx.fill(); ctx.restore();
+  // the two cut faces of the wedge
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = 'rgba(235,245,255,.8)'; ctx.lineWidth = 1.4;
+  for(const a of [WEDGE[0], WEDGE[1]]){ const r = a*Math.PI/180; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(r)*Rpx, cy - Math.sin(r)*Rpx); ctx.stroke(); }
+  ctx.restore();
+}
+function drawOutline(ctx, g){ const cx = sx(g, 0), cy = sy(g, 0), r = R*cam.k; if(r < 4e5){ ctx.strokeStyle = 'rgba(210,235,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke(); } }
+
+// ---------- probe, markers and labels ----------
+function reticle(ctx, x, y, h, col){ ctx.strokeStyle = col; ctx.lineWidth = 1.5; const a = h*0.5; for(const [px, py] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){ ctx.beginPath(); ctx.moveTo(x + px*h, y + py*(h - a)); ctx.lineTo(x + px*h, y + py*h); ctx.lineTo(x + px*(h - a), y + py*h); ctx.stroke(); } }
+function tx(ctx, text, x, y, fill, align, size){
+  ctx.font = (size || 10.5) + 'px "Space Mono", monospace'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y);
+}
+function niceStep(x){ const y = x*1.25, p = Math.pow(10, Math.floor(Math.log10(y))), m = y/p; return (m >= 5 ? 5 : m >= 2 ? 2 : 1)*p; }
+function depthGrid(ctx, g){
+  const Rpx = R*cam.k, a = clamp((Rpx - 2500)/4000, 0, 1); if(a < 0.02) return;
+  const k = cam.k, top = R - (cam.y + (g.cy - g.t)/k), bot = R - (cam.y - (g.b - g.cy)/k), step = niceStep((bot - top)/7), cx = sx(g, 0), cy = sy(g, 0);
+  ctx.save(); ctx.globalAlpha = a; ctx.lineWidth = 1; ctx.setLineDash([2, 6]); ctx.strokeStyle = 'rgba(255,255,255,.28)';
+  for(let d = Math.ceil(Math.max(top, 0)/step)*step; d <= bot && d < R; d += step){ if(d <= 0) continue; ctx.beginPath(); ctx.arc(cx, cy, (R - d)*k, 0, TAU); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.restore();
+  ctx.save(); ctx.globalAlpha = a;
+  for(let d = Math.ceil(Math.max(top, 0)/step)*step; d <= bot && d < R; d += step){ if(d <= 0) continue; const y = sy(g, R - d); if(y > g.t + 20 && y < g.b - 6) tx(ctx, fmtKm(+d.toFixed(6)), cx + 16, y - 7, 'rgba(235,242,255,.85)', 'left', 10); }
+  ctx.restore();
+}
+function drawProbe(ctx, g){
+  const top = sy(g, R), tip = sy(g, R - S.d), x = sx(g, 0), bot = sy(g, 0);
+  ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,77,64,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x, bot); ctx.stroke(); ctx.setLineDash([]);
+  const w = clamp(cam.k*0.00023*1000, 1.6, 4);   // the real borehole is 23 cm wide, far thinner than a pixel at most zooms
+  ctx.strokeStyle = '#ff4d40'; ctx.lineWidth = w; ctx.shadowColor = 'rgba(255,77,64,.9)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, tip); ctx.stroke(); ctx.shadowBlur = 0;
+  reticle(ctx, x, tip, 8, '#ff4d40');
+  if(S.note && x > g.l - 40 && x < g.r + 40) tx(ctx, 'DEPTH ' + fmtKm(S.d), x + 14, tip - 14 < g.t + 30 ? tip + 16 : tip - 14, '#ff6b5e', 'left', 11);
+}
+function layerCallouts(ctx, g){
+  if(g.w < 560) return;
+  const items = [];
+  const ang = S.view === 0 ? 62 : 38, r = ang*Math.PI/180;
+  for(const l of LAYERS){
+    const mid = (l.a + Math.min(l.b, R))/2, wr = R - mid, ax = sx(g, Math.cos(r)*wr), ay = sy(g, Math.sin(r)*wr);
+    if(ax < g.l + 6 || ax > g.r - 6 || ay < g.t + 24 || ay > g.b - 6) continue;
+    items.push({l, ax, ay, ty:ay});
+  }
+  items.sort((a, b) => a.ty - b.ty); for(let i = 1; i < items.length; i++) if(items[i].ty < items[i - 1].ty + 30) items[i].ty = items[i - 1].ty + 30;
+  const over = items.length ? items[items.length - 1].ty - (g.b - 18) : 0; if(over > 0) items.forEach(it => it.ty -= over);
+  const xt = Math.max(Math.min(g.r - 176, sx(g, 0) + R*cam.k*1.03 + 26), g.l + 40), cur = layerAt(S.d);
+  items.forEach(it => {
+    const col = it.l === cur ? '#ff6b5e' : '#e6edf7';
+    ctx.strokeStyle = rgba(it.l.rgb, 0.95); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.ax, it.ay); ctx.lineTo(xt - 6, it.ty); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(it.ax, it.ay, 2.2, 0, TAU); ctx.fill();
+    tx(ctx, it.l.n, xt, it.ty - 6, col, 'left', 11); tx(ctx, fmtKm(it.l.a) + ' – ' + fmtKm(it.l.b), xt, it.ty + 7, 'rgba(160,185,215,.95)', 'left', 10);
+  });
+}
+function markLabels(ctx, g){
+  const x = sx(g, 0), taken = []; const list = MARKS.filter(m => m.d > 0 || m.id === 'surface').map(m => ({m, y:sy(g, R - m.d)})).filter(o => (g.w >= 560 || o.m.hot) && o.y > g.t + 18 && o.y < g.b - 4 && x > g.l + 20 && x < g.r - 20);
+  list.sort((a, b) => (b.m.hot ? 1 : 0) - (a.m.hot ? 1 : 0) || (a.m.id === 'surface' ? -1 : 0) - (b.m.id === 'surface' ? -1 : 0));
+  ctx.lineWidth = 1;
+  for(const o of list){
+    const label = o.m.short + (o.m.d > 0 && !/KM$/.test(o.m.short) ? ' · ' + fmtKm(o.m.d) + (o.m.approx ? ' ≈' : '') : ''), y = o.y;
+    ctx.font = (o.m.hot ? 11 : 10.5) + 'px "Space Mono", monospace'; if(x - 14 - ctx.measureText(label).width < g.l + 6) continue;
+    if(taken.some(t => Math.abs(t - y) < 15)) continue; taken.push(y);
+    const col = o.m.hot ? '#ff4d40' : '#9fe4ff'; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.stroke();
+    tx(ctx, label, x - 14, y, o.m.hot ? '#ff8b7e' : '#bfeaff', 'right', o.m.hot ? 11 : 10.5);
+  }
+}
+
+// ---------- the frame ----------
+function drawFrame(ctx, s){
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineJoin = 'round'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  if(S.view === 2){ if(T3.save) ctx.drawImage(T3.r.domElement, 0, 0, W, H); else ctx.clearRect(0, 0, W, H); draw3DOverlay(ctx, geo()); return; }
+  ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
+  for(const [bx, by, bs, ba] of STARS){ ctx.fillStyle = 'rgba(205,218,255,' + ba + ')'; ctx.fillRect(bx*W, by*H, bs, bs); }
+  const g = geo(); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  drawRings(ctx, g);
+  const sa = surfaceAlpha(g); if(sa > 0.01) drawSurface(ctx, g, sa); else drawOutline(ctx, g);
+  if(hoverD != null){ const r = (R - hoverD)*cam.k; if(r > 2 && r < 4e5){ ctx.strokeStyle = 'rgba(79,216,255,.9)'; ctx.lineWidth = 1.3; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(sx(g, 0), sy(g, 0), r, 0, TAU); ctx.stroke(); ctx.setLineDash([]); } }
+  depthGrid(ctx, g); drawProbe(ctx, g);
+  ctx.restore();
+  if(S.landmarks) markLabels(ctx, g);
+  if(S.labels) layerCallouts(ctx, g);
+  // scale: how much depth the screen shows
+  const vis = g.h/cam.k;
+  if(S.note) tx(ctx, 'THE SCREEN SHOWS ' + fmtKm(vis) + ' TOP TO BOTTOM', g.cx, g.t + 12, 'rgba(79,216,255,.9)', 'center', 11);
+}
+function render(){
+  if(S.view === 2) render3D();
+  drawFrame(ctx0, dpr); updateScaleBar(); updateChart();
+  const g = geo(); $('scale-note').textContent = '1 CM ON A 1 M GLOBE = ' + fmtKm(R/100).replace(/\.0+ /, ' ');
+}
+function updateScaleBar(){ const km = niceStep(130/cam.k), label = km >= 1 ? fmt0(km) + ' KM' : fmt0(km*1000) + ' M'; $('sb-label').textContent = label; $('sb-bar').style.width = Math.round(km*cam.k) + 'px'; }
+
+// ---------- the readout and chart ----------
+let lastRO = '';
+function updateReadout(){
+  const d = S.d, p = props(d, 1), l = p.l, m = nearMark(d), key = d.toFixed(3) + '|' + S.color;
+  $('ro-title').textContent = m ? m.n : l.n; $('ro-sub').textContent = m ? l.n + ' · ' + p.l.state : l.state;
+  $('ro-depth').textContent = d <= 0 ? '0 KM (THE SURFACE)' : fmtKm(d) + (m && m.approx ? ' ≈' : '');
+  $('ro-centre').textContent = fmtKm(R - d);
+  $('ro-temp').textContent = fmtT(p.T);
+  $('ro-pres').textContent = fmtP(p.P);
+  $('ro-dens').textContent = p.D.toFixed(2) + ' G/CM³';
+  $('ro-globe').textContent = fmtMM(d/R*1000);
+  $('ro-kola').textContent = d <= 0 ? '—' : Math.abs(d - KOLA) < 0.01 ? 'THE DEEPEST HOLE' : d < KOLA ? (d/KOLA*100 < 10 ? (d/KOLA*100).toFixed(1) : Math.round(d/KOLA*100)) + '% OF ITS DEPTH' : (d/KOLA < 10 ? (d/KOLA).toFixed(1) : fmt0(d/KOLA)) + ' × ITS DEPTH';
+  $('ro-way').textContent = (d/R*100 < 10 ? (+(d/R*100).toFixed(2)) : (d/R*100).toFixed(1)) + '% OF THE WAY';
+  $('ro-an').textContent = m ? m.an : l.an;
+  $('stat').innerHTML = VNAME[S.view] + ' · <b style="color:#fff;font-weight:400">' + fmtKm(d) + '</b> DOWN';
+  $('slider').value = Math.round(Math.cbrt(d/R)*1000);
+  [...$('marklist').children].forEach(el => el.classList.toggle('sel', !!m && el.dataset.id === m.id));
+}
+const chartCv = () => $('chart');
+function updateChart(){
+  const c = chartCv(); if(!c) return; const w = c.clientWidth, h = c.clientHeight; if(!w) return; const dp = Math.min(devicePixelRatio || 1, 2);
+  if(c.width !== Math.round(w*dp)){ c.width = Math.round(w*dp); c.height = Math.round(h*dp); }
+  const x = c.getContext('2d'); x.setTransform(dp, 0, 0, dp, 0, 0); x.clearRect(0, 0, w, h);
+  const L = 4, B = h - 14, T0 = 6, ww = w - 8;
+  LAYERS.forEach(l => { x.fillStyle = rgba(l.rgb, 0.22); x.fillRect(L + l.a/R*ww, T0, (Math.min(l.b, R) - l.a)/R*ww, B - T0); });
+  const line = (fn, col) => { x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath(); let first = true; for(let d = 0; d <= R; d += 8){ for(const side of (d > 0 ? [-1, 1] : [1])){ const p = props(d, side), v = fn(p), px = L + d/R*ww, py = B - v*(B - T0); if(first){ x.moveTo(px, py); first = false; } else x.lineTo(px, py); } } x.stroke(); };
+  line(p => p.T/T_MAX, '#ff7a5c'); line(p => p.P/P_MAX, '#4fd8ff');
+  const px = L + S.d/R*ww; x.strokeStyle = '#fff'; x.lineWidth = 1; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(px, T0); x.lineTo(px, B); x.stroke(); x.setLineDash([]);
+  x.font = '9px "Space Mono", monospace'; x.textBaseline = 'alphabetic'; x.fillStyle = 'rgba(160,185,215,.9)'; x.textAlign = 'left'; x.fillText('0', L, h - 3); x.textAlign = 'right'; x.fillText(fmt0(R) + ' KM', w - 4, h - 3);
+  x.textAlign = 'left'; x.fillStyle = '#ff7a5c'; x.fillText('TEMPERATURE', L + 4, T0 + 9); x.fillStyle = '#4fd8ff'; x.fillText('PRESSURE', L + 4, T0 + 20);
+}
+
+// ---------- hover and picking ----------
+function depthAt(px, py){ const g = geo(), wx = cam.x + (px - g.cx)/cam.k, wy = cam.y - (py - g.cy)/cam.k, r = Math.hypot(wx, wy); return r > R ? null : R - r; }
+function updateCursorInfo(){
+  if(hoverD == null){ $('cursor-info').textContent = ''; return; }
+  const p = props(hoverD, 1); $('cursor-info').textContent = fmtKm(hoverD) + ' DOWN · ' + p.l.n + ' · ' + fmtT(p.T) + ' · ' + fmtP(p.P).split(' · ')[0] + ' · CLICK TO DRILL HERE';
+}
+
+// ---------- pointer ----------
+const ptrs = new Map(); let pinch = 0, dragging = false, downAt = null, dragMoved = 0;
+function limitsApply(){ const [a, b] = limits(geo()); cam.k = clamp(cam.k, a, b); }
+function clampCam(){ cam.x = clamp(cam.x, -R*1.2, R*1.2); cam.y = clamp(cam.y, -R*1.2, R*1.2); }
+function zoomAt(px, py, f){
+  const g = geo(), [a, b] = limits(g), k2 = clamp(cam.k*f, a, b); if(k2 === cam.k) return false;
+  const wx = cam.x + (px - g.cx)/cam.k, wy = cam.y - (py - g.cy)/cam.k; cam.k = k2; cam.x = wx - (px - g.cx)/k2; cam.y = wy + (py - g.cy)/k2; clampCam(); S.moved = true; dirty = true; return true;
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); zoomGoal = null; cam.anim = null; stopDrill();
+  if(ptrs.size === 1){ dragging = true; dragMoved = 0; downAt = {x:e.clientX, y:e.clientY}; cv.classList.add('dragging'); }
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); dragging = false; downAt = null; }
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId); mouseX = e.clientX; mouseY = e.clientY; if(prev) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if(pinch > 0){ if(S.view === 2){ T3.zoom = clamp(T3.zoom*pinch/d, 0.3, 2.6); dirty = true; } else zoomAt((a.x + b.x)/2, (a.y + b.y)/2, d/pinch); } pinch = d; return; }
+  if(dragging && prev){ const dx = e.clientX - prev.x, dy = e.clientY - prev.y; dragMoved += Math.abs(dx) + Math.abs(dy); if(dragMoved > 3){ if(S.view === 2){ T3.azT = null; T3.az -= dx*0.0065; T3.el = clamp(T3.el + dy*0.0055, -1.25, 1.25); dirty = true; } else { cam.x -= dx/cam.k; cam.y += dy/cam.k; clampCam(); S.moved = true; dirty = true; } } }
+  if(!dragging || dragMoved < 6){ const h = depthAtV(mouseX, mouseY); if(h !== hoverD){ hoverD = h; updateCursorInfo(); dirty = true; } }
+});
+const endPtr = e => {
+  if(ptrs.size === 1 && dragging && dragMoved < 6 && downAt){ const d = depthAtV(e.clientX, e.clientY); if(d != null){ S.d = d; dirty = true; } }
+  ptrs.delete(e.pointerId); if(ptrs.size < 2) pinch = 0; if(ptrs.size === 0){ dragging = false; downAt = null; cv.classList.remove('dragging'); }
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('pointerleave', () => { if(!dragging && hoverD != null){ hoverD = null; updateCursorInfo(); dirty = true; } });
+cv.addEventListener('wheel', e => { e.preventDefault(); if(S.view === 2){ T3.zoom = clamp(T3.zoom*Math.exp(clamp(e.deltaMode === 1 ? e.deltaY*30 : e.deltaY, -240, 240)*0.0016), 0.3, 2.6); dirty = true; return; } cam.anim = null; stopDrill(); const dy = clamp(e.deltaMode === 1 ? e.deltaY*30 : e.deltaY, -240, 240)*0.0022; zoomGoal = {px:e.clientX, py:e.clientY, lf:clamp((zoomGoal ? zoomGoal.lf : 0) - dy, -2.5, 2.5)}; }, {passive:false});
+cv.addEventListener('dblclick', e => { if(S.view === 2) return; cam.anim = null; zoomGoal = {px:e.clientX, py:e.clientY, lf:Math.log(2.2)}; });
+
+// ---------- going to places ----------
+function goMark(m){ stopDrill(); if(S.view === 2){ slideD(m.id === 'centre' ? R : m.d); return; } const g = geo(), t = m.id === 'centre' ? wholeView(g) : m.id === 'surface' ? {x:0, y:R - 3, k:clamp(g.h/2*0.9/4, ...limits(g))} : viewFor(m.d, g); flyTo(t, false, null, m.d); }
+function stepMark(dir){ const ds = MARKS.map(m => m.d); let i = ds.findIndex(v => Math.abs(v - S.d) < Math.max(0.03, v*0.004)); if(i < 0){ i = dir > 0 ? ds.findIndex(v => v > S.d) - 1 : ds.findIndex(v => v >= S.d); if(i < -1) i = ds.length - 1; } goMark(MARKS[clamp(i + dir, 0, MARKS.length - 1)]); }
+function showWhole(){ stopDrill(); if(S.view === 2){ reset3D(); return; } S.moved = false; flyTo(wholeView(geo()), false); S.moved = false; }
+
+// ---------- the drill: a trip from the surface to the centre ----------
+const STOPS = [
+  {d:KOLA, pause:3.4, dur:3.4, msg:'KOLA · 12.262 KM · THE DEEPEST HOLE EVER DRILLED. IT STOPPED HERE.'},
+  {d:35, pause:1.3, dur:2.2, msg:'THE MOHO · THE BOTTOM OF THE CRUST'},
+  {d:410, pause:1.2, dur:2.6, msg:'410 KM · THE TRANSITION ZONE BEGINS'},
+  {d:660, pause:1.2, dur:1.8, msg:'660 KM · THE LOWER MANTLE BEGINS'},
+  {d:2890, pause:1.8, dur:3.2, msg:'2,890 KM · THE LIQUID OUTER CORE BEGINS'},
+  {d:5150, pause:1.8, dur:3.2, msg:'5,150 KM · THE SOLID INNER CORE BEGINS'},
+  {d:R, pause:0, dur:2.6, msg:'THE CENTRE OF THE EARTH · 6,371 KM'}
+];
+function startDrill(){
+  if(drill){ stopDrill(); return; }
+  cam.anim = null; zoomGoal = null; S.moved = true; S.d = 0; drill = {i:0, t0:performance.now()/1000, from:0, phase:0, shown:false}; $('btn-drill').textContent = 'STOP'; $('btn-drill').classList.add('active'); showToast('DRILLING FROM THE SURFACE · TOUCH THE SCREEN TO STOP');
+}
+function stopDrill(){ if(!drill) return; drill = null; $('btn-drill').textContent = 'DRILL DOWN'; $('btn-drill').classList.remove('active'); }
+function drillStep(now, dt){
+  const st = STOPS[drill.i], t = now - drill.t0;
+  if(drill.phase === 0){
+    const f = clamp(t/st.dur, 0, 1), e = f*f*(3 - 2*f); S.d = drill.from + (st.d - drill.from)*e;
+    if(f >= 1){ S.d = st.d; drill.phase = 1; drill.t0 = now; showToast(st.msg); }
+  } else if(t >= st.pause){
+    if(drill.i === STOPS.length - 1){ stopDrill(); return; }
+    drill.from = st.d; drill.i++; drill.phase = 0; drill.t0 = now;
+  }
+  if(S.view === 2){ dirty = true; return; }
+  const g = geo(), tv = S.d >= R - 1 ? wholeView(g) : viewFor(S.d, g), a = 1 - Math.exp(-dt*4);
+  cam.y += (tv.y - cam.y)*a; cam.k *= Math.pow(tv.k/cam.k, a); cam.x += (tv.x - cam.x)*a; dirty = true;
+}
+
+// ---------- controls ----------
+function showToast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 4200); }
+function chips(id, list, onclick){ const box = $(id); box.innerHTML = ''; list.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = it; b.addEventListener('click', () => onclick(i)); box.appendChild(b); }); }
+function setOn(id, i){ [...$(id).children].forEach((c, k) => c.classList.toggle('on', k === i)); }
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); if(!S.moved && !cam.anim) refit(); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); if(!S.moved) refit(); dirty = true; }
+function toggleOpt(key, btnId, label){ S[key] = !S[key]; const b = $(btnId); b.textContent = label + ': ' + (S[key] ? 'ON' : 'OFF'); b.classList.toggle('on', S[key]); writeHash(); dirty = true; }
+const VIEWS = [['CUTAWAY', 'A globe with a wedge cut out, so you can see the layers. Zoom in far enough and the wedge opens up into a full cross-section.'], ['CROSS-SECTION', 'A flat slice through the whole Earth, with every layer visible all the way round.'], ['3D EXPLODED', 'The Earth pulled apart into its layers, each one cut in half so you can see inside. Drag to rotate, scroll to zoom, and click a cut face to drill there.']];
+const VNAME = ['CUTAWAY', 'CROSS-SECTION', '3D EXPLODED'], HINT2D = $('hint') ? $('hint').textContent : '', HINT3D = 'DRAG TO ROTATE · SCROLL OR PINCH TO ZOOM · CLICK A CUT FACE TO DRILL THERE · ◀ ▶ STEP THROUGH THE DEPTHS';
+const COLNOTE = ['Each layer in its own colour.', 'Temperature from cool (blue) to hottest (white-yellow). These are estimates and get less certain with depth.', 'Pressure from low (dark) to the highest at the centre (white).', 'Density from the light crust (dark purple) to the heavy core (cream).'];
+function setView(v){
+  if(v === 2 && T3.state !== 2){
+    showToast('LOADING 3D…');
+    load3D(ok => { if(ok){ hideToast(); setView(2); } else { showToast('3D COULD NOT LOAD · CHECK THE CONNECTION AND TRY AGAIN'); if(S.view === 2) setView(0); } });
+    return;
+  }
+  stopDrill(); T3.dAnim = null; if(v !== 2) endBoom(); S.view = v; setOn('views', v); $('view-note').textContent = VIEWS[v][1];
+  document.body.classList.toggle('v3d', v === 2); $('hint').textContent = v === 2 ? HINT3D : HINT2D; hoverD = null; updateCursorInfo();
+  if(v === 2){ intro3D(); setEx(S.exT); } else if(!S.moved && !cam.anim) refit();
+  updateReadout(); dirty = true; writeHash();
+}
+function hideToast(){ $('toast').classList.remove('on'); }
+function setColor(c){ S.color = c; setOn('colors', c); $('col-note').textContent = COLNOTE[c]; dirty = true; updateLegend(); writeHash(); }
+function updateLegend(){
+  const el = $('legend'); if(S.color === 0){ el.style.display = 'none'; return; }
+  const mx = [0, T_MAX, P_MAX, D_MAX][S.color], lo = S.color === 3 ? 2.4 : 0, st = RAMPS[S.color];
+  el.style.display = 'block'; el.querySelector('.bar').style.background = 'linear-gradient(90deg,' + st.map(s => 'rgb(' + s[1].join(',') + ') ' + (s[0]*100) + '%').join(',') + ')';
+  el.querySelector('.lo').textContent = lo; el.querySelector('.hi').textContent = (S.color === 2 ? mx : S.color === 3 ? mx : fmt0(mx)) + ' ' + PUNIT[S.color]; el.querySelector('.nm').textContent = PNAME[S.color];
+}
+function buildList(){
+  const box = $('marklist'); box.innerHTML = '';
+  MARKS.forEach(m => { const d = document.createElement('div'); d.className = 'place'; d.dataset.id = m.id; d.innerHTML = '<span>' + esc(m.n) + '</span><span>' + (m.d === 0 ? '0' : fmtKm(m.d).replace(' KM', '')) + '</span>'; d.addEventListener('click', () => goMark(m)); box.appendChild(d); });
+}
+function buildUI(){
+  chips('views', VIEWS.map(v => v[0]), setView); chips('colors', PNAME, setColor);
+  chips('jump', ['KOLA', 'MOHO', '660 KM', 'CORE', 'CENTRE', 'WHOLE EARTH'], i => { const t = ['kola', 'moho', 'z660', 'cmb', 'centre']; i < 5 ? goMark(byMark[t[i]]) : showWhole(); });
+  $('slider').addEventListener('input', e => { const v = +e.target.value/1000; stopDrill(); S.d = R*v*v*v; dirty = true; });
+  $('ex-slider').addEventListener('input', e => setEx(+e.target.value/100, true));
+  $('t-auto').addEventListener('click', () => { T3.auto = !T3.auto; $('t-auto').textContent = 'SWAY: ' + (T3.auto ? 'ON' : 'OFF'); $('t-auto').classList.toggle('on', T3.auto); dirty = true; });
+  $('t-reset').addEventListener('click', reset3D);
+  $('t-lbl').addEventListener('click', () => toggleOpt('labels', 't-lbl', 'LAYER LABELS'));
+  $('t-mk').addEventListener('click', () => toggleOpt('landmarks', 't-mk', 'DEPTH MARKERS'));
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { if(S.view === 2){ T3.zoom = clamp(T3.zoom/1.25, 0.3, 2.6); dirty = true; return; } cam.anim = null; const g = geo(); zoomGoal = {px:g.cx, py:g.cy, lf:Math.log(2)}; });
+  $('btn-out').addEventListener('click', () => { if(S.view === 2){ T3.zoom = clamp(T3.zoom*1.25, 0.3, 2.6); dirty = true; return; } cam.anim = null; const g = geo(); zoomGoal = {px:g.cx, py:g.cy, lf:-Math.log(2)}; });
+  $('btn-prev').addEventListener('click', () => stepMark(-1)); $('btn-next').addEventListener('click', () => stepMark(1));
+  $('btn-drill').addEventListener('click', startDrill); $('btn-home').addEventListener('click', showWhole);
+  $('btn-save').addEventListener('click', () => saveImage(false)); $('btn-save4k').addEventListener('click', () => saveImage(true));
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show')); $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return; const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if(drill) stopDrill(); else if($('ctl').classList.contains('show') && W < 900) setCtl(false); }
+    else if(k === 'ArrowRight' || k === ']'){ e.preventDefault(); stepMark(1); } else if(k === 'ArrowLeft' || k === '['){ e.preventDefault(); stepMark(-1); }
+    else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+    else if(k === 'd' || k === 'D' || k === ' '){ e.preventDefault(); startDrill(); } else if(k === 'r' || k === 'R' || k === 'a' || k === 'A') showWhole();
+    else if(k === 'l' || k === 'L') $('t-lbl').click(); else if(k === 'm' || k === 'M') $('t-mk').click();
+    else if(k === '1') setView(0); else if(k === '2') setView(1); else if(k === '3') setView(2);
+    else if((k === 'e' || k === 'E') && S.view === 2) setEx(S.exT > 0.5 ? 0 : 1);
+    else if(k === 'q' || k === 'Q') setColor(0); else if(k === 't' || k === 'T') setColor(1); else if(k === 'p' || k === 'P') setColor(2); else if(k === 'y' || k === 'Y') setColor(3);
+  });
+}
+
+// ---------- saving ----------
+function saveImage(big){
+  showToast('RENDERING…');
+  setTimeout(() => {
+    const ar = W/H, w = big ? (ar >= 1.7 ? 3840 : Math.round(2160*ar)) : Math.round(W*dpr), h = big ? (ar >= 1.7 ? Math.round(3840/ar) : 2160) : Math.round(H*dpr);
+    const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+    const keep = {x:cam.x, y:cam.y, k:cam.k}, g0 = geo(); fullGeo = true; const g1 = geo();
+    if(S.view === 2){ T3.save = true; T3.r.setPixelRatio(1); T3.r.setSize(w, h, false); render3D(); }
+    else if(!S.moved){ const t = wholeView(g1); cam.x = t.x; cam.y = t.y; cam.k = t.k; } else { cam.x += (g0.cx - g1.cx)/cam.k; cam.y -= (g0.cy - g1.cy)/cam.k*-1; }
+    drawFrame(tmp.getContext('2d'), w/W); fullGeo = false; cam.x = keep.x; cam.y = keep.y; cam.k = keep.k;
+    if(S.view === 2){ T3.save = false; T3.r.setPixelRatio(dpr); T3.r.setSize(W, H, false); }
+    tmp.toBlob(b => {
+      if(!b){ showToast('COULD NOT SAVE THE IMAGE'); dirty = true; return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'earth-layers-' + Math.round(S.d) + 'km-' + ['cutaway', 'cross-section', '3d-exploded'][S.view] + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('SAVED ' + w + ' × ' + h); dirty = true;
+    }, 'image/png');
+  }, 60);
+}
+
+// ---------- share links ----------
+function writeHash(){
+  const p = new URLSearchParams(); p.set('v', S.view); p.set('c', S.color); p.set('d', S.d.toFixed(3)); p.set('l', S.labels ? 1 : 0); p.set('m', S.landmarks ? 1 : 0);
+  if(S.view === 2) p.set('e', S.exT.toFixed(2));
+  if(S.moved){ p.set('x', cam.x.toFixed(3)); p.set('y', cam.y.toFixed(3)); p.set('z', cam.k.toPrecision(5)); }
+  try{ history.replaceState(null, '', '#' + p.toString()); }catch(e){}
+}
+function readHash(){
+  if(!location.hash) return null; const p = new URLSearchParams(location.hash.slice(1)), num = (k, d) => (p.get(k) != null && isFinite(+p.get(k))) ? +p.get(k) : d;
+  S.view = clamp(Math.round(num('v', 2)), 0, 2); S.exT = clamp(num('e', 1), 0, 1); T3.ex = S.exT; S.color = clamp(Math.round(num('c', 0)), 0, 3); S.d = clamp(num('d', KOLA), 0, R); S.labels = num('l', 1) !== 0; S.landmarks = num('m', 1) !== 0; S.note = num('n', 1) !== 0;
+  return p.get('z') ? {x:num('x', 0), y:num('y', 0), k:num('z', 1)} : null;
+}
+function syncUI(){ setOn('views', S.view); $('view-note').textContent = VIEWS[S.view][1]; setOn('colors', S.color); $('col-note').textContent = COLNOTE[S.color]; updateLegend(); [['t-lbl', 'labels', 'LAYER LABELS'], ['t-mk', 'landmarks', 'DEPTH MARKERS']].forEach(([id, key, lab]) => { $(id).textContent = lab + ': ' + (S[key] ? 'ON' : 'OFF'); $(id).classList.toggle('on', S[key]); }); }
+
+// ---------- help ----------
+const TOUR = [
+  ['WELCOME', 'This is a slice through the Earth at true scale, with the temperature, pressure and density at every depth. The red line is a drill that starts at the surface. It begins at 12.262 km, the deepest hole humans have ever drilled.'],
+  ['MOVE THE DRILL', 'Click anywhere on the Earth, drag the DEPTH slider, or pick a place from the list. The panel on the right shows the layer, temperature, pressure and density at that depth, and the small graph shows where you are.'],
+  ['DRILL DOWN', 'DRILL DOWN takes the whole trip from the surface to the centre, pausing at Kola, the Moho, the two mantle boundaries and the two core boundaries. Touch the screen to stop.'],
+  ['ZOOM IN', 'Scroll or pinch to zoom. The crust is only 35 km thick, and Kola is 12 km, so zoom right in at the top to see how thin that really is against 6,371 km to the centre.'],
+  ['3D VIEW', 'Open ☰ CONTROLS and choose 3D EXPLODED (or press 3). The Earth is pulled apart into its layers, each cut in half like a bowl. Drag to rotate, and slide EXPLODE to put it back together. Every shell is its real thickness, so the crust is a hair-thin skin.'],
+  ['COLOUR BY', 'Open ☰ CONTROLS and switch COLOUR BY to temperature, pressure or density to see how each one climbs towards the centre.'],
+  ['SAVE AND SHARE', 'SAVE IMAGE and SAVE 4K keep the picture. SHARE copies a link to exactly this view. HIDE HUD clears the panels for a clean screen recording.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length - 1 ? 'CLOSE' : 'SKIP') + '</button><span>' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button> ' : '') + (i < TOUR.length - 1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show'); $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i + 1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i - 1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+// ---------- frame loop ----------
+function resize(){ W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); if(T3.state === 2){ T3.r.setPixelRatio(dpr); T3.r.setSize(W, H, false); } dirty = true; }
+addEventListener('resize', () => { resize(); if(!S.moved && !cam.anim) refit(); });
+let last = performance.now(), hashT = 0, lastD = -1;
+function frame(now){
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last)/1000); last = now;
+  if(cam.anim) stepAnim(now);
+  if(S.view === 2) step3D(now, dt);
+  if(drill) drillStep(now/1000, dt);
+  if(zoomGoal){
+    const step = Math.abs(zoomGoal.lf) < 2e-3 ? zoomGoal.lf : zoomGoal.lf*(1 - Math.exp(-dt*10)), before = cam.k;
+    zoomAt(zoomGoal.px, zoomGoal.py, Math.exp(step)); zoomGoal.lf -= step; hoverD = depthAt(zoomGoal.px, zoomGoal.py); updateCursorInfo();
+    if(Math.abs(zoomGoal.lf) < 1e-4 || cam.k === before) zoomGoal = null;
+  }
+  if(S.d !== lastD){ lastD = S.d; updateReadout(); dirty = true; }
+  if(dirty){ dirty = false; render(); if(now - hashT > 500){ writeHash(); hashT = now; } }
+}
+
+// ---------- 3D exploded view (Three.js is loaded the first time it is needed) ----------
+const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const EARTH_TEX = '/earth-rotation-live/textures/earth_day.jpg';
+const GAP = 0.5;                       // how far each shell slides out, in Earth radii, when fully exploded
+const CHARGE = 1.3, SETTLE = 2.8;      // seconds of build-up before the blast, and of flying apart and settling after it
+const T3 = {state:0, cbs:[], az:0.5, azT:null, sway:0, el:0.15, zoom:1, ex:1, auto:true, save:false, dAnim:null, t:0, boom:null, labA:1, heat:0.35};
+
+function load3D(cb){
+  if(T3.state === 2){ cb(true); return; }
+  T3.cbs.push(cb); if(T3.state === 1) return; T3.state = 1;
+  const done = ok => {
+    if(ok){ try{ init3D(); T3.state = 2; }catch(e){ T3.state = 0; ok = false; } } else T3.state = 0;
+    const l = T3.cbs; T3.cbs = []; l.forEach(f => f(T3.state === 2));
+  };
+  if(window.THREE){ done(true); return; }
+  const s = document.createElement('script'); s.src = THREE_URL; s.onload = () => done(true); s.onerror = () => done(false); document.head.appendChild(s);
+}
+
+// a hemisphere (the half with x <= 0) that keeps the UVs of a full sphere, so a world map lands on it correctly
+function domeGeo(r, ws, hs){
+  const g = new THREE.SphereGeometry(r, ws, hs), pos = g.attributes.position, idx = g.index.array, keep = [], e = r*1e-4;
+  for(let i = 0; i < idx.length; i += 3){ const a = idx[i], b = idx[i + 1], c = idx[i + 2]; if(pos.getX(a) <= e && pos.getX(b) <= e && pos.getX(c) <= e) keep.push(a, b, c); }
+  g.setIndex(keep); return g;
+}
+
+// ---------- procedural rock, lava and metal (tileable noise) ----------
+function hash2(ix, iy, seed){ let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0)/4294967296; }
+function vnoise(x, y, P, seed){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf*xf*(3 - 2*xf), v = yf*yf*(3 - 2*yf), w = a => ((a % P) + P) % P;
+  const a = hash2(w(xi), w(yi), seed), b = hash2(w(xi + 1), w(yi), seed), c = hash2(w(xi), w(yi + 1), seed), d = hash2(w(xi + 1), w(yi + 1), seed);
+  return a + (b - a)*u + (c - a)*v + (a - b - c + d)*u*v;
+}
+function fbm(x, y, P, seed, oct){ let s = 0, a = 0.5, f = 1, n = 0; for(let o = 0; o < oct; o++){ s += a*vnoise(x*f, y*f, P*f, seed + o*17); n += a; a *= 0.5; f *= 2; } return s/n; }
+function worley(x, y, P, seed){
+  const xi = Math.floor(x), yi = Math.floor(y); let d1 = 9, d2 = 9;
+  for(let j = -1; j <= 1; j++) for(let i = -1; i <= 1; i++){
+    const cx = xi + i, cy = yi + j, wx = ((cx % P) + P) % P, wy = ((cy % P) + P) % P, px = cx + hash2(wx, wy, seed), py = cy + hash2(wx, wy, seed + 77), d = Math.hypot(x - px, y - py);
+    if(d < d1){ d2 = d1; d1 = d; } else if(d < d2) d2 = d;
+  }
+  return d2 - d1;   // small close to the edges between cells
+}
+const sstep = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
+function rockTex(kind, seed){
+  const N = 320, mapC = document.createElement('canvas'), glC = document.createElement('canvas'); mapC.width = mapC.height = glC.width = glC.height = N;
+  const mx = mapC.getContext('2d'), gx = glC.getContext('2d'), mi = mx.createImageData(N, N), gi = gx.createImageData(N, N);
+  for(let y = 0; y < N; y++) for(let x = 0; x < N; x++){
+    const u = x/N, v = y/N; let m = 0.8, g = 0;
+    if(kind === 'crust'){ const f = fbm(u*8, v*8, 8, seed, 5); m = 0.45 + 0.65*f; g = 0; }
+    else if(kind === 'mantle'){
+      const f = fbm(u*6, v*6, 6, seed, 5), c = 1 - sstep(0.0, 0.1, worley(u*6, v*6, 6, seed)), c2 = 1 - sstep(0.0, 0.05, worley(u*13, v*13, 13, seed + 9));
+      const crack = Math.max(c, c2*0.7); m = (0.4 + 0.6*f)*(1 - 0.75*crack); g = crack*(0.45 + 0.55*fbm(u*9, v*9, 9, seed + 3, 3));
+    } else if(kind === 'outer'){
+      const qx = fbm(u*4, v*4, 4, seed, 4), qy = fbm(u*4 + 5, v*4 + 3, 4, seed + 5, 4), f = fbm(u*4 + qx*2.4, v*4 + qy*2.4, 4, seed + 1, 5);   // swirling liquid metal
+      m = 0.62 + 0.38*f; g = Math.pow(sstep(0.35, 0.8, f), 1.6);
+    } else {
+      const f = fbm(u*14, v*14, 14, seed, 4); m = 0.88 + 0.12*f; g = 0.25 + 0.5*fbm(u*5, v*5, 5, seed + 2, 3);
+    }
+    const k = (y*N + x)*4, mv = clamp(m, 0, 1)*255, gv = clamp(g, 0, 1)*255;
+    mi.data[k] = mi.data[k + 1] = mi.data[k + 2] = mv; mi.data[k + 3] = 255; gi.data[k] = gi.data[k + 1] = gi.data[k + 2] = gv; gi.data[k + 3] = 255;
+  }
+  mx.putImageData(mi, 0, 0); gx.putImageData(gi, 0, 0);
+  const mk = c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  return {map:mk(mapC), glow:mk(glC)};
+}
+function cloudTex(){
+  const W2 = 512, H2 = 256, c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'), im = x.createImageData(W2, H2);
+  for(let y = 0; y < H2; y++) for(let xx = 0; xx < W2; xx++){
+    const u = xx/W2, v = y/H2, qx = fbm(u*6, v*3, 6, 31, 4), f = fbm(u*6 + qx*1.6, v*3, 6, 33, 5), a = sstep(0.5, 0.78, f), k = (y*W2 + xx)*4;
+    im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = a*235;
+  }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+}
+function glowTex(){ const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }
+
+// how each layer looks: which texture, the colour of its glowing cracks, and how strongly they glow
+const LOOK = [{k:'crust', hot:0xff7a30, g:0.0}, {k:'mantleA', hot:0xff5a1a, g:0.9}, {k:'mantleA', hot:0xff4a14, g:1.0}, {k:'mantleB', hot:0xff3a10, g:1.1}, {k:'outer', hot:0xffc24a, g:0.85}, {k:'inner', hot:0xfff0b0, g:0.6}];
+
+function init3D(){
+  const cv3 = document.createElement('canvas'); cv3.id = 'cv3'; document.body.insertBefore(cv3, cv);
+  const flash = document.createElement('div'); flash.id = 'flash'; document.body.insertBefore(flash, cv);
+  const r = new THREE.WebGLRenderer({canvas:cv3, antialias:true, preserveDrawingBuffer:true});
+  r.setPixelRatio(dpr); r.setSize(W, H, false); r.setClearColor(0x040507, 1);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, W/H, 0.05, 400);
+  scene.add(camera);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  const sun = new THREE.DirectionalLight(0xfff3e0, 1.05); sun.position.set(-1, 1, 0.9); camera.add(sun); sun.target.position.set(0, 0, -1); camera.add(sun.target);
+  const rim = new THREE.DirectionalLight(0x6fa8ff, 0.7); rim.position.set(1.2, 0.5, -3); camera.add(rim); rim.target.position.set(0, 0, 0); camera.add(rim.target);
+  { const n = 900, p = new Float32Array(n*3); let a = 77; const rnd = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296;
+    for(let i = 0; i < n; i++){ const u = rnd()*2 - 1, t = rnd()*TAU, s = Math.sqrt(1 - u*u); p[i*3] = s*Math.cos(t)*70; p[i*3 + 1] = u*70; p[i*3 + 2] = s*Math.sin(t)*70; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0xcfd9ff, size:1.6, sizeAttenuation:false, transparent:true, opacity:0.7}))); }
+  const texs = {crust:rockTex('crust', 11), mantleA:rockTex('mantle', 21), mantleB:rockTex('mantle', 45), outer:rockTex('outer', 61), inner:rockTex('inner', 83)};
+  const root = new THREE.Group(); scene.add(root);
+  const pieces = [], faces = [];
+  LAYERS.forEach((l, i) => {
+    const ro = (R - l.a)/R, ri = (R - Math.min(l.b, R))/R, grp = new THREE.Group(), lk = LOOK[i], tx0 = texs[lk.k]; root.add(grp);
+    const std = side => new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.88, metalness:0.06, side, map:tx0.map, emissive:lk.hot, emissiveMap:tx0.glow, emissiveIntensity:0});
+    const outer = new THREE.Mesh(domeGeo(ro, 96, 48), std(THREE.FrontSide)); grp.add(outer);
+    let bowl = null; if(ri > 0.01){ bowl = new THREE.Mesh(domeGeo(ri, 96, 48), std(THREE.BackSide)); grp.add(bowl); }
+    const segs = clamp(Math.ceil((ro - ri)*70) + 2, 2, 56), rg = new THREE.RingGeometry(ri, ro, 160, segs), pos = rg.attributes.position, rad = new Float32Array(pos.count);
+    for(let k = 0; k < pos.count; k++) rad[k] = Math.hypot(pos.getX(k), pos.getY(k));
+    rg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count*3), 3)); rg.rotateY(Math.PI/2);
+    const face = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({vertexColors:true, map:tx0.map, side:THREE.DoubleSide})); face.userData.l = l; grp.add(face); faces.push(face);
+    // glowing cracks and swirls on the cut face
+    let lava = null; if(lk.g > 0){ lava = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({map:tx0.glow, color:lk.hot, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, opacity:0})); lava.position.x = 0.0012; grp.add(lava); }
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.006, 1, 0.016), new THREE.MeshBasicMaterial({color:0x3dff74, depthTest:false})); hole.renderOrder = 10; hole.visible = false; grp.add(hole);
+    const rims = [ro, ri].filter(v => v > 0.01).map(v => { const pts = []; for(let q = 0; q < 160; q++){ const a = q/160*TAU; pts.push(new THREE.Vector3(0.003, Math.cos(a)*v, Math.sin(a)*v)); } const m = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:0.5})); grp.add(m); return m; });
+    let halo = null, cloud = null;
+    if(l.i === 0){
+      halo = new THREE.Mesh(domeGeo(ro*1.035, 48, 24), new THREE.MeshBasicMaterial({color:0x4fa8ff, transparent:true, opacity:0.07, side:THREE.BackSide, blending:THREE.AdditiveBlending, depthWrite:false})); grp.add(halo);
+      cloud = new THREE.Mesh(domeGeo(ro*1.012, 72, 36), new THREE.MeshLambertMaterial({map:cloudTex(), transparent:true, depthWrite:false, color:0xffffff})); grp.add(cloud);
+    }
+    let glow = null;
+    if(l.i >= 4){ const sz = ro*(l.i === 5 ? 3.2 : 2.3); glow = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(), color:0xffffff, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:0.55})); glow.position.set(0.02, 0, 0); glow.scale.set(sz, sz, 1); grp.add(glow); }
+    pieces.push({grain:tx0.map, l, lk, grp, outer, bowl, face, lava, rad, ro, ri, hole, rims, glow, halo, cloud, ph:hash2(i, 3, 5)*TAU, ty:(hash2(i, 9, 2) - 0.5)*2, tz:(hash2(i, 4, 8) - 0.5)*2});
+  });
+  // the blast: a shock ring or two, and a spray of sparks
+  const shocks = [0, 1].map(k => { const m = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 128), new THREE.MeshBasicMaterial({color:k ? 0xffa24a : 0xffffff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})); m.visible = false; scene.add(m); return m; });
+  const NS = 1800, sp = {n:NS, pos:new Float32Array(NS*3), col:new Float32Array(NS*3), vel:new Float32Array(NS*3), life:new Float32Array(NS)};
+  { let a = 5; const rnd = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296;
+    for(let i = 0; i < NS; i++){ const u = rnd()*2 - 1, t = rnd()*TAU, s = Math.sqrt(1 - u*u), sd = 0.7 + Math.pow(rnd(), 2)*5.5; sp.vel[i*3] = (s*Math.cos(t) + 0.45)*sd; sp.vel[i*3 + 1] = u*sd; sp.vel[i*3 + 2] = s*Math.sin(t)*sd; sp.life[i] = 0.9 + rnd()*1.9; } }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sp.col, 3));
+  const sparks = new THREE.Points(sg, new THREE.PointsMaterial({size:2.4, sizeAttenuation:false, vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); sparks.visible = false; sparks.frustumCulled = false; scene.add(sparks);
+  // probe: a ring at the current depth, a hover ring, and the drill tip
+  const circ = col => { const pts = []; for(let k = 0; k < 160; k++){ const t = k/160*TAU; pts.push(new THREE.Vector3(0, Math.cos(t), Math.sin(t))); } return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:col, transparent:true, opacity:0.95})); };
+  const ring = circ(0x3dff74); ring.material.depthTest = false; ring.renderOrder = 9; const  hov = circ(0x4fd8ff), tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14), new THREE.MeshBasicMaterial({color:0x7dffa0, depthTest:false})); tip.renderOrder = 11;
+  ring.visible = hov.visible = tip.visible = false; root.add(ring); root.add(hov); root.add(tip);
+  Object.assign(T3, {r, scene, cam:camera, root, pieces, faces, ring, hov, tip, shocks, sparks, sp, flash, ray:new THREE.Raycaster(), v:new THREE.Vector3(), lastCol:-1});
+  T3.tex = null; new THREE.TextureLoader().load(EARTH_TEX, t => { t.wrapS = THREE.RepeatWrapping; t.offset.x = 0.04; t.anisotropy = 4; T3.tex = t; recolor3D(); dirty = true; }, undefined, () => {});
+  recolor3D();
+}
+
+const valFor = (mode, p) => mode === 1 ? p.T/T_MAX : mode === 2 ? p.P/P_MAX : (p.D - 2.4)/(D_MAX - 2.4);
+function layerCol(mode, l, d){   // colour of layer l at depth d, using that layer's own numbers, so boundaries stay crisp
+  d = clamp(d, l.a, Math.min(l.b, R)); return ramp(RAMPS[mode], valFor(mode, {T:interp(l.T, d), P:interp(l.P, d), D:interp(l.D, d)}));
+}
+function recolor3D(){
+  if(T3.state !== 2) return; const mode = S.color; T3.lastCol = mode;
+  for(const pc of T3.pieces){
+    const l = pc.l, col = pc.face.geometry.attributes.color, bot = Math.min(l.b, R);
+    for(let k = 0; k < pc.rad.length; k++){
+      const t = pc.ro > pc.ri ? clamp((pc.rad[k] - pc.ri)/(pc.ro - pc.ri), 0, 1) : 0; let c;
+      if(mode === 0){ const a = mixc(l.rgb, 0.22, 255), b = mixc(l.rgb, 0.3, 0); c = [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t, a[2] + (b[2] - a[2])*t]; }
+      else c = layerCol(mode, l, R*(1 - pc.rad[k]));
+      const bk = l.i >= 4 ? 0.9 : 1.25; col.setXYZ(k, Math.min(1, c[0]/255*bk), Math.min(1, c[1]/255*bk), Math.min(1, c[2]/255*bk));   // the grain texture darkens things, so lift them a little
+    }
+    col.needsUpdate = true;
+    const oc = mode === 0 ? l.rgb : layerCol(mode, l, l.a), ic = mode === 0 ? mixc(l.rgb, 0.18, 0) : layerCol(mode, l, bot), om = pc.outer.material, earth = l.i === 0 && mode === 0 && T3.tex;
+    om.map = earth ? T3.tex : pc.grain;
+    if(earth){ om.color.setRGB(1, 1, 1); } else { const k = l.i === 0 ? 1.5 : 1.3; om.color.setRGB(Math.min(1, oc[0]/255*k), Math.min(1, oc[1]/255*k), Math.min(1, oc[2]/255*k)); if(l.i === 0 && mode === 0 && !T3.tex) om.color.setRGB(0.2, 0.45, 0.8); }
+    if(pc.cloud) pc.cloud.visible = mode === 0;
+    om.needsUpdate = true;
+    if(pc.bowl) pc.bowl.material.color.setRGB(Math.min(1, ic[0]/255*1.2), Math.min(1, ic[1]/255*1.2), Math.min(1, ic[2]/255*1.2));
+    const lt = mixc(oc, 0.55, 255), hex = (lt[0] << 16) | (lt[1] << 8) | lt[2];
+    pc.rims.forEach(m => m.material.color.setHex(hex)); if(pc.glow) pc.glow.material.color.setHex(hex);
+    pc.modeK = mode === 0 ? 1 : 0.3;
+  }
+}
+
+// ---------- the explosion ----------
+// a spring: 0 until the blast, a fast shove outwards, an overshoot, then it settles
+const spring = t => t <= 0 ? 0 : 1 - Math.exp(-4.2*t)*(Math.cos(8.5*t) + 0.49*Math.sin(8.5*t));
+function boomTime(){ return T3.boom ? performance.now()/1000 - T3.boom.t0 : -1; }
+function startBoom(){ T3.boom = {t0:performance.now()/1000, fired:false}; T3.ex = 0; T3.labA = 0; }
+// each shell leaves in turn: the inner ones first, then the ones outside them
+const off3 = i => {
+  if(T3.boom){ const tau = boomTime() - CHARGE - (5 - i)*0.045; return i*GAP*S.exT*spring(tau); }
+  const p = clamp(T3.ex*1.8 - (5 - i)*0.16, 0, 1); return (p*p*(3 - 2*p))*i*GAP;
+};
+function fireSparks(){
+  const sp = T3.sp; for(let i = 0; i < sp.n; i++){ const a = i*3, rr = Math.random()*0.06; sp.pos[a] = (Math.random() - 0.5)*rr; sp.pos[a + 1] = (Math.random() - 0.5)*rr; sp.pos[a + 2] = (Math.random() - 0.5)*rr; }
+  T3.sparks.visible = true;
+}
+function stepBoom(dt){
+  const tb = boomTime(), age = tb - CHARGE, B = T3.boom;
+  if(tb < CHARGE){ const q = tb/CHARGE; T3.heat = 0.35 + 0.65*q*q; T3.ex = 0; T3.shake = 0.004 + 0.016*q*q; }
+  else {
+    if(!B.fired){ B.fired = true; fireSparks(); T3.azT = 0.5; }
+    T3.heat = 0.35 + 0.95*Math.exp(-1.3*age); T3.shake = 0.07*Math.exp(-3.2*age);
+    T3.ex = S.exT*sstep(0, 1.3, age);
+    // sparks
+    const sp = T3.sp, drag = Math.exp(-1.7*dt);
+    for(let i = 0; i < sp.n; i++){ const a = i*3, f = clamp(1 - age/sp.life[i], 0, 1); sp.vel[a] *= drag; sp.vel[a + 1] *= drag; sp.vel[a + 2] *= drag; sp.pos[a] += sp.vel[a]*dt; sp.pos[a + 1] += sp.vel[a + 1]*dt; sp.pos[a + 2] += sp.vel[a + 2]*dt; const h = f*f; sp.col[a] = h; sp.col[a + 1] = h*(0.25 + 0.6*f); sp.col[a + 2] = h*f*0.5; }
+    T3.sparks.geometry.attributes.position.needsUpdate = true; T3.sparks.geometry.attributes.color.needsUpdate = true;
+  }
+  // flash and shock rings
+  const fl = age >= 0 ? 0.9*Math.exp(-5.5*age) : 0; T3.flash.style.opacity = fl > 0.01 ? fl.toFixed(3) : 0;
+  T3.shocks.forEach((m, k) => { const a = age - k*0.14, life = 1.5 + k*0.4; m.visible = a >= 0 && a < life; if(m.visible){ const s = 0.12 + (3.4 + k*1.6)*(1 - Math.exp(-2.1*a)); m.scale.set(s, s, 1); m.material.opacity = 0.55*Math.pow(1 - a/life, 2); m.position.set(0, 0, 0); m.lookAt(T3.cam.position); } });
+  T3.labA = age > 2.0 ? clamp((age - 2.0)/0.9, 0, 1) : 0;
+  if(tb > CHARGE + SETTLE) endBoom();
+}
+function endBoom(){
+  if(!T3.boom) return; T3.boom = null; T3.ex = S.exT; T3.labA = 1; T3.heat = 0.35; T3.shake = 0;
+  if(T3.state === 2){ T3.sparks.visible = false; T3.shocks.forEach(m => m.visible = false); T3.flash.style.opacity = 0; }
+}
+
+// ---------- the camera ----------
+function place3D(){
+  const g0 = geo(), ex = T3.ex, off5 = off3(5), wid = 1.06 + off5, hh = 2.14, tf = Math.tan(T3.cam.fov*Math.PI/360), asp = W/H;
+  const res = g0.w >= 560 ? 200*clamp(1 - ex*2, 0, 1) : 0, g = {w:g0.w - res, h:g0.h, cx:g0.cx - res/2, cy:g0.cy};   // when the shells are together the labels need room on the right
+  const dH = (hh/2)*(H/g.h)/tf, dW = (wid/2)*(W/g.w)/(tf*asp);
+  let push = 1; if(T3.boom){ const tb = boomTime(); if(tb < CHARGE) push = 1 - 0.2*sstep(0, CHARGE, tb); else push = 0.8 + 0.2*sstep(0, 1.4, tb - CHARGE); }   // creep in while it charges, then fall back as it blows
+  const dist = Math.max(dH, dW)*1.1*T3.zoom*push, tx = (off5 - 1)/2, sh = T3.shake || 0, tt = performance.now()/1000;
+  const ce = Math.cos(T3.el), az = T3.az + T3.sway;
+  T3.cam.position.set(tx + dist*Math.sin(az)*ce + sh*Math.sin(tt*71), dist*Math.sin(T3.el) + sh*Math.sin(tt*83 + 1), dist*Math.cos(az)*ce + sh*Math.sin(tt*59 + 2)); T3.cam.lookAt(tx, 0, 0);
+  T3.cam.aspect = asp; T3.cam.setViewOffset(W, H, -(g.cx - W/2), -(g.cy - H/2), W, H); T3.cam.updateMatrixWorld(true);
+}
+function render3D(){
+  if(T3.state !== 2) return;
+  if(T3.lastCol !== S.color) recolor3D();
+  const tt = performance.now()/1000, B = T3.boom, tb = B ? boomTime() : 9, heat = T3.heat + (B ? 0 : 0.06*Math.sin(tt*1.7));
+  for(const pc of T3.pieces){
+    pc.grp.position.set(off3(pc.l.i), 0, 0); pc.grp.rotation.set(0, 0, 0);
+    if(B){
+      if(tb < CHARGE){ const q = tb/CHARGE, a = 0.0035*q*q*(1 + pc.l.i*0.25); pc.grp.position.y = Math.sin(tt*93 + pc.ph)*a; pc.grp.position.z = Math.sin(tt*77 + pc.ph*2)*a; }
+      else { const tau = tb - CHARGE - (5 - pc.l.i)*0.045; if(tau > 0){ const f = Math.exp(-3.2*tau)*Math.sin(9*tau + pc.ph); pc.grp.rotation.set(0, pc.ty*0.22*f, pc.tz*0.22*f); } }
+    }
+    const om = pc.outer.material, mk = (pc.modeK == null ? 1 : pc.modeK);
+    om.emissiveIntensity = pc.lk.g*mk*(0.25 + 1.3*heat)*(0.8 + 0.2*Math.sin(tt*2 + pc.ph)); if(pc.bowl) pc.bowl.material.emissiveIntensity = om.emissiveIntensity;
+    if(pc.lava) pc.lava.material.opacity = clamp(pc.lk.g*mk*(0.15 + 0.85*heat)*(0.75 + 0.25*Math.sin(tt*2.4 + pc.ph)), 0, 1);
+    if(pc.glow){ const pu = 0.5 + 0.5*Math.sin(tt*2.2 + pc.l.i); pc.glow.material.opacity = clamp((0.3 + 0.3*pu)*(0.45 + 0.55*T3.ex)*(0.5 + heat*1.6), 0, 1); pc.glow.position.x = 0.02 + 0.03*pu; pc.glow.scale.setScalar(pc.ro*(pc.l.i === 5 ? 3.2 : 2.3)*(0.8 + 0.6*heat)); }
+    if(pc.cloud) pc.cloud.material.map.offset.x = (tt*0.004) % 1;
+  }
+  place3D();
+  // the borehole, the depth ring and the drill tip
+  const d = S.d, r = Math.max(0, 1 - d/R), cur = layerAt(d), hv = hoverD, calm = !B;
+  for(const pc of T3.pieces){
+    const top = pc.ro, bot = Math.max(pc.ri, r), show = calm && r < top - 1e-6 && d > 0;
+    pc.hole.visible = show; if(show){ pc.hole.scale.y = Math.max(top - bot, 1e-4); pc.hole.position.set(0.003, (top + bot)/2, 0); }
+  }
+  T3.ring.visible = calm && d > 0 && r > 0.004; if(T3.ring.visible){ T3.ring.position.x = off3(cur.i) + 0.004; T3.ring.scale.set(1, r, r); }
+  T3.tip.visible = calm && d > 0; T3.tip.position.set(off3(cur.i) + 0.006, r, 0);
+  T3.hov.visible = calm && hv != null && hv > 0; if(T3.hov.visible){ const hl = layerAt(hv), hr = 1 - hv/R; T3.hov.position.x = off3(hl.i) + 0.004; T3.hov.scale.set(1, hr, hr); }
+  T3.r.render(T3.scene, T3.cam);
+}
+function proj3(x, y, z){ T3.v.set(x, y, z).project(T3.cam); return [(T3.v.x + 1)/2*W, (1 - T3.v.y)/2*H]; }
+
+// ---------- labels drawn on top ----------
+function draw3DOverlay(ctx, g){
+  if(T3.state !== 2) return;
+  const cur = layerAt(S.d), items = [], narrow = g.w < 560;
+  for(const pc of T3.pieces){
+    const l = pc.l, mid = (pc.ro + pc.ri)/2, x = off3(l.i), a = 38*Math.PI/180;
+    const [bx, by] = proj3(x, -mid, 0), [cx2, cy2] = proj3(x, Math.sin(a)*mid, -Math.cos(a)*mid); items.push({l, bx, by, cx2, cy2});
+  }
+  let spread = T3.ex > 0.5;
+  if(spread){ const xs = items.map(it => it.bx).sort((a, b) => a - b); for(let i = 1; i < xs.length; i++) if(xs[i] - xs[i - 1] < 50) spread = false; }   // too bunched up (seen end-on) to label along the bottom
+  // the drill path, always drawn on top so the shells never hide it
+  if(!T3.boom && S.d > 0){
+    const r = Math.max(0, 1 - S.d/R), pts = [];
+    for(const pc of T3.pieces){ if(r < pc.ro - 1e-6){ pts.push(proj3(off3(pc.l.i) + 0.003, pc.ro, 0), proj3(off3(pc.l.i) + 0.003, Math.max(pc.ri, r), 0)); } }
+    if(pts.length){
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(40,255,110,.95)'; ctx.shadowBlur = 10;
+      ctx.strokeStyle = 'rgba(80,255,140,.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#3dff74'; ctx.lineWidth = 3.4; for(let i = 0; i < pts.length; i += 2){ ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke(); }
+      const tp = pts[pts.length - 1], pu = 0.5 + 0.5*Math.sin(performance.now()/260); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tp[0], tp[1], 3.5, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(120,255,160,' + (0.9 - 0.5*pu) + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tp[0], tp[1], 7 + 6*pu, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
+  ctx.save(); ctx.globalAlpha = T3.labA;
+  if(!narrow && S.labels && T3.labA > 0.01){
+    if(spread){
+      const base = Math.max(...items.map(it => it.by)) + 6, rowY = Math.min(base + 26, g.b - 30); items.sort((a, b) => a.bx - b.bx);
+      items.forEach((it, i) => {
+        const yy = rowY + (i % 2)*30, col = it.l === cur ? '#ff6b5e' : '#e6edf7';
+        ctx.strokeStyle = rgba(it.l.rgb, 0.95); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.bx, it.by); ctx.lineTo(it.bx, yy - 12); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(it.bx, it.by, 2.2, 0, TAU); ctx.fill();
+        const ax = clamp(it.bx, g.l + 62, g.r - 62);
+        tx(ctx, it.l.n, ax, yy, col, 'center', 10.5); tx(ctx, fmtKm(it.l.a) + ' – ' + fmtKm(it.l.b), ax, yy + 12, 'rgba(160,185,215,.95)', 'center', 9.5);
+      });
+    } else {
+      items.forEach(it => it.ty = it.cy2); items.sort((a, b) => a.ty - b.ty); for(let i = 1; i < items.length; i++) if(items[i].ty < items[i - 1].ty + 30) items[i].ty = items[i - 1].ty + 30;
+      const over = items.length ? items[items.length - 1].ty - (g.b - 18) : 0; if(over > 0) items.forEach(it => it.ty -= over);
+      let xm = -1e9; for(const pc of T3.pieces) for(const [yy, zz] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) xm = Math.max(xm, proj3(off3(pc.l.i), yy*pc.ro, zz*pc.ro)[0]);
+      const xt = Math.min(g.r - 176, xm + 30);
+      items.forEach(it => {
+        const col = it.l === cur ? '#ff6b5e' : '#e6edf7';
+        ctx.strokeStyle = rgba(it.l.rgb, 0.95); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(it.cx2, it.cy2); ctx.lineTo(xt - 6, it.ty); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(it.cx2, it.cy2, 2.2, 0, TAU); ctx.fill();
+        tx(ctx, it.l.n, xt, it.ty - 6, col, 'left', 11); tx(ctx, fmtKm(it.l.a) + ' – ' + fmtKm(it.l.b), xt, it.ty + 7, 'rgba(160,185,215,.95)', 'left', 10);
+      });
+    }
+  }
+  if(S.note && S.d > 0 && T3.labA > 0.01){ const [px, py] = proj3(off3(cur.i) + 0.006, Math.max(0, 1 - S.d/R), 0); tx(ctx, 'DEPTH ' + fmtKm(S.d), spread ? px + 12 : px - 14, spread ? py - 14 : py - 16, '#6dff9a', spread ? 'left' : 'right', 11); }
+  ctx.restore();
+  if(S.note) tx(ctx, 'EVERY SHELL IS ITS REAL THICKNESS · DRAG TO ROTATE', g.cx, g.t + 12, 'rgba(79,216,255,.9)', 'center', 11);
+}
+
+// ---------- picking, input and animation ----------
+function pick3D(px, py){
+  if(T3.state !== 2 || T3.boom) return null;
+  T3.ray.setFromCamera({x:px/W*2 - 1, y:-(py/H*2 - 1)}, T3.cam);
+  const hit = T3.ray.intersectObjects(T3.faces, false)[0]; if(!hit) return null;
+  return clamp(R*(1 - Math.hypot(hit.point.y, hit.point.z)), 0, R);
+}
+const depthAtV = (px, py) => S.view === 2 ? pick3D(px, py) : depthAt(px, py);
+function slideD(to){
+  to = clamp(to, 0, R); const from = S.d, dur = clamp(Math.abs(Math.cbrt(to/R) - Math.cbrt(from/R))*3200, 500, 2600);
+  T3.dAnim = {from, to, t0:performance.now(), dur};
+}
+function step3D(now, dt){
+  if(T3.boom) stepBoom(dt);
+  else if(Math.abs(S.exT - T3.ex) > 1e-3) T3.ex += (S.exT - T3.ex)*(1 - Math.exp(-dt*1.7)); else T3.ex = S.exT;
+  T3.t += dt; T3.sway = T3.auto ? 0.22*Math.sin(T3.t*0.45) : 0;
+  if(T3.azT != null){ T3.az += (T3.azT - T3.az)*(1 - Math.exp(-dt*(T3.boom ? 1.5 : 2.2))); if(Math.abs(T3.azT - T3.az) < 1e-3){ T3.az = T3.azT; T3.azT = null; } }
+  if(T3.dAnim){ const a = T3.dAnim, t = clamp((now - a.t0)/a.dur, 0, 1), e = t*t*(3 - 2*t); S.d = a.from + (a.to - a.from)*e; if(t >= 1) T3.dAnim = null; }
+  dirty = true;
+}
+function setEx(v, fromSlider){ if(fromSlider) endBoom(); S.exT = clamp(v, 0, 1); if(!fromSlider) $('ex-slider').value = Math.round(S.exT*100); $('ex-note').textContent = S.exT < 0.02 ? 'TOGETHER: THE EARTH AS ONE HALF-CUTAWAY' : S.exT > 0.98 ? 'FULLY PULLED APART' : Math.round(S.exT*100) + '% PULLED APART'; dirty = true; writeHash(); }
+const EX0 = () => W < 900 ? 0.45 : 1;
+function reset3D(){ endBoom(); T3.azT = 0.5; T3.el = 0.15; T3.zoom = 1; setEx(EX0()); }
+function intro3D(){ T3.az = 1.2; T3.azT = null; T3.el = 0.15; startBoom(); }
+
+// ---------- start ----------
+resize(); const hv = readHash(); if(!/(^|&)e=/.test(location.hash.slice(1))){ S.exT = EX0(); T3.ex = S.exT; } const startView = S.view; if(startView === 2) S.view = 0; buildUI(); buildList(); syncUI();
+if(W >= 900) setCtl(true);
+updateReadout(); updateCursorInfo();
+if(hv){ cam.x = hv.x; cam.y = hv.y; cam.k = hv.k; S.moved = true; } else refit();
+$('loading').classList.add('done');
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
+requestAnimationFrame(frame);
+if(startView === 2) setView(2);
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

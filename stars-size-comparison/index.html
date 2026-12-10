@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<!--
+Star Size Comparison - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Compare the size of stars to scale, from the Sun up to UY Scuti. Zoom from Sirius, Arcturus and Betelgeuse to the biggest known stars, see which planets they would swallow, and save the picture.">
+
+<title>Star Size Comparison – the Sun to UY Scuti, to Scale | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/star-size-comparison">
+<meta property="og:title" content="Star Size Comparison – the Sun to UY Scuti, to Scale">
+<meta property="og:description" content="Fly from the Sun up to the biggest stars known, all drawn at one scale. See which planets each star would swallow.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/star-size-comparison">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/star-size-comparison.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+    .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+    /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+    /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+    #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:899px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+
+  /* ---- star size comparison ---- */
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #cv.dragging{cursor:grabbing;} #cv.pick{cursor:pointer;}
+  #scalebar{display:flex;flex-direction:column;align-items:center;}
+  .place{align-items:center;} .place.sel{color:var(--red);} .place.sel span:last-child{color:var(--red);}
+  .place span:first-child{display:flex;align-items:center;gap:8px;min-width:0;}
+  .sw{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 6px var(--c);}
+  #starlist{margin-top:2px;} #starlist .place{padding:4px 0;}
+  #readout .sub{color:var(--cyan);margin-top:1px;letter-spacing:1px;font-size:9.5px;line-height:1.5;}
+  #ctl .chips + .chips{margin-top:6px;}
+  #stat,#logo,#scale-note,#scalebar,#cursor-info,#hint,#credit{text-shadow:0 0 6px #000,0 0 3px #000,0 0 10px #000;}
+  #readout .r span:last-child{word-break:normal;overflow-wrap:break-word;}
+  @media (max-width:899px){ #hint{white-space:normal;max-width:92vw;margin:0 auto;line-height:1.5;font-size:9px;} }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">MEASURING THE STARS</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="cv"></canvas>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="t" id="ro-title">—</div><div class="sub" id="ro-sub">—</div>
+  <div class="r" style="margin-top:6px"><span>RADIUS</span><span id="ro-r">—</span></div>
+  <div class="rr">
+    <div class="r"><span>DIAMETER</span><span id="ro-d">—</span></div>
+    <div class="r"><span>ACROSS</span><span id="ro-au">—</span></div>
+    <div class="r"><span>VOLUME</span><span id="ro-vol">—</span></div>
+    <div class="r"><span>WOULD SWALLOW</span><span id="ro-swal">—</span></div>
+    <div class="r"><span>LIGHT AROUND IT</span><span id="ro-light">—</span></div>
+    <div class="r"><span>JET AROUND IT</span><span id="ro-jet">—</span></div>
+    <div class="r"><span>ESTIMATE</span><span id="ro-unc">—</span></div>
+  </div>
+  <div class="an" id="ro-an"></div>
+</div>
+<div id="cursor-info"></div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>VIEW</h4>
+    <div class="chips" id="views"></div>
+    <div class="note" id="view-note"></div>
+
+    <h4>THE STARS · SOLAR RADII</h4>
+    <div id="starlist"></div>
+
+    <h4>UY SCUTI RADIUS</h4>
+    <div class="chips" id="uy-chips"></div>
+    <div class="note" id="uy-note"></div>
+
+    <h4>SHOW</h4>
+    <div class="chips"><button class="chip" id="t-orb">PLANET ORBITS: ON</button></div>
+    <div class="chips"><button class="chip" id="t-sun">SUN FOR SCALE: ON</button></div>
+    <div class="chips"><button class="chip" id="t-lbl">NAME LABELS: ON</button></div>
+    <div class="note">PLANET ORBITS draws Mercury to Neptune around the chosen star. SUN FOR SCALE draws the real Sun inside it.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO MOVE · SCROLL OR PINCH TO ZOOM · ◀ ▶ STEP THROUGH THE STARS</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="View, star list and settings (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn" id="btn-prev" title="Previous star (left arrow)">◀</button>
+    <button class="btn" id="btn-next" title="Next star (right arrow)">▶</button>
+    <button class="btn" id="btn-fly" title="Fly from the Sun up to the biggest star (F)">FLY</button>
+    <button class="btn" id="btn-home" title="Show every star at once (R)">ALL</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-save4k" title="Render and save a 3840×2160 picture">SAVE 4K</button>
+    <button class="btn" id="btn-share" title="Copy a link to exactly this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<div id="scale-note">—</div>
+<div id="scalebar"><div id="sb-label">—</div><div class="bar" id="sb-bar"></div></div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE SIZES</h3>
+  <p><b>TO SCALE</b> Every star is drawn with the same number of pixels per solar radius, so a circle twice as wide is a star twice as wide. The Sun is shown as a tiny dot when it is smaller than a pixel, which is the only thing that is not to scale. The bottom left note tells you how wide the Sun really is on your screen.</p>
+  <p><b>WHAT A STAR’S RADIUS MEANS</b> A star has no hard edge. Its radius is taken at the photosphere, the layer light escapes from. Astronomers find it from the star’s angular size and distance, or from its brightness and surface temperature. The giants pulsate, and their distances are hard to measure, so their radii are uncertain by hundreds of solar radii.</p>
+  <p><b>THE NUMBERS</b> Radii follow the star pages and the List of largest stars on Wikipedia (checked in December 2026), which cite the published studies. One solar radius is 695,700 km and one AU is 149,597,870.7 km. Planet orbits use mean distances from the Sun.</p>
+  <p><b>UY SCUTI</b> The classic figure is 1,708 ± 192 solar radii, from an older distance. Using the distance measured by the Gaia satellite, newer work gives about 909 solar radii. Both are in the panel so you can compare. Wikipedia now lists the lower one.</p>
+  <p><b>LEFT OUT</b> Some catalogues list Stephenson 2-18 as larger still, at about 1,840 solar radii with a large uncertainty. This line-up climbs up to UY Scuti, so it is not included.</p>
+  <p><b>LIGHT AND JET</b> Light around it is the circumference, 2πR, divided by the speed of light. Jet around it is the same distance flown at 900 km/h with no stops.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+// ================================================================================================
+//  STAR SIZE COMPARISON
+//  Real stars drawn at one common scale, from the Sun up to UY Scuti. Two views:
+//    LINE-UP  every star side by side, smallest to largest, zoom and drag along the row
+//    NESTED   every star on the same centre like layers, so the Sun sits inside all the others
+//  Radii come from published estimates (see the CREDITS panel). Everything is drawn on one 2D canvas.
+// ================================================================================================
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TAU = Math.PI*2;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+
+// ---------- constants ----------
+const KM_R = 695700;          // one solar radius in km (IAU nominal value)
+const KM_AU = 149597870.7;    // one astronomical unit in km
+const KM_S = 299792.458;      // speed of light in km per second
+const AU_R = KM_AU/KM_R;      // one AU in solar radii (about 215)
+const JET_KMH = 900;          // an airliner, for the "how long to fly around it" line
+const DEFAULT_UY = 0;         // which UY Scuti radius to start with: 0 = classic 1,708 · 1 = newer 909
+const UY_RADII = [1708, 909];
+
+// Planet orbits (mean distance from the Sun in AU), drawn around the chosen star
+const PLANETS = [['MERCURY', 0.387], ['VENUS', 0.723], ['EARTH', 1], ['MARS', 1.524], ['JUPITER', 5.20], ['SATURN', 9.58], ['URANUS', 19.2], ['NEPTUNE', 30.1]];
+
+// ---------- the stars ----------
+// r = radius in solar radii · col = colour · glow = size of the soft halo · tex = surface texture (fine/coarse/none) · gr = texture strength
+const STARS = [
+  {id:'sun', n:'SUN', cls:'YELLOW DWARF · G2V', r:1, col:'#ffd25e', glow:.5, tex:'fine', gr:.45,
+   unc:'DEFINED AS 695,700 KM', an:'Our own star. Everything else on this page is measured against it.'},
+  {id:'sirius', n:'SIRIUS A', cls:'WHITE MAIN-SEQUENCE STAR · A1V', r:1.711, col:'#d9e6ff', glow:.55, tex:'fine', gr:.2,
+   unc:'±0.01', an:'The brightest star in our night sky, about 8.6 light-years away. Only a little wider than the Sun.'},
+  {id:'pollux', n:'POLLUX', cls:'ORANGE GIANT · K0III', r:9.06, col:'#ffb36b', glow:.3, tex:'fine', gr:.35,
+   unc:'±0.03', an:'An orange giant in Gemini, about 34 light-years away. It has swollen to about 9 times the Sun’s radius.'},
+  {id:'arcturus', n:'ARCTURUS', cls:'ORANGE GIANT · K1.5III', r:25.4, col:'#ff9d4a', glow:.25, tex:'fine', gr:.4,
+   unc:'±0.2', an:'An orange giant and the fourth-brightest star in the night sky, about 37 light-years away.'},
+  {id:'aldebaran', n:'ALDEBARAN', cls:'ORANGE GIANT · K5III', r:45.1, col:'#ff8338', glow:.22, tex:'coarse', gr:.5,
+   unc:'±0.1', an:'The orange eye of Taurus, about 65 light-years away.'},
+  {id:'rigel', n:'RIGEL', cls:'BLUE SUPERGIANT · B8Ia', r:74.1, col:'#a8c5ff', glow:.5, tex:'coarse', gr:.25,
+   unc:'+6.1 / −7.3', an:'A blue supergiant about 860 light-years away, the 7th brightest star in the night sky.'},
+  {id:'deneb', n:'DENEB', cls:'WHITE SUPERGIANT · A2Ia', r:203, col:'#eaf1ff', glow:.4, tex:'coarse', gr:.25,
+   unc:'±17 · OTHERS GIVE ~107', an:'A white supergiant in Cygnus. Its size is disputed: studies give anything from about 107 to 203 solar radii.'},
+  {id:'antares', n:'ANTARES', cls:'RED SUPERGIANT · M1.5Iab-Ib', r:680, col:'#ff4b2d', glow:.14, tex:'coarse', gr:.55,
+   unc:'ANGULAR SIZE · OTHERS UP TO ~880', an:'The red heart of Scorpius. Placed where the Sun is, its surface would reach somewhere between the orbits of Mars and Jupiter.'},
+  {id:'betelgeuse', n:'BETELGEUSE', cls:'RED SUPERGIANT · M1-M2 Ia-Iab', r:764, col:'#ff7440', glow:.14, tex:'coarse', gr:.55,
+   unc:'+116 / −62 · RANGE 640–812', an:'The red shoulder of Orion. It pulsates, so its size changes, and estimates run from about 640 to 810 solar radii. It will end as a supernova.'},
+  {id:'rwcep', n:'RW CEPHEI', cls:'K-TYPE HYPERGIANT', r:1105, col:'#ffa34f', glow:.1, tex:'coarse', gr:.5,
+   unc:'+49 / −46', an:'A hypergiant in Cepheus. Measuring its angular size gives a radius of about 1,105 solar radii.'},
+  {id:'vycma', n:'VY CANIS MAJORIS', cls:'RED HYPERGIANT', r:1420, col:'#e2452c', glow:.1, tex:'coarse', gr:.6,
+   unc:'±120', an:'A red hypergiant about 3,900 light-years away. Light would take about 6 hours to go around it, against about 15 seconds for the Sun.'},
+  {id:'wohg64', n:'WOH G64', cls:'RED SUPERGIANT · LARGE MAGELLANIC CLOUD', r:1540, col:'#cc3b2c', glow:.1, tex:'coarse', gr:.6,
+   unc:'±77', an:'A red supergiant in the Large Magellanic Cloud, a neighbour galaxy. In 2024 it became the first star outside our galaxy to be imaged up close.'},
+  {id:'uy', n:'UY SCUTI', cls:'RED SUPERGIANT · M2-M4 Ia-Iab', r:UY_RADII[DEFAULT_UY], col:'#d33a2a', glow:.1, tex:'coarse', gr:.65,
+   unc:'', an:''}
+];
+const byId = {};
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+STARS.forEach(s => { byId[s.id] = s; s.rgb = hex(s.col); });
+const UYS = byId.uy;
+const mix = (c, t, to) => c.map(v => Math.round(v + (to - v)*t));
+const lighten = (c, t) => mix(c, t, 255), darken = (c, t) => mix(c, t, 0);
+const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+
+// ---------- state ----------
+const S = {view:0, sel:'sun', uy:DEFAULT_UY, orbits:true, labels:true, sunref:true, moved:false, all:false};
+const cam = {x:0, y:0, k:100, anim:null};   // x, y: world centre (solar radii) · k: pixels per solar radius
+let ORD = [], EXT = {l:-1, r:1};
+let W = innerWidth, H = innerHeight, dpr = 1, dirty = true, hudHidden = false, fullGeo = false;
+let zoomGoal = null, hover = null, fly = null, mouseX = -1, mouseY = -1;
+const cv = $('cv'), ctx0 = cv.getContext('2d');
+
+// ---------- layout: smallest to largest, left to right ----------
+function layout(){
+  UYS.r = UY_RADII[S.uy];
+  ORD = STARS.slice().sort((a, b) => a.r - b.r);
+  let x = 0;
+  ORD.forEach((s, i) => { if(i > 0) x += ORD[i - 1].r + s.r*1.4; s.x = x; s.i = i; });
+  const last = ORD[ORD.length - 1]; EXT = {l:-ORD[0].r, r:last.x + last.r};
+  UYS.unc = S.uy === 0 ? '±192 · OLDER DISTANCE' : 'NEWER GAIA DISTANCE';
+  UYS.an = S.uy === 0
+    ? 'A pulsating red supergiant about 5,900 light-years away in Scutum. The classic figure of 1,708 solar radii made it the biggest star known, but it came from an older distance.'
+    : 'A pulsating red supergiant about 5,900 light-years away in Scutum. With the newer Gaia distance it comes out at 909 solar radii, so RW Cephei, VY Canis Majoris and WOH G64 are all larger.';
+}
+
+// ---------- geometry of the picture area (everything in CSS pixels) ----------
+function geo(){
+  const mob = W < 900, full = fullGeo || hudHidden;
+  let l = 0, r = W, t = 64, b = H - 215;
+  if(full){ t = 30; b = H - 90; }
+  else if(mob){ t = 118; b = H - 262; }
+  else { l = $('ctl').classList.contains('show') ? 330 : 0; r = W - 320; }
+  return {l, r, t, b, cx:(l + r)/2, cy:(t + b)/2, w:r - l, h:b - t, ly:b + (full ? 14 : 20)};
+}
+const fitK = (R, g) => 0.42*Math.min(g.w, g.h)/R;
+const allK = g => g.w*0.94/(EXT.r - EXT.l);
+function limits(g){
+  const kmax = 1.2*g.h;
+  const kmin = S.view === 0 ? allK(g)*0.5 : fitK(ORD[ORD.length - 1].r, g)*0.5;
+  return [kmin, kmax];
+}
+function targetFor(st, g){ const [a, b] = limits(g); return {x:S.view === 0 ? st.x : 0, y:0, k:clamp(fitK(st.r, g), a, b)}; }
+function allTarget(g){ return S.view === 0 ? {x:(EXT.l + EXT.r)/2, y:0, k:allK(g)} : {x:0, y:0, k:fitK(ORD[ORD.length - 1].r, g)}; }
+function sp(st, g){ return S.view === 0 ? [g.cx + (st.x - cam.x)*cam.k, g.cy + cam.y*cam.k] : [g.cx, g.cy]; }
+function refit(){ const g = geo(), t = S.all ? allTarget(g) : targetFor(byId[S.sel], g); cam.anim = null; cam.x = t.x; cam.y = t.y; cam.k = t.k; dirty = true; }
+
+// ---------- camera flights (smooth zoom out, move, zoom in: van Wijk and Nuij) ----------
+function flyTo(t, instant, onEnd){
+  const g = geo(); cam.anim = null;
+  if(instant){ cam.x = t.x; cam.y = t.y; cam.k = t.k; dirty = true; if(onEnd) setTimeout(onEnd, 0); return; }
+  const dx = t.x - cam.x, dy = t.y - cam.y, d = Math.hypot(dx, dy), w0 = g.w/cam.k, w1 = g.w/t.k;
+  if(d < 1e-9 && Math.abs(Math.log(w1/w0)) < 1e-4){ if(onEnd) setTimeout(onEnd, 0); return; }
+  const a = {t0:performance.now(), x0:cam.x, y0:cam.y, ux:d ? dx/d : 0, uy:d ? dy/d : 0, d, w0, w1, g:g.w, onEnd, tx:t.x, ty:t.y, tk:t.k};
+  if(d < 0.02*Math.min(w0, w1)){ a.mode = 0; a.dur = clamp(Math.abs(Math.log(w1/w0))*600, 600, 2400); }
+  else {
+    const b0 = (w1*w1 - w0*w0 + 4*d*d)/(4*w0*d), b1 = (w1*w1 - w0*w0 - 4*d*d)/(4*w1*d);
+    const r0 = Math.log(Math.sqrt(b0*b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1*b1 + 1) - b1);
+    a.mode = 1; a.r0 = r0; a.S = (r1 - r0)/Math.SQRT2; a.dur = clamp(a.S*380, 1100, 5200);
+  }
+  cam.anim = a;
+}
+function stepAnim(now){
+  const a = cam.anim; if(!a) return;
+  const t = clamp((now - a.t0)/a.dur, 0, 1), e = t*t*(3 - 2*t);
+  if(a.mode === 0){ cam.x = a.x0 + a.ux*a.d*e; cam.y = a.y0 + a.uy*a.d*e; cam.k = a.g/(a.w0*Math.pow(a.w1/a.w0, e)); }
+  else {
+    const p = Math.SQRT2, s = e*a.S, c0 = Math.cosh(a.r0), u = (a.w0/2)*(c0*Math.tanh(p*s + a.r0) - Math.sinh(a.r0)), w = a.w0*c0/Math.cosh(p*s + a.r0);
+    cam.x = a.x0 + a.ux*u; cam.y = a.y0 + a.uy*u; cam.k = a.g/w;
+  }
+  dirty = true;
+  if(t >= 1){ cam.x = a.tx; cam.y = a.ty; cam.k = a.tk; cam.anim = null; if(a.onEnd) a.onEnd(); }
+}
+
+// ---------- number formatting ----------
+const fmt0 = n => Math.round(n).toLocaleString('en-US');
+const fmtR = r => r < 10 ? String(+r.toFixed(2)) : r < 100 ? String(+r.toFixed(1)) : fmt0(r);
+function big(n){
+  for(const [v, w] of [[1e12, 'TRILLION'], [1e9, 'BILLION'], [1e6, 'MILLION']]) if(n >= v){ const x = n/v; return (x < 10 ? x.toFixed(2) : x < 100 ? x.toFixed(1) : fmt0(x)) + ' ' + w; }
+  return n < 10 ? n.toFixed(1) : fmt0(n);
+}
+const fmtAU = a => a < 0.1 ? a.toFixed(3) : a < 10 ? a.toFixed(2) : a < 100 ? a.toFixed(1) : fmt0(a);
+function fmtTime(s){ return s < 90 ? s.toFixed(1) + ' SECONDS' : s < 5400 ? (s/60).toFixed(1) + ' MINUTES' : s < 172800 ? (s/3600).toFixed(1) + ' HOURS' : fmt0(s/86400) + ' DAYS'; }
+function fmtJet(h){ const d = h/24; if(d < 365) return fmt0(d) + ' DAYS'; const y = d/365.25; return (y < 10 ? y.toFixed(1) : fmt0(y)) + ' YEARS'; }
+function swallow(st){
+  if(st.id === 'sun') return 'IT IS THE SUN';
+  const au = st.r/AU_R, names = PLANETS.filter(p => p[1] < au).map(p => p[0]);
+  return !names.length ? 'NO PLANET · ENDS INSIDE MERCURY' : names.length === 1 ? names[0] : names[0] + ' TO ' + names[names.length - 1];
+}
+
+// ---------- drawing ----------
+const BG = (() => { let a = 12345; const rnd = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296; const o = []; for(let i = 0; i < 260; i++) o.push([rnd(), rnd(), .4 + rnd()*.9, .12 + rnd()*.5]); return o; })();
+function makeTex(kind){
+  const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d');
+  x.fillStyle = '#808080'; x.fillRect(0, 0, n, n);
+  let a = kind === 'fine' ? 777 : 4242; const rnd = () => (a = (a*1664525 + 1013904223) >>> 0)/4294967296;
+  const count = kind === 'fine' ? 900 : 46, rmin = kind === 'fine' ? 4 : 38, rmax = kind === 'fine' ? 11 : 96;
+  for(let i = 0; i < count; i++){
+    const px = rnd()*n, py = rnd()*n, rad = rmin + rnd()*(rmax - rmin), col = rnd() < .5 ? '255,255,255' : '0,0,0';
+    const g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, 'rgba(' + col + ',' + (.35 + rnd()*.35) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, rad, 0, TAU); x.fill();
+  }
+  return c;
+}
+const TEX = {fine:makeTex('fine'), coarse:makeTex('coarse')};
+
+function drawStar(ctx, x, y, r, st){
+  const c = st.rgb;
+  if(r < 1.4){
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 7); g.addColorStop(0, rgba(c, .9)); g.addColorStop(.3, rgba(c, .4)); g.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill();
+    ctx.fillStyle = rgba(lighten(c, .55), 1); ctx.beginPath(); ctx.arc(x, y, 1.15, 0, TAU); ctx.fill();
+    return;
+  }
+  if(r < 4000){
+    const gl = st.glow*r + 3, g = ctx.createRadialGradient(x, y, r*0.85, x, y, r + gl); g.addColorStop(0, rgba(c, .34)); g.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r + gl, 0, TAU); ctx.fill();
+  }
+  if(r > 20000){ ctx.fillStyle = rgba(c, 1); }
+  else {
+    const g = ctx.createRadialGradient(x - r*.2, y - r*.24, r*.04, x, y, r);
+    g.addColorStop(0, rgba(lighten(c, .42), 1)); g.addColorStop(.5, rgba(c, 1)); g.addColorStop(.86, rgba(darken(c, .3), 1)); g.addColorStop(1, rgba(darken(c, .55), 1));
+    ctx.fillStyle = g;
+  }
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  if(st.tex && r > 20 && r < 12000){
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = Math.min(1, st.gr*1.4); ctx.drawImage(TEX[st.tex], x - r, y - r, 2*r, 2*r); ctx.restore();
+  }
+  ctx.lineWidth = 1; ctx.strokeStyle = rgba(lighten(c, .35), .32); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+}
+function reticle(ctx, x, y, h, col){
+  const q = Math.min(7, h*.5); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath();
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => { ctx.moveTo(x + sx*h, y + sy*(h - q)); ctx.lineTo(x + sx*h, y + sy*h); ctx.lineTo(x + sx*(h - q), y + sy*h); });
+  ctx.stroke();
+}
+function markStar(ctx, x, y, r, col, pad){
+  if(r < 12) reticle(ctx, x, y, 13, col);
+  else if(r < 3000){ ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(x, y, r + pad, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+}
+function drawOrbits(ctx, g, x, y, k, labelPass, taken){
+  ctx.save(); ctx.lineWidth = 1; ctx.font = '9px "Space Mono", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const mine = taken.slice();
+  for(const [name, au] of PLANETS){
+    const rr = au*AU_R*k; if(rr < 14 || rr > 40000) continue;
+    if(!labelPass){ ctx.setLineDash([3, 6]); ctx.strokeStyle = 'rgba(79,216,255,.6)'; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke(); continue; }
+    const tw = ctx.measureText(name).width + 14;
+    for(const a of [-0.9, -0.5, -1.3, -0.15, -1.7, 0.3]){
+      const px = x + rr*Math.cos(a), py = y + rr*Math.sin(a);
+      if(px > g.l + 14 && px < g.r - 70 && py > g.t + 8 && py < g.b - 8 && !mine.some(q => px - 4 < q.x + q.w && px + tw > q.x && py - 8 < q.y + q.h && py + 8 > q.y)){
+        mine.push({x:px - 4, y:py - 8, w:tw + 4, h:16}); ctx.setLineDash([]); ctx.fillStyle = '#4fd8ff'; ctx.beginPath(); ctx.arc(px, py, 2.4, 0, TAU); ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(name, px + 6, py); ctx.fillText(name, px + 6, py); ctx.lineWidth = 1; break;
+      }
+    }
+  }
+  ctx.restore();
+}
+function drawLabels(ctx, g, k, sel){
+  const placed = [], fits = rc => !placed.some(p => rc.x < p.x + p.w + 8 && rc.x + rc.w + 8 > p.x && rc.y < p.y + p.h + 2 && rc.y + rc.h + 2 > p.y);
+  const pri = st => (st === sel ? 1e9 : 0) + (st.id === 'sun' ? 1e8 : 0) + st.r;
+  const order = ORD.slice().sort((a, b) => pri(b) - pri(a));
+  if('letterSpacing' in ctx) ctx.letterSpacing = '1px';
+  ctx.textBaseline = 'alphabetic';
+  const halo = (txt, px, py) => { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(2,3,5,.85)'; ctx.strokeText(txt, px, py); ctx.fillText(txt, px, py); };
+  for(const st of order){
+    const [x, y] = sp(st, g), r = st.r*k, isSel = st === sel;
+    const sub = st.id === 'sun' ? '695,700 KM' : fmtR(st.r) + ' × SUN';
+    ctx.font = '700 10px "Space Mono", monospace'; const w1 = ctx.measureText(st.n).width; ctx.font = '9.5px "Space Mono", monospace'; const w2 = ctx.measureText(sub).width, w = Math.max(w1, w2) + 6;
+    const nameCol = isSel ? '#ff5a4d' : '#e8edf3', subCol = isSel ? '#ff9a90' : '#8d98a8';
+    if(S.view === 0 || r < 10){
+      if(S.view === 0 && (x + r < g.l || x - r > g.r)) continue;
+      const lx = clamp(x, g.l + w/2 + 4, g.r - w/2 - 4), rc = {x:lx - w/2, y:g.ly, w, h:28};
+      if(!fits(rc)) continue; placed.push(rc);
+      const bottom = y + Math.max(r, 1.6) + 7;
+      if(x >= g.l && x <= g.r && bottom < g.ly - 3){ ctx.strokeStyle = isSel ? 'rgba(255,90,77,.75)' : 'rgba(180,190,205,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, bottom); ctx.lineTo(lx, g.ly - 3); ctx.stroke(); }
+      ctx.textAlign = 'center'; ctx.font = '700 10px "Space Mono", monospace'; ctx.fillStyle = nameCol; halo(st.n, lx, g.ly + 10);
+      ctx.font = '9.5px "Space Mono", monospace'; ctx.fillStyle = subCol; halo(sub, lx, g.ly + 23);
+    } else {
+      for(const a of [-0.6, -0.25, -1.0, -1.4, 0.15, -1.8]){
+        const ax = x + r*Math.cos(a), ay = y + r*Math.sin(a);
+        if(ax < g.l + 8 || ax + w + 10 > g.r || ay < g.t + 16 || ay > g.b - 8) continue;
+        const rc = {x:ax + 6, y:ay - 12, w, h:26}; if(!fits(rc)) continue; placed.push(rc);
+        ctx.fillStyle = isSel ? '#ff5a4d' : '#e8edf3'; ctx.beginPath(); ctx.arc(ax, ay, 2.5, 0, TAU); ctx.fill();
+        ctx.textAlign = 'left'; ctx.font = '700 10px "Space Mono", monospace'; ctx.fillStyle = nameCol; halo(st.n, ax + 9, ay - 2);
+        ctx.font = '9.5px "Space Mono", monospace'; ctx.fillStyle = subCol; halo(sub, ax + 9, ay + 10); break;
+      }
+    }
+  }
+  if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  return placed;
+}
+function drawFrame(ctx, s){
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineJoin = 'round'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
+  for(const [bx, by, bs, ba] of BG){ ctx.fillStyle = 'rgba(205,218,255,' + ba + ')'; ctx.fillRect(bx*W, by*H, bs, bs); }
+  const g = geo(), k = cam.k, sel = byId[S.sel];
+  if(S.view === 0){
+    for(const st of ORD){ const [x, y] = sp(st, g), r = st.r*k; if(x + r < -30 || x - r > W + 30 || y + r < -30 || y - r > H + 30) continue; drawStar(ctx, x, y, r, st); }
+  } else {
+    for(let i = ORD.length - 1; i >= 0; i--){ const st = ORD[i]; drawStar(ctx, g.cx, g.cy, st.r*k, st); }
+  }
+  const [sx, sy] = sp(sel, g), sr = sel.r*k;
+  if(S.sunref && S.view === 0 && sel.id !== 'sun'){
+    const rs = k; drawStar(ctx, sx, sy, rs, byId.sun);
+    if(rs >= 3 && sr > rs*5){ ctx.font = '700 10px "Space Mono", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd25e'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('SUN', sx + rs + 8, sy); ctx.fillText('SUN', sx + rs + 8, sy); }
+  }
+  const showOrb = S.orbits && !(S.all && S.view === 0);
+  if(showOrb) drawOrbits(ctx, g, sx, sy, k, false, []);
+  markStar(ctx, sx, sy, sr, '#ff4d40', 6);
+  if(hover && hover !== sel){ const [hx, hy] = sp(hover, g); markStar(ctx, hx, hy, hover.r*k, '#4fd8ff', 5); }
+  if(S.view === 0 && sr >= 40 && 2*sr <= g.w*0.98 && sy - sr - 40 > g.t){
+    const by = sy - sr - 14, km = 2*sel.r*KM_R, txt = 'DIAMETER ' + big(km) + ' KM';
+    ctx.strokeStyle = 'rgba(79,216,255,.75)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx - sr, by); ctx.lineTo(sx + sr, by); ctx.moveTo(sx - sr, by - 5); ctx.lineTo(sx - sr, by + 5); ctx.moveTo(sx + sr, by - 5); ctx.lineTo(sx + sr, by + 5); ctx.stroke();
+    ctx.font = '10px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#4fd8ff'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(txt, sx, by - 8); ctx.fillText(txt, sx, by - 8);
+  }
+  const placed = S.labels ? drawLabels(ctx, g, k, sel) : [];
+  if(showOrb) drawOrbits(ctx, g, sx, sy, k, true, placed);
+}
+function render(){
+  drawFrame(ctx0, dpr); updateScaleBar();
+  const sunPx = 2*cam.k;
+  $('scale-note').textContent = 'THE SUN IS ' + (sunPx < 1 ? 'UNDER 1' : sunPx < 10 ? sunPx.toFixed(1) : fmt0(sunPx)) + ' PX ACROSS HERE' + (sunPx < 1.5 ? ' · DRAWN AS A DOT' : '');
+}
+function niceStep(x){ const y = x*1.25, p = Math.pow(10, Math.floor(Math.log10(y))), m = y/p; return (m >= 5 ? 5 : m >= 2 ? 2 : 1)*p; }
+function updateScaleBar(){
+  const kmPerPx = KM_R/cam.k, target = 130*kmPerPx; let km, label;
+  if(target >= KM_AU*0.5){ const au = niceStep(target/KM_AU); km = au*KM_AU; label = (au < 1 ? au : fmt0(au)) + ' AU'; }
+  else { km = niceStep(target); label = km >= 1e6 ? (km/1e6) + ' MILLION KM' : fmt0(km) + ' KM'; }
+  $('sb-label').textContent = label; $('sb-bar').style.width = Math.round(km/kmPerPx) + 'px';
+}
+
+// ---------- the readout panel ----------
+function updateReadout(){
+  const st = byId[S.sel], R = st.r, km = R*KM_R, circ = TAU*km;
+  $('ro-title').textContent = st.n; $('ro-sub').textContent = st.cls;
+  $('ro-r').textContent = R === 1 ? '1 SOLAR RADIUS' : fmtR(R) + ' SOLAR RADII';
+  $('ro-d').textContent = big(2*km) + ' KM';
+  $('ro-au').textContent = fmtAU(2*km/KM_AU) + ' AU';
+  $('ro-vol').textContent = R === 1 ? '1 SUN (REFERENCE)' : big(R*R*R) + ' SUNS';
+  $('ro-swal').textContent = swallow(st);
+  $('ro-light').textContent = fmtTime(circ/KM_S);
+  $('ro-jet').textContent = fmtJet(circ/JET_KMH);
+  $('ro-unc').textContent = st.unc;
+  $('ro-an').textContent = st.an;
+  $('stat').innerHTML = (S.view === 0 ? 'LINE-UP' : 'NESTED') + ' · <b style="color:#fff;font-weight:400">' + ORD.length + '</b> STARS';
+}
+function updateCursorInfo(){
+  $('cursor-info').textContent = hover ? hover.n + ' · ' + fmtR(hover.r) + ' × SUN · CLICK TO GO THERE' : '';
+}
+
+// ---------- choosing a star ----------
+function markList(){ [...$('starlist').children].forEach(el => el.classList.toggle('sel', el.dataset.id === S.sel)); const e = $('starlist').querySelector('.sel'); if(e && e.scrollIntoView && $('ctl').classList.contains('show')) e.scrollIntoView({block:'nearest'}); }
+function selectStar(st, animate, onEnd){
+  S.sel = st.id; S.all = false; S.moved = false; updateReadout(); markList(); writeHash();
+  flyTo(targetFor(st, geo()), !animate, onEnd);
+}
+function selectIndex(i){ stopFly(); selectStar(ORD[clamp(i, 0, ORD.length - 1)], true); }
+function showAll(){ stopFly(); S.all = true; S.moved = false; flyTo(allTarget(geo()), false); writeHash(); }
+function setView(v){
+  S.view = v; setOn('views', v); $('view-note').textContent = VIEWS[v][1]; S.moved = false; hover = null;
+  const g = geo(); const t = S.all ? allTarget(g) : targetFor(byId[S.sel], g); cam.anim = null; cam.x = t.x; cam.y = t.y; cam.k = t.k;
+  updateReadout(); updateCursorInfo(); writeHash(); dirty = true;
+}
+function setUY(i){
+  S.uy = i; setOn('uy-chips', i); layout(); buildList(); $('uy-note').textContent = UY_NOTES[i]; updateReadout(); writeHash();
+  flyTo(S.all ? allTarget(geo()) : targetFor(byId[S.sel], geo()), false); dirty = true;
+}
+function starAt(px, py){
+  const g = geo(), k = cam.k;
+  if(S.view === 0){
+    let best = null, bd = 1e18;
+    for(const st of ORD){ const [x, y] = sp(st, g), r = Math.max(st.r*k, 9), d = Math.hypot(px - x, py - y); if(d <= r && d < bd){ bd = d; best = st; } }
+    return best;
+  }
+  const d = Math.hypot(px - g.cx, py - g.cy);
+  for(const st of ORD){ const r = st.r*k; if(d <= Math.max(r, 7)) return st; }
+  return null;
+}
+
+// ---------- the guided climb ----------
+function stopFly(){ if(!fly) return; clearTimeout(fly.timer); fly = null; $('btn-fly').textContent = 'FLY'; $('btn-fly').classList.remove('active'); }
+function startFly(){
+  if(fly){ stopFly(); return; }
+  fly = {i:0, timer:0}; $('btn-fly').textContent = 'STOP'; $('btn-fly').classList.add('active'); showToast('WATCH THE STARS GROW, ONE BY ONE'); flyStep();
+}
+function flyStep(){
+  if(!fly) return; const f = fly, st = ORD[f.i];
+  selectStar(st, true, () => {
+    if(fly !== f) return;
+    f.timer = setTimeout(() => {
+      if(fly !== f) return;
+      if(f.i >= ORD.length - 1){ stopFly(); showToast('THAT WAS THE CLIMB FROM THE SUN TO ' + ORD[ORD.length - 1].n); return; }
+      f.i++; flyStep();
+    }, f.i === 0 ? 1500 : 2300);
+  });
+}
+
+// ---------- pointer ----------
+const ptrs = new Map(); let pinch = 0, dragging = false, downAt = null, dragMoved = 0;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); zoomGoal = null; cam.anim = null; stopFly();
+  if(ptrs.size === 1){ dragging = true; dragMoved = 0; downAt = {x:e.clientX, y:e.clientY}; if(S.view === 0) cv.classList.add('dragging'); }
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); dragging = false; downAt = null; }
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId); mouseX = e.clientX; mouseY = e.clientY;
+  if(prev) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if(pinch > 0) zoomAt((a.x + b.x)/2, (a.y + b.y)/2, d/pinch); pinch = d; return; }
+  if(dragging && prev){
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y; dragMoved += Math.abs(dx) + Math.abs(dy);
+    if(S.view === 0 && dragMoved > 3){ cam.x -= dx/cam.k; cam.y += dy/cam.k; clampCam(); S.moved = true; S.all = false; dirty = true; }
+  }
+  if(!dragging || dragMoved < 6){ const h = starAt(mouseX, mouseY); if(h !== hover){ hover = h; cv.classList.toggle('pick', !!h); updateCursorInfo(); dirty = true; } }
+});
+const endPtr = e => {
+  if(ptrs.size === 1 && dragging && dragMoved < 6 && downAt){ const st = starAt(e.clientX, e.clientY); if(st && st.id !== S.sel) selectStar(st, true); else if(st) flyTo(targetFor(st, geo()), false); }
+  ptrs.delete(e.pointerId); if(ptrs.size < 2) pinch = 0; if(ptrs.size === 0){ dragging = false; downAt = null; cv.classList.remove('dragging'); }
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('pointerleave', () => { if(!dragging && hover){ hover = null; cv.classList.remove('pick'); updateCursorInfo(); dirty = true; } });
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); cam.anim = null; stopFly(); const dy = clamp(e.deltaMode === 1 ? e.deltaY*30 : e.deltaY, -240, 240)*0.0022;
+  zoomGoal = {px:e.clientX, py:e.clientY, lf:clamp((zoomGoal ? zoomGoal.lf : 0) - dy, -2.5, 2.5)};
+}, {passive:false});
+cv.addEventListener('dblclick', e => { cam.anim = null; zoomGoal = {px:e.clientX, py:e.clientY, lf:Math.log(2.2)}; });
+function clampCam(){ const g = geo(), vw = g.w/cam.k, vh = g.h/cam.k; cam.x = clamp(cam.x, EXT.l - vw*0.5, EXT.r + vw*0.5); cam.y = clamp(cam.y, -(ORD[ORD.length - 1].r*1.5 + vh), ORD[ORD.length - 1].r*1.5 + vh); }
+function zoomAt(px, py, f){
+  const g = geo(), [kmin, kmax] = limits(g), k2 = clamp(cam.k*f, kmin, kmax);
+  if(k2 === cam.k) return false;
+  if(S.view === 0){
+    const wx = cam.x + (px - g.cx)/cam.k, wy = cam.y - (py - g.cy)/cam.k; cam.k = k2; cam.x = wx - (px - g.cx)/k2; cam.y = wy + (py - g.cy)/k2; clampCam();
+  } else cam.k = k2;
+  S.moved = true; S.all = false; dirty = true; return true;
+}
+
+// ---------- controls ----------
+function showToast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 4200); }
+function chips(id, list, onclick){ const box = $(id); box.innerHTML = ''; list.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = Array.isArray(it) ? it[0] : it; b.addEventListener('click', () => onclick(i, b)); box.appendChild(b); }); }
+function setOn(id, i){ [...$(id).children].forEach((c, k) => c.classList.toggle('on', k === i)); }
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); if(!S.moved && !cam.anim) refit(); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); if(!S.moved) refit(); dirty = true; }
+function toggleOpt(key, btnId, label){ S[key] = !S[key]; const b = $(btnId); b.textContent = label + ': ' + (S[key] ? 'ON' : 'OFF'); b.classList.toggle('on', S[key]); writeHash(); dirty = true; }
+const VIEWS = [
+  ['LINE-UP', 'Every star side by side, smallest on the left. Zoom and drag along the row, or step from star to star.'],
+  ['NESTED', 'Every star on the same centre, like layers of an onion. The Sun is the tiny dot in the middle of all of them.']
+];
+const UY_NOTES = [
+  'The widely quoted figure: 1,708 ± 192 solar radii, which made UY Scuti the biggest star known. It used an older, larger distance.',
+  'Newer work uses the distance from the Gaia satellite (about 5,900 light-years) and finds about 909 solar radii. UY Scuti then moves down the list.'
+];
+function buildList(){
+  const box = $('starlist'); box.innerHTML = '';
+  ORD.forEach((st, i) => {
+    const d = document.createElement('div'); d.className = 'place'; d.dataset.id = st.id;
+    d.innerHTML = '<span><i class="sw" style="--c:' + st.col + '"></i>' + esc(st.n) + '</span><span>' + fmtR(st.r) + '</span>';
+    d.addEventListener('click', () => { stopFly(); selectStar(st, true); }); box.appendChild(d);
+  });
+  markList();
+}
+function buildUI(){
+  chips('views', VIEWS.map(v => v[0]), i => setView(i));
+  chips('uy-chips', [UY_RADII[0].toLocaleString('en-US') + ' · CLASSIC', UY_RADII[1] + ' · GAIA DISTANCE'], i => setUY(i));
+  $('t-orb').addEventListener('click', () => toggleOpt('orbits', 't-orb', 'PLANET ORBITS'));
+  $('t-sun').addEventListener('click', () => toggleOpt('sunref', 't-sun', 'SUN FOR SCALE'));
+  $('t-lbl').addEventListener('click', () => toggleOpt('labels', 't-lbl', 'NAME LABELS'));
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { cam.anim = null; zoomGoal = {px:geo().cx, py:geo().cy, lf:Math.log(2)}; });
+  $('btn-out').addEventListener('click', () => { cam.anim = null; zoomGoal = {px:geo().cx, py:geo().cy, lf:-Math.log(2)}; });
+  $('btn-prev').addEventListener('click', () => selectIndex(byId[S.sel].i - 1));
+  $('btn-next').addEventListener('click', () => selectIndex(byId[S.sel].i + 1));
+  $('btn-fly').addEventListener('click', startFly);
+  $('btn-home').addEventListener('click', showAll);
+  $('btn-save').addEventListener('click', () => saveImage(false)); $('btn-save4k').addEventListener('click', () => saveImage(true));
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show')); $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape') return; const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if(fly) stopFly(); else if($('ctl').classList.contains('show')) setCtl(false); }
+    else if(k === 'ArrowRight' || k === ']'){ e.preventDefault(); $('btn-next').click(); } else if(k === 'ArrowLeft' || k === '['){ e.preventDefault(); $('btn-prev').click(); }
+    else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+    else if(k === 'r' || k === 'R' || k === 'a' || k === 'A') showAll(); else if(k === 'f' || k === 'F') startFly();
+    else if(k === 'o' || k === 'O') $('t-orb').click(); else if(k === 'l' || k === 'L') $('t-lbl').click(); else if(k === 'u' || k === 'U') setUY(1 - S.uy);
+    else if(k === '1') setView(0); else if(k === '2') setView(1);
+  });
+}
+
+// ---------- saving ----------
+function saveImage(big){
+  showToast('RENDERING…');
+  setTimeout(() => {
+    const ar = W/H, w = big ? (ar >= 1.7 ? 3840 : Math.round(2160*ar)) : Math.round(W*dpr), h = big ? (ar >= 1.7 ? Math.round(3840/ar) : 2160) : Math.round(H*dpr);
+    const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
+    const keep = {x:cam.x, y:cam.y, k:cam.k}, g0 = geo(); fullGeo = true; const g1 = geo();
+    if(!S.moved){ const t = S.all ? allTarget(g1) : targetFor(byId[S.sel], g1); cam.x = t.x; cam.y = t.y; cam.k = t.k; } else { cam.x += (g0.cx - g1.cx)/cam.k; }
+    drawFrame(tmp.getContext('2d'), w/W); fullGeo = false; cam.x = keep.x; cam.y = keep.y; cam.k = keep.k;
+    tmp.toBlob(b => {
+      if(!b){ showToast('COULD NOT SAVE THE IMAGE'); dirty = true; return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'star-size-' + S.sel + '-' + (S.view ? 'nested' : 'lineup') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('SAVED ' + w + ' × ' + h); dirty = true;
+    }, 'image/png');
+  }, 60);
+}
+
+// ---------- share links ----------
+function writeHash(){
+  const p = new URLSearchParams(); p.set('v', S.view); p.set('s', S.sel); p.set('u', S.uy); p.set('o', S.orbits ? 1 : 0); p.set('l', S.labels ? 1 : 0); p.set('r', S.sunref ? 1 : 0);
+  if(S.all) p.set('a', 1); else if(S.moved){ p.set('x', cam.x.toFixed(3)); p.set('y', cam.y.toFixed(3)); p.set('z', cam.k.toPrecision(5)); }
+  try{ history.replaceState(null, '', '#' + p.toString()); }catch(e){}
+}
+function readHash(){
+  if(!location.hash) return null; const p = new URLSearchParams(location.hash.slice(1)); if(p.get('s') == null && p.get('v') == null) return null;
+  const num = (k, d) => (p.get(k) != null && isFinite(+p.get(k))) ? +p.get(k) : d;
+  S.view = clamp(Math.round(num('v', 0)), 0, 1); S.uy = clamp(Math.round(num('u', DEFAULT_UY)), 0, 1);
+  if(byId[p.get('s')]) S.sel = p.get('s');
+  S.orbits = num('o', 1) !== 0; S.labels = num('l', 1) !== 0; S.sunref = num('r', 1) !== 0; S.all = !!p.get('a');
+  return p.get('z') ? {x:num('x', 0), y:num('y', 0), k:num('z', 1)} : null;
+}
+function syncUI(){
+  setOn('views', S.view); $('view-note').textContent = VIEWS[S.view][1]; setOn('uy-chips', S.uy); $('uy-note').textContent = UY_NOTES[S.uy];
+  [['t-orb', 'orbits', 'PLANET ORBITS'], ['t-sun', 'sunref', 'SUN FOR SCALE'], ['t-lbl', 'labels', 'NAME LABELS']].forEach(([id, key, lab]) => { $(id).textContent = lab + ': ' + (S[key] ? 'ON' : 'OFF'); $(id).classList.toggle('on', S[key]); });
+}
+
+// ---------- help ----------
+const TOUR = [
+  ['WELCOME', 'Every circle here is a real star, drawn at one common scale. Start at the Sun and climb up to UY Scuti. Nothing is resized to fit: next to the giants, the Sun really is that small.'],
+  ['ZOOM AND MOVE', 'Scroll or pinch to zoom, and drag to move along the row. The note at the bottom left tells you how wide the Sun is on your screen right now, and the bar at the bottom right shows a real distance.'],
+  ['STEP THROUGH THE STARS', 'Use the ◀ ▶ buttons or the arrow keys, pick a star from the list, or click one on the screen. FLY plays the whole climb for you, from the Sun upwards.'],
+  ['NESTED VIEW', 'Open ☰ CONTROLS and switch VIEW to NESTED. All the stars share one centre, like layers, so you can zoom in through them and find the Sun at the middle.'],
+  ['PLANET ORBITS', 'PLANET ORBITS draws Mercury to Neptune around the chosen star, as if it had taken the Sun’s place. The panel on the right lists which planets it would swallow.'],
+  ['THE UY SCUTI NUMBER', 'The classic size for UY Scuti is 1,708 solar radii. Newer distances from the Gaia satellite give about 909. Switch between them under UY SCUTI RADIUS and the line-up re-sorts itself.'],
+  ['SAVE AND SHARE', 'SAVE IMAGE and SAVE 4K keep the picture. SHARE copies a link to exactly this star and view. HIDE HUD clears the panels for a clean screen recording.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length - 1 ? 'CLOSE' : 'SKIP') + '</button><span style="display:flex;gap:8px">' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button>' : '') + (i < TOUR.length - 1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show'); $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i + 1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i - 1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+// ---------- frame loop ----------
+function resize(){ W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); dirty = true; }
+addEventListener('resize', () => { resize(); if(!S.moved && !cam.anim) refit(); });
+let last = performance.now(), hashT = 0;
+function frame(now){
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last)/1000); last = now;
+  if(cam.anim) stepAnim(now);
+  if(zoomGoal){
+    const step = Math.abs(zoomGoal.lf) < 2e-3 ? zoomGoal.lf : zoomGoal.lf*(1 - Math.exp(-dt*10)), before = cam.k;
+    zoomAt(zoomGoal.px, zoomGoal.py, Math.exp(step)); zoomGoal.lf -= step; hover = starAt(zoomGoal.px, zoomGoal.py); updateCursorInfo();
+    if(Math.abs(zoomGoal.lf) < 1e-4 || cam.k === before) zoomGoal = null;
+  }
+  if(dirty){ dirty = false; render(); if(now - hashT > 500){ writeHash(); hashT = now; } }
+}
+
+// ---------- start ----------
+resize(); const hv = readHash(); layout(); buildUI(); syncUI(); buildList();
+if(!ORD.some(s => s.id === S.sel)) S.sel = 'sun';
+if(W >= 900) setCtl(true);
+updateReadout(); updateCursorInfo();
+if(hv){ cam.x = hv.x; cam.y = hv.y; cam.k = hv.k; S.moved = true; } else refit();
+$('loading').classList.add('done');
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
+requestAnimationFrame(frame);
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
