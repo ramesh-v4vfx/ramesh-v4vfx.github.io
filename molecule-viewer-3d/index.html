@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<!--
+Molecule Viewer 3D - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Rotate and zoom 3D molecules: water, caffeine, glucose, aspirin, hydrocarbons like methane and benzene, DNA, a buckyball, diamond and table salt. Measure bond lengths and angles and see each atom's data.">
+
+<title>Molecule Viewer 3D – Water, Caffeine, DNA and More | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/molecule-viewer-3d">
+<meta property="og:title" content="Molecule Viewer 3D – Water, Caffeine, DNA and More">
+<meta property="og:description" content="Spin and zoom real molecules in 3D, measure bond lengths and angles, and see what each atom is.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/molecule-viewer-3d">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/molecule-viewer-3d.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+  /* left drawer: search, filters, list of every system */
+  html,body,#labels,.lbl,#canvas-wrap,#hud-layer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #q,#panel-body{-webkit-user-select:text;user-select:text;}
+  #list{position:fixed;left:20px;top:52px;bottom:150px;width:292px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-330px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #list.show{transform:none;opacity:1;pointer-events:auto;}
+  #list-head{padding:10px 12px 8px;border-bottom:1px solid var(--red-dim);}
+  #q{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 9px;outline:none;}
+  #q:focus{border-color:var(--red);}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  #sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  #sort{background:transparent;border:1px solid #ffffff2a;color:var(--text);font-size:9px;letter-spacing:1px;padding:3px 4px;color-scheme:dark;}
+  #items{flex:1;overflow-y:auto;scrollbar-width:thin;}
+  #items::-webkit-scrollbar{width:3px;}
+  #items::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .li{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;border-left:2px solid transparent;font-size:10.5px;letter-spacing:.5px;}
+  .li:hover{background:rgba(255,255,255,.04);}
+  .li.sel{background:rgba(255,43,43,.10);border-left-color:var(--red);}
+  .li i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 6px var(--c,#fff);background:var(--c,#fff);}
+  .li .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .li .d{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .li .p{color:var(--cyan);font-size:9px;}
+  #items .none{padding:20px 12px;color:var(--dim);font-size:10px;letter-spacing:1px;}
+
+  /* name labels over the 3D map */
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:54;overflow:hidden;}
+  .lbl{position:absolute;left:0;top:0;display:none;font-size:10px;letter-spacing:1.2px;color:var(--c,#cfd5dc);opacity:.95;padding:2px 3px;white-space:nowrap;cursor:pointer;pointer-events:auto;text-shadow:0 0 4px #000,0 0 2px #000,0 0 8px #000;will-change:transform;}
+  .lbl:hover,.lbl.hov{color:#fff;}
+  .lbl.sel{color:var(--red);}
+  .lbl.ring{color:#7a8494;font-size:9px;pointer-events:none;opacity:.8;}
+  .lbl .pl{color:var(--cyan);}
+  #sel-ring{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--red);z-index:55;pointer-events:none;display:none;box-shadow:0 0 10px var(--red-dim);}
+
+  /* right panel: the selected system */
+  #panel{--c:#6fd3ff;position:fixed;top:52px;right:20px;width:366px;max-height:calc(100vh - 214px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10),inset 0 0 40px rgba(255,43,43,.05);z-index:58;opacity:0;transform:translateX(20px);pointer-events:none;transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(8px);}
+  #panel.show{opacity:1;transform:none;pointer-events:auto;}
+  #panel::before{content:"";position:absolute;left:0;top:0;width:14px;height:2px;background:var(--red);box-shadow:0 0 6px var(--red);}
+  #panel-head{padding:12px 16px 10px;border-bottom:1px solid var(--red-dim);position:relative;}
+  #panel-acq{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:3px;color:var(--red);opacity:.9;}
+  #panel-acq i{width:6px;height:6px;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.1s steps(2,end) infinite;}
+  @keyframes blink{50%{opacity:.15;}}
+  #panel-title{font-size:19px;font-weight:700;letter-spacing:2px;margin-top:6px;color:#fff;text-shadow:0 0 10px color-mix(in srgb,var(--c) 40%,transparent);}
+  #panel-aka{font-size:9.5px;letter-spacing:1px;color:var(--dim);margin-top:3px;line-height:1.5;}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .tag{font-size:8.5px;letter-spacing:1.4px;padding:2px 6px;border:1px solid var(--c,#ffffff40);color:var(--c,var(--text));}
+  .tag.pl{--c:var(--cyan);} .tag.fl{--c:#ffb04f;}
+  #panel-x{position:absolute;right:10px;top:10px;background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:1px 7px;cursor:pointer;}
+  #panel-x:hover{color:var(--red);border-color:var(--red);}
+  #panel-body{overflow-y:auto;padding:4px 16px 14px;scrollbar-width:thin;}
+  #panel-body::-webkit-scrollbar{width:3px;} #panel-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #panel-body h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 6px;opacity:.9;}
+  .desc{font-size:11px;line-height:1.65;color:#c3c9d1;margin-top:10px;}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;letter-spacing:.8px;padding:3px 0;border-bottom:1px solid #ffffff0d;}
+  .row .k{color:var(--dim);white-space:nowrap;} .row .v{text-align:right;color:var(--text);}
+  .comp{margin-top:8px;padding:8px 9px;border:1px solid #ffffff14;background:rgba(255,255,255,.015);}
+  .comp.me{border-color:var(--red-dim);}
+  .comp .ch{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1px;}
+  .comp .ch i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 7px var(--c);}
+  .comp .ch em{font-style:normal;color:var(--dim);margin-left:auto;font-size:10px;}
+  .cg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:6px;}
+  .cg div{display:flex;justify-content:space-between;font-size:9.8px;letter-spacing:.6px;}
+  .cg span{color:var(--dim);}
+  .est{color:#ffb04f;}
+  svg.cmp{display:block;margin-top:7px;width:100%;height:50px;}
+  .pitem{padding:5px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;}
+  .pitem b{color:var(--cyan);font-weight:700;letter-spacing:.8px;}
+  .pitem .m{color:var(--dim);font-size:9.8px;margin-top:1px;line-height:1.5;}
+  .pitem .hz{color:#7dff9c;}
+  .nb{display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;cursor:pointer;border-bottom:1px solid #ffffff0d;}
+  .nb:hover{color:var(--red);} .nb span:last-child{color:var(--dim);}
+  .src{font-size:9px;line-height:1.6;color:var(--dim);margin-top:12px;}
+
+  /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+  /* H-R diagram */
+  
+  #hr-unused{position:fixed;left:20px;bottom:150px;z-index:59;width:340px;background:rgba(7,8,11,.94);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.12);backdrop-filter:blur(8px);display:none;padding:8px 10px 10px;}
+  #hr.show{display:block;}
+  #hr .hh{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:3px;color:var(--red);margin-bottom:5px;}
+  #hr .hh button{background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:0 6px;cursor:pointer;}
+  #hr canvas{width:100%;height:250px;cursor:crosshair;}
+  #hr .cap{font-size:9px;line-height:1.55;color:var(--dim);margin-top:5px;letter-spacing:.5px;}
+  #hr-tip{position:absolute;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid var(--red-dim);font-size:9.5px;padding:2px 6px;display:none;white-space:nowrap;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+  /* ---- fractal explorer ---- */
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #gl.dragging{cursor:grabbing;} #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:52;}
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .swatch{display:inline-block;width:34px;height:8px;margin-right:6px;vertical-align:middle;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:900px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+  .pbox{display:none;} .pbox.on{display:block;}
+  #gl{cursor:grab;} #readout .tbl{margin-top:6px;font-size:9.5px;color:#b8c0cc;line-height:1.7;} #readout .tbl div{display:flex;justify-content:space-between;gap:8px;} #readout .tbl span:first-child{color:var(--dim);}
+  #empty{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:50;text-align:center;font-size:12px;letter-spacing:3px;color:var(--dim);pointer-events:none;opacity:0;transition:opacity .3s;} #empty.on{opacity:1;}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;} #gl.dragging{cursor:grabbing;}
+  #labels{position:fixed;inset:0;z-index:51;pointer-events:none;overflow:hidden;}
+  .atl{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000;letter-spacing:.5px;white-space:nowrap;}
+  .atl.dark{color:#0a0b0f;text-shadow:none;}
+  .gh{font-size:9px;letter-spacing:2px;color:var(--dim);margin:12px 0 6px;} .gh:first-child{margin-top:0;}
+  #readout .comp{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:10px;} #readout .comp span i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline;}
+  #atomcard,#meas{margin-top:8px;padding-top:6px;border-top:1px solid #ffffff14;font-size:10px;line-height:1.7;} #atomcard b,#meas b{color:#fff;font-weight:700;} #meas .k{color:var(--cyan);}
+  #atomcard:empty,#meas:empty{display:none;}
+  @media(max-width:760px){#hint{white-space:normal;line-height:1.6;padding:0 14px;font-size:9px;letter-spacing:1.5px;}}
+  .atl.m{color:var(--cyan);background:#07080bd9;border:1px solid var(--cyan);padding:1px 5px;text-shadow:none;}
+  body.hud-hidden #readout,body.hud-hidden #ctl{opacity:0 !important;pointer-events:none !important;}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">BUILDING THE MOLECULES</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="t" id="ro-title">—</div><div class="f" id="ro-formula">—</div>
+  <div class="rr">
+    <div class="r"><span>MOLAR MASS</span><span id="ro-mass">—</span></div>
+    <div class="r"><span>ATOMS</span><span id="ro-atoms">—</span></div>
+    <div class="r"><span>BONDS</span><span id="ro-bonds">—</span></div>
+    <div class="r"><span>WIDEST PART</span><span id="ro-size">—</span></div>
+  </div>
+  <div class="comp" id="ro-comp"></div>
+  <div class="an" id="ro-fact"></div>
+  <div id="atomcard"></div>
+  <div id="meas"></div>
+</div>
+<div id="cursor-info"></div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>MOLECULES</h4>
+    <div id="mols"></div>
+    <h4>LOOK</h4>
+    <div class="chips" id="styles"></div>
+    <div class="note" id="style-note"></div>
+    <div class="chips" style="margin-top:8px" id="toggles"></div>
+    <h4>COLOURS</h4>
+    <div class="chips" id="cols"></div>
+    <div class="note" id="col-note"></div>
+    <h4>MEASURE</h4>
+    <div class="note">Click an atom to see what it is. Click a second to measure the distance between them, and a third to measure the angle at the middle one. Click empty space to clear.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO ROTATE · SCROLL OR PINCH TO ZOOM · CLICK AN ATOM</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Molecules and settings (C)">☰ MOLECULES</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn" id="btn-style" title="Change the look (S)">BALL &amp; STICK</button>
+    <button class="btn" id="btn-spin" title="Spin by itself (A)">SPIN: ON</button>
+    <button class="btn" id="btn-home" title="Reset the view (R)">RESET</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<div id="scale-note">1 Å = 0.1 NANOMETRE</div>
+<div id="scalebar"><div class="txt">1 Å</div><div class="bar" style="width:100px"></div></div>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE MODELS</h3>
+  <p><b>WHERE THE SHAPES COME FROM</b> The small molecules were built from their chemical formulas and shaped by a standard force-field calculation (RDKit), so the bond lengths and angles are realistic. Water, carbon dioxide and ozone use measured geometries. Hydrogens are drawn in. These are models of a typical shape: real molecules wobble and flex.</p>
+  <p><b>BIG SPECIAL CASES</b> The buckyball is built from the geometry of a truncated icosahedron. The diamond and table-salt blocks are built from their crystal cells. The DNA is a simplified drawing, not every atom: it keeps the true helix shape, about 10 base pairs per turn and a rise of about 3.4 Å per base pair.</p>
+  <p><b>ATOM DATA</b> Atomic numbers, masses, electronegativity (Pauling scale), and the van der Waals and covalent radii are the standard values. The colours follow the usual chemistry scheme (CPK): carbon grey, hydrogen white, oxygen red, nitrogen blue, sulfur yellow, phosphorus orange.</p>
+  <p><b>LOOKS</b> Ball and stick shows atoms and bonds. Space-filling draws every atom at its van der Waals radius, which is closer to how much room the molecule takes up. Sticks and wires show the skeleton.</p>
+  <p><b>UNITS</b> One ångström (Å) is a ten-billionth of a metre, or 0.1 nanometre. A typical bond is about 1 to 1.5 Å long.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Molecule data: atoms are [element, x, y, z] in angstroms, bonds are [atom, atom, order].
+// Order 1, 2, 3 are normal bonds, 1.5 is aromatic, -1 and -3 are DNA hydrogen bonds (2 or 3), -2 is a neighbour line in the salt crystal.
+const MOLS = {
+  "water": {"name":"WATER","group":"SMALL","fact":"Bent, not straight. Oxygen pulls the shared electrons harder than hydrogen does, so the molecule has a slightly negative end and a slightly positive end. That is why water clings to itself and dissolves so many things.","formula":"H2O","mass":18.02,"atoms":[["O",0.0,-0.391,0.0],["H",0.757,0.195,0.0],["H",-0.757,0.195,0.0]],"bonds":[[0,1,1.0],[0,2,1.0]]},
+  "carbon-dioxide": {"name":"CARBON DIOXIDE","group":"SMALL","fact":"Straight, with a double bond on each side. You breathe it out, plants take it in, and it traps heat in the atmosphere. The two polar bonds point opposite ways and cancel out.","formula":"CO2","mass":44.01,"atoms":[["O",-1.16,0.0,0.0],["C",0.0,0.0,0.0],["O",1.16,0.0,0.0]],"bonds":[[0,1,2.0],[1,2,2.0]]},
+  "methane": {"name":"METHANE","group":"HYDRO","fact":"The main part of natural gas. Four hydrogens sit at the corners of a tetrahedron around one carbon, all about 109.5° apart.","formula":"CH4","mass":16.04,"atoms":[["C",0.0,-0.0,-0.0],["H",-0.713,-0.285,-0.776],["H",0.116,1.086,0.007],["H",-0.368,-0.333,0.973],["H",0.966,-0.468,-0.203]],"bonds":[[0,1,1.0],[0,2,1.0],[0,3,1.0],[0,4,1.0]]},
+  "ammonia": {"name":"AMMONIA","group":"SMALL","fact":"A low pyramid with nitrogen at the top. The nitrogen also carries a pair of electrons that are not in any bond. Used to make fertiliser.","formula":"NH3","mass":17.03,"atoms":[["N",0.001,-0.004,0.296],["H",-0.579,-0.739,-0.107],["H",-0.352,0.873,-0.085],["H",0.93,-0.129,-0.103]],"bonds":[[0,1,1.0],[0,2,1.0],[0,3,1.0]]},
+  "ozone": {"name":"OZONE","group":"SMALL","fact":"Three oxygen atoms in a bent shape. High in the atmosphere it absorbs much of the Sun’s harmful ultraviolet light.","formula":"O3","mass":48.0,"atoms":[["O",-1.088,-0.223,0.0],["O",0.0,0.447,0.0],["O",1.088,-0.223,0.0]],"bonds":[[0,1,1.5],[1,2,1.5]]},
+  "hydrogen-peroxide": {"name":"HYDROGEN PEROXIDE","group":"SMALL","fact":"Water with one extra oxygen. The two O–H ends are twisted out of one plane, like a half-open book. Used as a disinfectant and a bleach.","formula":"H2O2","mass":34.01,"atoms":[["O",-0.652,0.204,0.325],["O",0.647,0.211,-0.329],["H",-1.144,-0.223,-0.402],["H",1.148,-0.192,0.406]],"bonds":[[0,1,1.0],[0,2,1.0],[1,3,1.0]]},
+  "ethanol": {"name":"ETHANOL","group":"EVERYDAY","fact":"The alcohol in drinks, and also a fuel. A short carbon chain ending in an O–H group.","formula":"C2H6O","mass":46.07,"atoms":[["C",-0.854,0.224,0.194],["C",0.387,-0.359,-0.449],["O",1.532,0.384,-0.055],["H",-1.748,-0.328,-0.113],["H",-0.975,1.276,-0.083],["H",-0.777,0.189,1.286],["H",0.528,-1.403,-0.155],["H",0.31,-0.314,-1.539],["H",1.597,0.331,0.914]],"bonds":[[0,1,1.0],[1,2,1.0],[0,3,1.0],[0,4,1.0],[0,5,1.0],[1,6,1.0],[1,7,1.0],[2,8,1.0]]},
+  "acetic-acid": {"name":"ACETIC ACID","group":"EVERYDAY","fact":"The acid that makes vinegar sour.","formula":"C2H4O2","mass":60.05,"atoms":[["C",-0.954,-0.074,-0.113],["C",0.486,0.295,0.028],["O",0.958,1.416,-0.041],["O",1.271,-0.775,0.251],["H",-1.307,-0.545,0.808],["H",-1.543,0.83,-0.292],["H",-1.082,-0.748,-0.963],["H",2.173,-0.398,0.322]],"bonds":[[0,1,1.0],[1,2,2.0],[1,3,1.0],[0,4,1.0],[0,5,1.0],[0,6,1.0],[3,7,1.0]]},
+  "glucose": {"name":"GLUCOSE","group":"EVERYDAY","fact":"A simple sugar and the main fuel your cells burn. Shown in its ring form (β-D-glucopyranose), which is the form it takes in water.","formula":"C6H12O6","mass":180.16,"atoms":[["C",2.422,0.727,-0.69],["C",1.081,0.581,0.047],["C",0.716,-0.898,0.266],["C",-0.682,-1.013,0.876],["C",-1.692,-0.233,0.045],["C",-1.206,1.216,-0.098],["O",0.07,1.277,-0.708],["O",-2.13,1.906,-0.929],["O",-2.976,-0.291,0.686],["O",-1.056,-2.399,0.952],["O",1.652,-1.522,1.155],["O",2.391,0.065,-1.955],["H",2.629,1.785,-0.88],["H",3.241,0.304,-0.1],["H",1.189,1.084,1.017],["H",0.742,-1.454,-0.679],["H",-0.677,-0.655,1.913],["H",-1.813,-0.702,-0.939],["H",-1.193,1.73,0.871],["H",-1.688,2.752,-1.119],["H",-3.537,0.328,0.175],["H",-2.015,-2.393,1.146],["H",1.279,-2.412,1.324],["H",3.255,0.217,-2.374]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[4,5,1.0],[5,6,1.0],[5,7,1.0],[4,8,1.0],[3,9,1.0],[2,10,1.0],[0,11,1.0],[6,1,1.0],[0,12,1.0],[0,13,1.0],[1,14,1.0],[2,15,1.0],[3,16,1.0],[4,17,1.0],[5,18,1.0],[7,19,1.0],[8,20,1.0],[9,21,1.0],[10,22,1.0],[11,23,1.0]]},
+  "vitamin-c": {"name":"VITAMIN C","group":"EVERYDAY","fact":"Ascorbic acid. Your body needs it to make collagen.","formula":"C6H8O6","mass":176.12,"atoms":[["C",2.307,0.525,-0.14],["C",1.019,0.102,0.575],["C",-0.218,0.743,-0.078],["C",-1.501,0.334,0.543],["C",-2.244,-0.366,-0.302],["C",-1.5,-0.427,-1.567],["O",-1.903,-0.991,-2.57],["O",-0.349,0.293,-1.444],["O",-3.482,-0.898,-0.08],["O",-1.833,0.682,1.824],["O",0.946,-1.336,0.527],["O",3.413,-0.086,0.532],["H",2.32,0.173,-1.176],["H",2.438,1.611,-0.116],["H",1.078,0.377,1.635],["H",-0.128,1.835,-0.09],["H",-3.717,-1.357,-0.913],["H",-2.697,0.261,2.007],["H",1.837,-1.638,0.795],["H",4.214,0.164,0.037]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,2.0],[4,5,1.0],[5,6,2.0],[5,7,1.0],[4,8,1.0],[3,9,1.0],[1,10,1.0],[0,11,1.0],[7,2,1.0],[0,12,1.0],[0,13,1.0],[1,14,1.0],[2,15,1.0],[8,16,1.0],[9,17,1.0],[10,18,1.0],[11,19,1.0]]},
+  "caffeine": {"name":"CAFFEINE","group":"EVERYDAY","fact":"The stimulant in coffee, tea and cocoa. It is shaped a little like adenosine, a chemical that makes you feel sleepy, and it blocks the places where adenosine would attach.","formula":"C8H10N4O2","mass":194.19,"atoms":[["C",3.324,0.059,-0.234],["N",2.058,-0.627,-0.193],["C",1.868,-1.981,-0.278],["N",0.59,-2.298,-0.209],["C",-0.049,-1.103,-0.076],["C",0.824,-0.058,-0.063],["C",0.414,1.297,0.064],["O",1.21,2.232,0.075],["N",-0.972,1.436,0.174],["C",-1.908,0.38,0.164],["O",-3.118,0.603,0.267],["N",-1.406,-0.916,0.034],["C",-2.301,-2.058,0.016],["C",-1.517,2.772,0.31],["H",4.13,-0.671,-0.345],["H",3.323,0.739,-1.089],["H",3.452,0.61,0.701],["H",2.684,-2.684,-0.387],["H",-3.348,-1.757,0.112],["H",-2.05,-2.722,0.849],["H",-2.178,-2.593,-0.931],["H",-2.207,2.962,-0.519],["H",-2.079,2.834,1.247],["H",-0.743,3.544,0.31]],"bonds":[[0,1,1.0],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,6,1.0],[6,7,2.0],[6,8,1.0],[8,9,1.0],[9,10,2.0],[9,11,1.0],[11,12,1.0],[8,13,1.0],[5,1,1.5],[11,4,1.0],[0,14,1.0],[0,15,1.0],[0,16,1.0],[2,17,1.0],[12,18,1.0],[12,19,1.0],[12,20,1.0],[13,21,1.0],[13,22,1.0],[13,23,1.0]]},
+  "aspirin": {"name":"ASPIRIN","group":"MEDICINE","fact":"Acetylsalicylic acid. A flat ring with two groups attached, used for pain and fever.","formula":"C9H8O4","mass":180.16,"atoms":[["C",3.404,0.554,-0.041],["C",2.044,0.139,0.435],["O",1.689,0.144,1.607],["O",1.288,-0.266,-0.659],["C",-0.028,-0.585,-0.315],["C",-0.328,-1.942,-0.163],["C",-1.629,-2.33,0.152],["C",-2.626,-1.367,0.303],["C",-2.327,-0.011,0.132],["C",-1.022,0.397,-0.187],["C",-0.703,1.833,-0.399],["O",0.361,2.305,-0.755],["O",-1.756,2.637,-0.155],["H",3.924,-0.305,-0.47],["H",3.984,0.93,0.807],["H",3.311,1.356,-0.777],["H",0.449,-2.692,-0.281],["H",-1.866,-3.384,0.282],["H",-3.641,-1.67,0.551],["H",-3.124,0.719,0.247],["H",-1.404,3.538,-0.315]],"bonds":[[0,1,1.0],[1,2,2.0],[1,3,1.0],[3,4,1.0],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1.5],[8,9,1.5],[9,10,1.0],[10,11,2.0],[10,12,1.0],[9,4,1.5],[0,13,1.0],[0,14,1.0],[0,15,1.0],[5,16,1.0],[6,17,1.0],[7,18,1.0],[8,19,1.0],[12,20,1.0]]},
+  "paracetamol": {"name":"PARACETAMOL","group":"MEDICINE","fact":"Also called acetaminophen. A common pain and fever medicine.","formula":"C8H9NO2","mass":151.17,"atoms":[["C",3.634,-0.78,0.078],["C",2.189,-0.985,-0.304],["O",1.86,-1.918,-1.028],["N",1.366,-0.009,0.228],["C",-0.031,0.114,0.075],["C",-0.65,1.203,0.706],["C",-2.031,1.399,0.607],["C",-2.796,0.501,-0.127],["C",-2.2,-0.583,-0.757],["C",-0.819,-0.777,-0.657],["O",-4.144,0.65,-0.253],["H",3.719,-0.426,1.11],["H",4.089,-0.054,-0.6],["H",4.168,-1.732,0.002],["H",1.813,0.706,0.786],["H",-0.067,1.915,1.284],["H",-2.485,2.25,1.105],["H",-2.806,-1.281,-1.329],["H",-0.392,-1.637,-1.163],["H",-4.418,1.443,0.235]],"bonds":[[0,1,1.0],[1,2,2.0],[1,3,1.0],[3,4,1.0],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1.5],[8,9,1.5],[7,10,1.0],[9,4,1.5],[0,11,1.0],[0,12,1.0],[0,13,1.0],[3,14,1.0],[5,15,1.0],[6,16,1.0],[8,17,1.0],[9,18,1.0],[10,19,1.0]]},
+  "ibuprofen": {"name":"IBUPROFEN","group":"MEDICINE","fact":"A pain and anti-inflammatory medicine.","formula":"C13H18O2","mass":206.29,"atoms":[["C",-4.546,1.015,-0.297],["C",-3.131,0.646,0.156],["C",-3.205,-0.339,1.326],["C",-2.336,0.072,-1.033],["C",-0.867,-0.124,-0.747],["C",-0.34,-1.408,-0.572],["C",1.019,-1.588,-0.301],["C",1.883,-0.488,-0.203],["C",1.35,0.798,-0.373],["C",-0.009,0.977,-0.644],["C",3.354,-0.704,0.101],["C",4.271,-0.101,-0.967],["C",3.711,-0.237,1.501],["O",3.616,-0.903,2.522],["O",4.122,1.045,1.577],["H",-5.09,0.136,-0.66],["H",-4.516,1.753,-1.105],["H",-5.119,1.449,0.53],["H",-2.646,1.563,0.513],["H",-3.812,0.071,2.14],["H",-3.653,-1.29,1.017],["H",-2.211,-0.547,1.734],["H",-2.42,0.747,-1.896],["H",-2.783,-0.877,-1.359],["H",-0.985,-2.281,-0.64],["H",1.396,-2.6,-0.162],["H",1.986,1.676,-0.29],["H",-0.395,1.986,-0.773],["H",3.564,-1.783,0.096],["H",4.163,0.986,-1.047],["H",5.321,-0.307,-0.733],["H",4.052,-0.528,-1.952],["H",4.256,1.186,2.538]],"bonds":[[0,1,1.0],[1,2,1.0],[1,3,1.0],[3,4,1.0],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1.5],[8,9,1.5],[7,10,1.0],[10,11,1.0],[10,12,1.0],[12,13,2.0],[12,14,1.0],[9,4,1.5],[0,15,1.0],[0,16,1.0],[0,17,1.0],[1,18,1.0],[2,19,1.0],[2,20,1.0],[2,21,1.0],[3,22,1.0],[3,23,1.0],[5,24,1.0],[6,25,1.0],[8,26,1.0],[9,27,1.0],[10,28,1.0],[11,29,1.0],[11,30,1.0],[11,31,1.0],[14,32,1.0]]},
+  "dopamine": {"name":"DOPAMINE","group":"BRAIN","fact":"A chemical messenger in the brain, linked to movement, motivation and reward.","formula":"C8H11NO2","mass":153.18,"atoms":[["C",-0.573,0.016,-1.355],["C",-1.923,0.33,-1.171],["C",-2.502,0.129,0.076],["C",-1.745,-0.378,1.128],["C",-0.403,-0.689,0.955],["C",0.198,-0.498,-0.297],["C",1.656,-0.834,-0.505],["C",2.588,0.386,-0.504],["N",2.717,1.006,0.813],["O",-2.323,-0.573,2.35],["O",-3.817,0.416,0.317],["H",-0.12,0.175,-2.332],["H",-2.495,0.726,-2.004],["H",0.168,-1.072,1.795],["H",1.753,-1.354,-1.467],["H",1.984,-1.559,0.251],["H",2.238,1.138,-1.219],["H",3.584,0.065,-0.831],["H",3.416,1.746,0.778],["H",3.046,0.322,1.492],["H",-3.247,-0.275,2.229],["H",-4.199,0.776,-0.501]],"bonds":[[0,1,1.5],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,6,1.0],[6,7,1.0],[7,8,1.0],[3,9,1.0],[2,10,1.0],[5,0,1.5],[0,11,1.0],[1,12,1.0],[4,13,1.0],[6,14,1.0],[6,15,1.0],[7,16,1.0],[7,17,1.0],[8,18,1.0],[8,19,1.0],[9,20,1.0],[10,21,1.0]]},
+  "serotonin": {"name":"SEROTONIN","group":"BRAIN","fact":"A chemical messenger found in the brain and the gut.","formula":"C10H12N2O","mass":176.22,"atoms":[["C",-3.096,0.906,0.758],["C",-2.854,-0.464,0.906],["C",-1.617,-0.957,0.471],["C",-0.635,-0.143,-0.096],["C",-0.902,1.234,-0.235],["C",-2.131,1.734,0.196],["O",-2.351,3.073,0.045],["C",0.485,-0.978,-0.415],["C",0.145,-2.263,-0.036],["N",-1.116,-2.238,0.492],["C",1.777,-0.548,-1.038],["C",2.754,0.026,-0.005],["N",4.005,0.461,-0.63],["H",-4.049,1.306,1.09],["H",-3.602,-1.117,1.343],["H",-0.167,1.902,-0.672],["H",-3.241,3.278,0.374],["H",0.698,-3.191,-0.101],["H",-1.614,-3.042,0.848],["H",1.57,0.2,-1.814],["H",2.238,-1.404,-1.547],["H",2.302,0.878,0.517],["H",2.984,-0.731,0.753],["H",3.808,1.213,-1.29],["H",4.608,0.865,0.086]],"bonds":[[0,1,1.5],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,6,1.0],[3,7,1.5],[7,8,1.5],[8,9,1.5],[7,10,1.0],[10,11,1.0],[11,12,1.0],[5,0,1.5],[9,2,1.5],[0,13,1.0],[1,14,1.0],[4,15,1.0],[6,16,1.0],[8,17,1.0],[9,18,1.0],[10,19,1.0],[10,20,1.0],[11,21,1.0],[11,22,1.0],[12,23,1.0],[12,24,1.0]]},
+  "glycine": {"name":"GLYCINE","group":"BRAIN","fact":"The simplest amino acid, one of the building blocks of proteins. Shown in its neutral form.","formula":"C2H5NO2","mass":75.07,"atoms":[["N",-0.629,0.003,-1.333],["C",-0.48,-0.62,-0.007],["C",0.74,-0.081,0.728],["O",1.428,-0.694,1.53],["O",0.981,1.227,0.483],["H",-1.576,-0.152,-1.671],["H",-0.519,1.014,-1.217],["H",-1.362,-0.415,0.607],["H",-0.366,-1.7,-0.134],["H",1.783,1.416,1.013]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,2.0],[2,4,1.0],[0,5,1.0],[0,6,1.0],[1,7,1.0],[1,8,1.0],[4,9,1.0]]},
+  "benzene": {"name":"BENZENE","group":"HYDRO","fact":"A flat ring of six carbons, each with one hydrogen. The electrons in the ring are shared all the way round, which makes it very stable.","formula":"C6H6","mass":78.11,"atoms":[["C",-0.797,1.144,0.033],["C",-1.389,-0.116,-0.058],["C",-0.591,-1.26,-0.091],["C",0.797,-1.144,-0.033],["C",1.389,0.116,0.058],["C",0.591,1.26,0.091],["H",-1.419,2.035,0.059],["H",-2.471,-0.206,-0.103],["H",-1.052,-2.242,-0.162],["H",1.419,-2.035,-0.059],["H",2.471,0.206,0.103],["H",1.052,2.242,0.162]],"bonds":[[0,1,1.5],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,0,1.5],[0,6,1.0],[1,7,1.0],[2,8,1.0],[3,9,1.0],[4,10,1.0],[5,11,1.0]]},
+  "sulfuric-acid": {"name":"SULFURIC ACID","group":"SPECIAL","fact":"A strong acid made in huge amounts for industry. Sulfur sits in the middle with four oxygens around it.","formula":"H2SO4","mass":98.08,"atoms":[["O",-0.725,1.113,0.297],["S",-0.246,-0.382,-0.036],["O",-0.803,-0.711,-1.323],["O",-0.421,-1.188,1.145],["O",1.335,-0.168,-0.208],["H",-0.873,1.566,-0.559],["H",1.734,-0.231,0.684]],"bonds":[[0,1,1.0],[1,2,2.0],[1,3,2.0],[1,4,1.0],[0,5,1.0],[4,6,1.0]]},
+  "ethane": {"name":"ETHANE","group":"HYDRO","fact":"Two carbons joined by a single bond, each carrying three hydrogens. The two ends can spin freely around the bond between them.","formula":"C2H6","mass":30.07,"atoms":[["C",-0.749,0.104,-0.013],["C",0.749,-0.104,0.013],["H",-1.217,-0.564,-0.742],["H",-0.988,1.136,-0.288],["H",-1.183,-0.1,0.97],["H",0.988,-1.136,0.288],["H",1.217,0.564,0.742],["H",1.183,0.1,-0.97]],"bonds":[[0,1,1.0],[0,2,1.0],[0,3,1.0],[0,4,1.0],[1,5,1.0],[1,6,1.0],[1,7,1.0]]},
+  "ethene": {"name":"ETHENE (ETHYLENE)","group":"HYDRO","fact":"Two carbons joined by a double bond, which holds all six atoms in one flat plane. Fruit gives it off as it ripens, and it is the starting material for polyethylene plastic.","formula":"C2H4","mass":28.05,"atoms":[["C",-0.667,-0.04,-0.005],["C",0.667,0.04,0.005],["H",-1.281,0.844,0.137],["H",-1.17,-0.99,-0.154],["H",1.281,-0.844,-0.137],["H",1.17,0.99,0.154]],"bonds":[[0,1,2.0],[0,2,1.0],[0,3,1.0],[1,4,1.0],[1,5,1.0]]},
+  "ethyne": {"name":"ETHYNE (ACETYLENE)","group":"HYDRO","fact":"A triple bond between the two carbons makes it perfectly straight. It burns so hot with oxygen that it is used in welding torches.","formula":"C2H2","mass":26.04,"atoms":[["C",-0.561,0.08,-0.197],["C",0.561,-0.08,0.197],["H",-1.558,0.223,-0.546],["H",1.558,-0.223,0.546]],"bonds":[[0,1,3.0],[0,2,1.0],[1,3,1.0]]},
+  "propane": {"name":"PROPANE","group":"HYDRO","fact":"Three carbons in a zigzag chain. Sold in cylinders as LPG for cooking and heating.","formula":"C3H8","mass":44.1,"atoms":[["C",1.126,0.517,-0.318],["C",0.131,-0.603,-0.059],["C",-1.225,-0.062,0.362],["H",2.093,0.103,-0.62],["H",0.774,1.177,-1.117],["H",1.28,1.12,0.583],["H",0.52,-1.263,0.724],["H",0.017,-1.206,-0.967],["H",-1.922,-0.886,0.542],["H",-1.144,0.523,1.284],["H",-1.65,0.58,-0.415]],"bonds":[[0,1,1.0],[1,2,1.0],[0,3,1.0],[0,4,1.0],[0,5,1.0],[1,6,1.0],[1,7,1.0],[2,8,1.0],[2,9,1.0],[2,10,1.0]]},
+  "butane": {"name":"BUTANE","group":"HYDRO","fact":"Four carbons in a zigzag chain. The fuel in lighters and camping stoves.","formula":"C4H10","mass":58.12,"atoms":[["C",1.865,-0.371,0.361],["C",0.437,0.08,0.621],["C",-0.437,-0.08,-0.621],["C",-1.865,0.371,-0.361],["H",2.323,0.219,-0.44],["H",2.472,-0.247,1.263],["H",1.896,-1.426,0.072],["H",0.443,1.13,0.939],["H",0.02,-0.506,1.448],["H",-0.443,-1.13,-0.939],["H",-0.02,0.506,-1.448],["H",-1.896,1.426,-0.072],["H",-2.472,0.247,-1.263],["H",-2.323,-0.219,0.44]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[0,4,1.0],[0,5,1.0],[0,6,1.0],[1,7,1.0],[1,8,1.0],[2,9,1.0],[2,10,1.0],[3,11,1.0],[3,12,1.0],[3,13,1.0]]},
+  "isobutane": {"name":"ISOBUTANE","group":"HYDRO","fact":"The same atoms as butane (C4H10) but branched, with three carbons around a central one. Same formula, different shape, so it is a different molecule: an isomer.","formula":"C4H10","mass":58.12,"atoms":[["C",-0.036,1.365,-0.49],["C",0.029,0.12,0.391],["C",1.262,-0.714,0.052],["C",-1.241,-0.713,0.239],["H",0.861,1.98,-0.362],["H",-0.116,1.1,-1.55],["H",-0.903,1.981,-0.23],["H",0.108,0.442,1.437],["H",2.178,-0.128,0.188],["H",1.234,-1.062,-0.987],["H",1.328,-1.593,0.702],["H",-1.21,-1.592,0.892],["H",-2.125,-0.126,0.51],["H",-1.369,-1.061,-0.792]],"bonds":[[0,1,1.0],[1,2,1.0],[1,3,1.0],[0,4,1.0],[0,5,1.0],[0,6,1.0],[1,7,1.0],[2,8,1.0],[2,9,1.0],[2,10,1.0],[3,11,1.0],[3,12,1.0],[3,13,1.0]]},
+  "pentane": {"name":"PENTANE","group":"HYDRO","fact":"Five carbons in a chain. A runny liquid at room temperature that boils at about 36 °C.","formula":"C5H12","mass":72.15,"atoms":[["C",2.341,0.506,0.282],["C",0.965,-0.114,0.475],["C",0.083,0.093,-0.757],["C",-1.275,-0.604,-0.654],["C",-2.168,-0.034,0.437],["H",2.859,0.054,-0.569],["H",2.955,0.351,1.175],["H",2.264,1.584,0.106],["H",1.079,-1.185,0.677],["H",0.498,0.337,1.357],["H",-0.066,1.166,-0.931],["H",0.603,-0.3,-1.64],["H",-1.792,-0.5,-1.616],["H",-1.133,-1.677,-0.485],["H",-3.156,-0.505,0.398],["H",-1.754,-0.218,1.433],["H",-2.303,1.045,0.312]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[0,5,1.0],[0,6,1.0],[0,7,1.0],[1,8,1.0],[1,9,1.0],[2,10,1.0],[2,11,1.0],[3,12,1.0],[3,13,1.0],[4,14,1.0],[4,15,1.0],[4,16,1.0]]},
+  "octane": {"name":"OCTANE","group":"HYDRO","fact":"Eight carbons in a chain, a main part of petrol. Petrol octane ratings are measured against a branched relative of it called isooctane.","formula":"C8H18","mass":114.23,"atoms":[["C",-4.194,0.838,0.037],["C",-3.085,-0.193,-0.103],["C",-1.704,0.461,-0.065],["C",-0.592,-0.58,-0.206],["C",0.791,0.075,-0.169],["C",1.902,-0.968,-0.306],["C",3.302,-0.357,-0.381],["C",3.727,0.348,0.898],["H",-4.112,1.376,0.986],["H",-5.172,0.348,0.008],["H",-4.155,1.568,-0.778],["H",-3.215,-0.736,-1.046],["H",-3.172,-0.926,0.708],["H",-1.624,1.196,-0.875],["H",-1.581,1.006,0.879],["H",-0.716,-1.124,-1.15],["H",-0.672,-1.314,0.605],["H",0.903,0.622,0.774],["H",0.872,0.808,-0.981],["H",1.734,-1.552,-1.22],["H",1.853,-1.673,0.532],["H",4.02,-1.159,-0.591],["H",3.359,0.346,-1.221],["H",3.649,-0.321,1.76],["H",4.768,0.677,0.817],["H",3.114,1.234,1.09]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[4,5,1.0],[5,6,1.0],[6,7,1.0],[0,8,1.0],[0,9,1.0],[0,10,1.0],[1,11,1.0],[1,12,1.0],[2,13,1.0],[2,14,1.0],[3,15,1.0],[3,16,1.0],[4,17,1.0],[4,18,1.0],[5,19,1.0],[5,20,1.0],[6,21,1.0],[6,22,1.0],[7,23,1.0],[7,24,1.0],[7,25,1.0]]},
+  "cyclohexane": {"name":"CYCLOHEXANE","group":"HYDRO","fact":"Six carbons in a ring, bent into a chair shape instead of lying flat, so every bond angle stays close to 109.5°.","formula":"C6H12","mass":84.16,"atoms":[["C",-0.677,1.127,-0.669],["C",0.751,1.261,-0.148],["C",1.468,-0.086,-0.119],["C",0.677,-1.127,0.669],["C",-0.751,-1.261,0.148],["C",-1.468,0.086,0.119],["H",-0.654,0.843,-1.728],["H",-1.184,2.097,-0.61],["H",1.31,1.962,-0.778],["H",0.732,1.686,0.863],["H",1.617,-0.442,-1.146],["H",2.463,0.035,0.325],["H",1.184,-2.097,0.61],["H",0.654,-0.843,1.728],["H",-1.31,-1.962,0.778],["H",-0.732,-1.686,-0.863],["H",-1.617,0.442,1.146],["H",-2.463,-0.035,-0.325]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[4,5,1.0],[5,0,1.0],[0,6,1.0],[0,7,1.0],[1,8,1.0],[1,9,1.0],[2,10,1.0],[2,11,1.0],[3,12,1.0],[3,13,1.0],[4,14,1.0],[4,15,1.0],[5,16,1.0],[5,17,1.0]]},
+  "toluene": {"name":"TOLUENE","group":"HYDRO","fact":"Benzene with one methyl group (CH3) attached. A solvent used in paints and glues, and found in petrol.","formula":"C7H8","mass":92.14,"atoms":[["C",-2.219,-0.099,-0.003],["C",-0.721,-0.028,0.024],["C",0.041,-1.191,0.191],["C",1.435,-1.13,0.184],["C",2.08,0.092,-0.0],["C",1.33,1.253,-0.183],["C",-0.065,1.192,-0.176],["H",-2.661,0.832,0.369],["H",-2.583,-0.909,0.637],["H",-2.567,-0.272,-1.026],["H",-0.448,-2.153,0.329],["H",2.019,-2.036,0.32],["H",3.165,0.139,-0.007],["H",1.831,2.205,-0.333],["H",-0.637,2.105,-0.327]],"bonds":[[0,1,1.0],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,6,1.5],[6,1,1.5],[0,7,1.0],[0,8,1.0],[0,9,1.0],[2,10,1.0],[3,11,1.0],[4,12,1.0],[5,13,1.0],[6,14,1.0]]},
+  "naphthalene": {"name":"NAPHTHALENE","group":"HYDRO","fact":"Two benzene rings sharing an edge. The smell of mothballs.","formula":"C10H8","mass":128.17,"atoms":[["C",2.278,1.104,-0.046],["C",2.517,-0.264,0.043],["C",1.447,-1.159,0.088],["C",0.122,-0.695,0.045],["C",-0.967,-1.581,0.09],["C",-2.278,-1.104,0.046],["C",-2.517,0.264,-0.043],["C",-1.447,1.159,-0.088],["C",-0.122,0.695,-0.045],["C",0.967,1.581,-0.09],["H",3.111,1.801,-0.081],["H",3.538,-0.637,0.077],["H",1.654,-2.224,0.158],["H",-0.8,-2.654,0.159],["H",-3.111,-1.801,0.081],["H",-3.538,0.637,-0.077],["H",-1.654,2.224,-0.158],["H",0.8,2.654,-0.159]],"bonds":[[0,1,1.5],[1,2,1.5],[2,3,1.5],[3,4,1.5],[4,5,1.5],[5,6,1.5],[6,7,1.5],[7,8,1.5],[8,9,1.5],[9,0,1.5],[8,3,1.5],[0,10,1.0],[1,11,1.0],[2,12,1.0],[4,13,1.0],[5,14,1.0],[6,15,1.0],[7,16,1.0],[9,17,1.0]]},
+  "adamantane": {"name":"ADAMANTANE","group":"HYDRO","fact":"Ten carbons in a cage shaped like a tiny piece of diamond. Very stable and very symmetrical.","formula":"C10H16","mass":136.24,"atoms":[["C",-1.667,-0.4,-0.455],["C",-1.238,0.877,0.289],["C",-0.556,0.486,1.612],["C",0.679,-0.388,1.332],["C",0.239,-1.658,0.582],["C",-0.438,-1.279,-0.747],["C",0.556,-0.486,-1.612],["C",0.998,0.791,-0.875],["C",-0.239,1.658,-0.582],["C",1.667,0.4,0.455],["H",-2.392,-0.96,0.149],["H",-2.17,-0.136,-1.393],["H",-2.117,1.499,0.495],["H",-0.26,1.388,2.162],["H",-1.263,-0.058,2.251],["H",1.16,-0.664,2.277],["H",1.109,-2.299,0.39],["H",-0.453,-2.239,1.203],["H",-0.749,-2.187,-1.276],["H",0.092,-0.223,-2.571],["H",1.431,-1.106,-1.842],["H",1.705,1.352,-1.495],["H",0.062,2.58,-0.07],["H",-0.718,1.958,-1.523],["H",2.561,-0.205,0.26],["H",2.001,1.301,0.984]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[4,5,1.0],[5,6,1.0],[6,7,1.0],[7,8,1.0],[7,9,1.0],[5,0,1.0],[8,1,1.0],[9,3,1.0],[0,10,1.0],[0,11,1.0],[1,12,1.0],[2,13,1.0],[2,14,1.0],[3,15,1.0],[4,16,1.0],[4,17,1.0],[5,18,1.0],[6,19,1.0],[6,20,1.0],[7,21,1.0],[8,22,1.0],[8,23,1.0],[9,24,1.0],[9,25,1.0]]},
+  "cubane": {"name":"CUBANE","group":"HYDRO","fact":"Eight carbons at the corners of a cube. The 90° angles are far from the usual 109.5°, so it is strained, yet it is surprisingly stable.","formula":"C8H8","mass":104.15,"atoms":[["C",-0.744,0.904,-0.631],["C",-1.139,0.178,0.663],["C",0.266,0.427,1.231],["C",0.661,1.152,-0.063],["C",1.139,-0.178,-0.663],["C",-0.266,-0.427,-1.231],["C",-0.661,-1.152,0.063],["C",0.744,-0.904,0.631],["H",-1.349,1.639,-1.145],["H",-2.065,0.323,1.203],["H",0.483,0.774,2.233],["H",1.199,2.09,-0.115],["H",2.065,-0.323,-1.203],["H",-0.483,-0.774,-2.233],["H",-1.199,-2.09,0.115],["H",1.349,-1.639,1.145]],"bonds":[[0,1,1.0],[1,2,1.0],[2,3,1.0],[3,4,1.0],[4,5,1.0],[5,6,1.0],[6,7,1.0],[3,0,1.0],[5,0,1.0],[6,1,1.0],[7,2,1.0],[7,4,1.0],[0,8,1.0],[1,9,1.0],[2,10,1.0],[3,11,1.0],[4,12,1.0],[5,13,1.0],[6,14,1.0],[7,15,1.0]]},
+  "c60": {"name":"BUCKMINSTERFULLERENE (C60)","group":"SPECIAL","fact":"Sixty carbon atoms in a hollow ball, like a football: 12 pentagons and 20 hexagons. Found in 1985. It is about 0.7 nanometres across.","formula":"C60","mass":720.66,"atoms":[["C",-3.471,0.0,-0.715],["C",-3.471,0.0,0.715],["C",-3.029,-1.157,-1.43],["C",-3.029,-1.157,1.43],["C",-3.029,1.157,-1.43],["C",-3.029,1.157,1.43],["C",-2.587,-2.314,-0.715],["C",-2.587,-2.314,0.715],["C",-2.587,2.314,-0.715],["C",-2.587,2.314,0.715],["C",-2.314,-0.715,-2.587],["C",-2.314,-0.715,2.587],["C",-2.314,0.715,-2.587],["C",-2.314,0.715,2.587],["C",-1.43,-3.029,-1.157],["C",-1.43,-3.029,1.157],["C",-1.43,3.029,-1.157],["C",-1.43,3.029,1.157],["C",-1.157,-1.43,-3.029],["C",-1.157,-1.43,3.029],["C",-1.157,1.43,-3.029],["C",-1.157,1.43,3.029],["C",-0.715,-3.471,0.0],["C",-0.715,-2.587,-2.314],["C",-0.715,-2.587,2.314],["C",-0.715,2.587,-2.314],["C",-0.715,2.587,2.314],["C",-0.715,3.471,0.0],["C",0.0,-0.715,-3.471],["C",0.0,-0.715,3.471],["C",0.0,0.715,-3.471],["C",0.0,0.715,3.471],["C",0.715,-3.471,0.0],["C",0.715,-2.587,-2.314],["C",0.715,-2.587,2.314],["C",0.715,2.587,-2.314],["C",0.715,2.587,2.314],["C",0.715,3.471,0.0],["C",1.157,-1.43,-3.029],["C",1.157,-1.43,3.029],["C",1.157,1.43,-3.029],["C",1.157,1.43,3.029],["C",1.43,-3.029,-1.157],["C",1.43,-3.029,1.157],["C",1.43,3.029,-1.157],["C",1.43,3.029,1.157],["C",2.314,-0.715,-2.587],["C",2.314,-0.715,2.587],["C",2.314,0.715,-2.587],["C",2.314,0.715,2.587],["C",2.587,-2.314,-0.715],["C",2.587,-2.314,0.715],["C",2.587,2.314,-0.715],["C",2.587,2.314,0.715],["C",3.029,-1.157,-1.43],["C",3.029,-1.157,1.43],["C",3.029,1.157,-1.43],["C",3.029,1.157,1.43],["C",3.471,0.0,-0.715],["C",3.471,0.0,0.715]],"bonds":[[0,1,1],[0,2,1],[0,4,1],[1,3,1],[1,5,1],[2,6,1],[2,10,1],[3,7,1],[3,11,1],[4,8,1],[4,12,1],[5,9,1],[5,13,1],[6,7,1],[6,14,1],[7,15,1],[8,9,1],[8,16,1],[9,17,1],[10,12,1],[10,18,1],[11,13,1],[11,19,1],[12,20,1],[13,21,1],[14,22,1],[14,23,1],[15,22,1],[15,24,1],[16,25,1],[16,27,1],[17,26,1],[17,27,1],[18,23,1],[18,28,1],[19,24,1],[19,29,1],[20,25,1],[20,30,1],[21,26,1],[21,31,1],[22,32,1],[23,33,1],[24,34,1],[25,35,1],[26,36,1],[27,37,1],[28,30,1],[28,38,1],[29,31,1],[29,39,1],[30,40,1],[31,41,1],[32,42,1],[32,43,1],[33,38,1],[33,42,1],[34,39,1],[34,43,1],[35,40,1],[35,44,1],[36,41,1],[36,45,1],[37,44,1],[37,45,1],[38,46,1],[39,47,1],[40,48,1],[41,49,1],[42,50,1],[43,51,1],[44,52,1],[45,53,1],[46,48,1],[46,54,1],[47,49,1],[47,55,1],[48,56,1],[49,57,1],[50,51,1],[50,54,1],[51,55,1],[52,53,1],[52,56,1],[53,57,1],[54,58,1],[55,59,1],[56,58,1],[57,59,1],[58,59,1]]},
+  "diamond": {"name":"DIAMOND","group":"SPECIAL","fact":"Every carbon is joined to four others in a tetrahedron, and the pattern repeats in all directions. This block is a few cells of the crystal. The same element as pencil lead, joined differently.","formula":"C (crystal)","mass":12.011,"atoms":[["C",-3.567,-3.567,-3.567],["C",-2.675,-2.675,-2.675],["C",-3.567,-1.784,-1.784],["C",-2.675,-0.892,-0.892],["C",-1.784,-3.567,-1.784],["C",-0.892,-2.675,-0.892],["C",-1.784,-1.784,-3.567],["C",-0.892,-0.892,-2.675],["C",-3.567,-3.567,-0.0],["C",-2.675,-2.675,0.892],["C",-3.567,-1.784,1.783],["C",-2.675,-0.892,2.675],["C",-1.784,-3.567,1.783],["C",-0.892,-2.675,2.675],["C",-1.784,-1.784,-0.0],["C",-0.892,-0.892,0.892],["C",-3.567,-3.567,3.567],["C",-1.784,-1.784,3.567],["C",-3.567,-0.0,-3.567],["C",-2.675,0.892,-2.675],["C",-3.567,1.783,-1.784],["C",-2.675,2.675,-0.892],["C",-1.784,-0.0,-1.784],["C",-0.892,0.892,-0.892],["C",-1.784,1.783,-3.567],["C",-0.892,2.675,-2.675],["C",-3.567,-0.0,-0.0],["C",-2.675,0.892,0.892],["C",-3.567,1.783,1.783],["C",-2.675,2.675,2.675],["C",-1.784,-0.0,1.783],["C",-0.892,0.892,2.675],["C",-1.784,1.783,-0.0],["C",-0.892,2.675,0.892],["C",-3.567,-0.0,3.567],["C",-1.784,1.783,3.567],["C",-3.567,3.567,-3.567],["C",-1.784,3.567,-1.784],["C",-3.567,3.567,-0.0],["C",-1.784,3.567,1.783],["C",-3.567,3.567,3.567],["C",-0.0,-3.567,-3.567],["C",0.892,-2.675,-2.675],["C",-0.0,-1.784,-1.784],["C",0.892,-0.892,-0.892],["C",1.783,-3.567,-1.784],["C",2.675,-2.675,-0.892],["C",1.783,-1.784,-3.567],["C",2.675,-0.892,-2.675],["C",-0.0,-3.567,-0.0],["C",0.892,-2.675,0.892],["C",-0.0,-1.784,1.783],["C",0.892,-0.892,2.675],["C",1.783,-3.567,1.783],["C",2.675,-2.675,2.675],["C",1.783,-1.784,-0.0],["C",2.675,-0.892,0.892],["C",-0.0,-3.567,3.567],["C",1.783,-1.784,3.567],["C",-0.0,-0.0,-3.567],["C",0.892,0.892,-2.675],["C",-0.0,1.783,-1.784],["C",0.892,2.675,-0.892],["C",1.783,-0.0,-1.784],["C",2.675,0.892,-0.892],["C",1.783,1.783,-3.567],["C",2.675,2.675,-2.675],["C",-0.0,-0.0,-0.0],["C",0.892,0.892,0.892],["C",-0.0,1.783,1.783],["C",0.892,2.675,2.675],["C",1.783,-0.0,1.783],["C",2.675,0.892,2.675],["C",1.783,1.783,-0.0],["C",2.675,2.675,0.892],["C",-0.0,-0.0,3.567],["C",1.783,1.783,3.567],["C",-0.0,3.567,-3.567],["C",1.783,3.567,-1.784],["C",-0.0,3.567,-0.0],["C",1.783,3.567,1.783],["C",-0.0,3.567,3.567],["C",3.567,-3.567,-3.567],["C",3.567,-1.784,-1.784],["C",3.567,-3.567,-0.0],["C",3.567,-1.784,1.783],["C",3.567,-3.567,3.567],["C",3.567,-0.0,-3.567],["C",3.567,1.783,-1.784],["C",3.567,-0.0,-0.0],["C",3.567,1.783,1.783],["C",3.567,-0.0,3.567],["C",3.567,3.567,-3.567],["C",3.567,3.567,-0.0],["C",3.567,3.567,3.567]],"bonds":[[0,1,1],[1,2,1],[1,4,1],[1,6,1],[2,3,1],[3,14,1],[3,22,1],[3,26,1],[4,5,1],[5,14,1],[5,43,1],[5,49,1],[6,7,1],[7,22,1],[7,43,1],[7,59,1],[8,9,1],[9,10,1],[9,12,1],[9,14,1],[10,11,1],[11,17,1],[11,30,1],[11,34,1],[12,13,1],[13,17,1],[13,51,1],[13,57,1],[14,15,1],[15,30,1],[15,51,1],[15,67,1],[18,19,1],[19,20,1],[19,22,1],[19,24,1],[20,21,1],[21,32,1],[21,37,1],[21,38,1],[22,23,1],[23,32,1],[23,61,1],[23,67,1],[24,25,1],[25,37,1],[25,61,1],[25,77,1],[26,27,1],[27,28,1],[27,30,1],[27,32,1],[28,29,1],[29,35,1],[29,39,1],[29,40,1],[30,31,1],[31,35,1],[31,69,1],[31,75,1],[32,33,1],[33,39,1],[33,69,1],[33,79,1],[41,42,1],[42,43,1],[42,45,1],[42,47,1],[43,44,1],[44,55,1],[44,63,1],[44,67,1],[45,46,1],[46,55,1],[46,83,1],[46,84,1],[47,48,1],[48,63,1],[48,83,1],[48,87,1],[49,50,1],[50,51,1],[50,53,1],[50,55,1],[51,52,1],[52,58,1],[52,71,1],[52,75,1],[53,54,1],[54,58,1],[54,85,1],[54,86,1],[55,56,1],[56,71,1],[56,85,1],[56,89,1],[59,60,1],[60,61,1],[60,63,1],[60,65,1],[61,62,1],[62,73,1],[62,78,1],[62,79,1],[63,64,1],[64,73,1],[64,88,1],[64,89,1],[65,66,1],[66,78,1],[66,88,1],[66,92,1],[67,68,1],[68,69,1],[68,71,1],[68,73,1],[69,70,1],[70,76,1],[70,80,1],[70,81,1],[71,72,1],[72,76,1],[72,90,1],[72,91,1],[73,74,1],[74,80,1],[74,90,1],[74,93,1]]},
+  "salt": {"name":"TABLE SALT (NaCl)","group":"SPECIAL","fact":"Sodium and chlorine are not joined in pairs. Ions of each kind alternate in a cube grid, and every sodium is surrounded by six chlorines. This block has 64 ions. The thin lines show the nearest neighbours.","formula":"NaCl (crystal)","mass":58.44,"atoms":[["Na",-4.23,-4.23,-4.23],["Cl",-4.23,-4.23,-1.41],["Na",-4.23,-4.23,1.41],["Cl",-4.23,-4.23,4.23],["Cl",-4.23,-1.41,-4.23],["Na",-4.23,-1.41,-1.41],["Cl",-4.23,-1.41,1.41],["Na",-4.23,-1.41,4.23],["Na",-4.23,1.41,-4.23],["Cl",-4.23,1.41,-1.41],["Na",-4.23,1.41,1.41],["Cl",-4.23,1.41,4.23],["Cl",-4.23,4.23,-4.23],["Na",-4.23,4.23,-1.41],["Cl",-4.23,4.23,1.41],["Na",-4.23,4.23,4.23],["Cl",-1.41,-4.23,-4.23],["Na",-1.41,-4.23,-1.41],["Cl",-1.41,-4.23,1.41],["Na",-1.41,-4.23,4.23],["Na",-1.41,-1.41,-4.23],["Cl",-1.41,-1.41,-1.41],["Na",-1.41,-1.41,1.41],["Cl",-1.41,-1.41,4.23],["Cl",-1.41,1.41,-4.23],["Na",-1.41,1.41,-1.41],["Cl",-1.41,1.41,1.41],["Na",-1.41,1.41,4.23],["Na",-1.41,4.23,-4.23],["Cl",-1.41,4.23,-1.41],["Na",-1.41,4.23,1.41],["Cl",-1.41,4.23,4.23],["Na",1.41,-4.23,-4.23],["Cl",1.41,-4.23,-1.41],["Na",1.41,-4.23,1.41],["Cl",1.41,-4.23,4.23],["Cl",1.41,-1.41,-4.23],["Na",1.41,-1.41,-1.41],["Cl",1.41,-1.41,1.41],["Na",1.41,-1.41,4.23],["Na",1.41,1.41,-4.23],["Cl",1.41,1.41,-1.41],["Na",1.41,1.41,1.41],["Cl",1.41,1.41,4.23],["Cl",1.41,4.23,-4.23],["Na",1.41,4.23,-1.41],["Cl",1.41,4.23,1.41],["Na",1.41,4.23,4.23],["Cl",4.23,-4.23,-4.23],["Na",4.23,-4.23,-1.41],["Cl",4.23,-4.23,1.41],["Na",4.23,-4.23,4.23],["Na",4.23,-1.41,-4.23],["Cl",4.23,-1.41,-1.41],["Na",4.23,-1.41,1.41],["Cl",4.23,-1.41,4.23],["Cl",4.23,1.41,-4.23],["Na",4.23,1.41,-1.41],["Cl",4.23,1.41,1.41],["Na",4.23,1.41,4.23],["Na",4.23,4.23,-4.23],["Cl",4.23,4.23,-1.41],["Na",4.23,4.23,1.41],["Cl",4.23,4.23,4.23]],"bonds":[[0,1,-2],[0,4,-2],[0,16,-2],[1,2,-2],[1,5,-2],[1,17,-2],[2,3,-2],[2,6,-2],[2,18,-2],[3,7,-2],[3,19,-2],[4,5,-2],[4,8,-2],[4,20,-2],[5,6,-2],[5,9,-2],[5,21,-2],[6,7,-2],[6,10,-2],[6,22,-2],[7,11,-2],[7,23,-2],[8,9,-2],[8,12,-2],[8,24,-2],[9,10,-2],[9,13,-2],[9,25,-2],[10,11,-2],[10,14,-2],[10,26,-2],[11,15,-2],[11,27,-2],[12,13,-2],[12,28,-2],[13,14,-2],[13,29,-2],[14,15,-2],[14,30,-2],[15,31,-2],[16,17,-2],[16,20,-2],[16,32,-2],[17,18,-2],[17,21,-2],[17,33,-2],[18,19,-2],[18,22,-2],[18,34,-2],[19,23,-2],[19,35,-2],[20,21,-2],[20,24,-2],[20,36,-2],[21,22,-2],[21,25,-2],[21,37,-2],[22,23,-2],[22,26,-2],[22,38,-2],[23,27,-2],[23,39,-2],[24,25,-2],[24,28,-2],[24,40,-2],[25,26,-2],[25,29,-2],[25,41,-2],[26,27,-2],[26,30,-2],[26,42,-2],[27,31,-2],[27,43,-2],[28,29,-2],[28,44,-2],[29,30,-2],[29,45,-2],[30,31,-2],[30,46,-2],[31,47,-2],[32,33,-2],[32,36,-2],[32,48,-2],[33,34,-2],[33,37,-2],[33,49,-2],[34,35,-2],[34,38,-2],[34,50,-2],[35,39,-2],[35,51,-2],[36,37,-2],[36,40,-2],[36,52,-2],[37,38,-2],[37,41,-2],[37,53,-2],[38,39,-2],[38,42,-2],[38,54,-2],[39,43,-2],[39,55,-2],[40,41,-2],[40,44,-2],[40,56,-2],[41,42,-2],[41,45,-2],[41,57,-2],[42,43,-2],[42,46,-2],[42,58,-2],[43,47,-2],[43,59,-2],[44,45,-2],[44,60,-2],[45,46,-2],[45,61,-2],[46,47,-2],[46,62,-2],[47,63,-2],[48,49,-2],[48,52,-2],[49,50,-2],[49,53,-2],[50,51,-2],[50,54,-2],[51,55,-2],[52,53,-2],[52,56,-2],[53,54,-2],[53,57,-2],[54,55,-2],[54,58,-2],[55,59,-2],[56,57,-2],[56,60,-2],[57,58,-2],[57,61,-2],[58,59,-2],[58,62,-2],[59,63,-2],[60,61,-2],[61,62,-2],[62,63,-2]]},
+  "dna": {"name":"DNA (SIMPLIFIED MODEL)","group":"SPECIAL","fact":"Twelve base pairs of the double helix, with the sequence CGCGAATTCGCG, a famous test piece for studying B-DNA. The two backbones of phosphate (orange) and sugar run round the outside, and the bases pair up in the middle: A with T by two hydrogen bonds, G with C by three. This is a simplified drawing, not every atom.","formula":"24 nucleotides","mass":null,"atoms":[["P",8.935,-1.077,-19.59,"PHOSPHATE"],["SUG",7.562,0.759,-18.09,"SUGAR (DEOXYRIBOSE)"],["P",-8.277,3.535,-17.59,"PHOSPHATE"],["SUG",-6.17,4.438,-19.09,"SUGAR (DEOXYRIBOSE)"],["C",4.541,1.568,-18.31,"CYTOSINE"],["C",2.069,2.231,-18.49,"CYTOSINE"],["G",-0.677,2.966,-18.69,"GUANINE"],["G",-3.149,3.629,-18.87,"GUANINE"],["P",7.862,4.38,-16.21,"PHOSPHATE"],["SUG",5.672,5.059,-14.71,"SUGAR (DEOXYRIBOSE)"],["P",-8.774,-2.005,-14.21,"PHOSPHATE"],["SUG",-7.6,-0.036,-15.71,"SUGAR (DEOXYRIBOSE)"],["G",2.752,3.938,-14.93,"GUANINE"],["G",0.363,3.021,-15.11,"GUANINE"],["C",-2.291,2.002,-15.31,"CYTOSINE"],["C",-4.68,1.085,-15.49,"CYTOSINE"],["P",3.786,8.165,-12.83,"PHOSPHATE"],["SUG",1.615,7.426,-11.33,"SUGAR (DEOXYRIBOSE)"],["P",-5.919,-6.78,-10.83,"PHOSPHATE"],["SUG",-6.127,-4.496,-12.33,"SUGAR (DEOXYRIBOSE)"],["C",-0.088,4.803,-11.55,"CYTOSINE"],["C",-1.482,2.657,-11.73,"CYTOSINE"],["G",-3.03,0.273,-11.93,"GUANINE"],["G",-4.424,-1.873,-12.11,"GUANINE"],["P",-1.736,8.831,-9.45,"PHOSPHATE"],["SUG",-3.058,6.957,-7.95,"SUGAR (DEOXYRIBOSE)"],["P",-0.804,-8.964,-7.45,"PHOSPHATE"],["SUG",-2.314,-7.239,-8.95,"SUGAR (DEOXYRIBOSE)"],["G",-2.894,3.834,-8.17,"GUANINE"],["G",-2.76,1.279,-8.35,"GUANINE"],["C",-2.612,-1.561,-8.55,"CYTOSINE"],["C",-2.478,-4.116,-8.73,"CYTOSINE"],["P",-6.596,6.124,-6.07,"PHOSPHATE"],["SUG",-6.564,3.831,-4.57,"SUGAR (DEOXYRIBOSE)"],["P",4.619,-7.725,-4.07,"PHOSPHATE"],["SUG",2.383,-7.217,-5.57,"SUGAR (DEOXYRIBOSE)"],["A",-4.596,1.4,-4.79,"ADENINE"],["A",-2.985,-0.588,-4.97,"ADENINE"],["T",-1.196,-2.798,-5.17,"THYMINE"],["T",0.415,-4.786,-5.35,"THYMINE"],["P",-8.935,1.077,-2.69,"PHOSPHATE"],["SUG",-7.562,-0.759,-1.19,"SUGAR (DEOXYRIBOSE)"],["P",8.277,-3.535,-0.69,"PHOSPHATE"],["SUG",6.17,-4.438,-2.19,"SUGAR (DEOXYRIBOSE)"],["A",-4.541,-1.568,-1.41,"ADENINE"],["A",-2.069,-2.231,-1.59,"ADENINE"],["T",0.677,-2.966,-1.79,"THYMINE"],["T",3.149,-3.629,-1.97,"THYMINE"],["P",-7.862,-4.38,0.69,"PHOSPHATE"],["SUG",-5.672,-5.059,2.19,"SUGAR (DEOXYRIBOSE)"],["P",8.774,2.005,2.69,"PHOSPHATE"],["SUG",7.6,0.036,1.19,"SUGAR (DEOXYRIBOSE)"],["T",-2.752,-3.938,1.97,"THYMINE"],["T",-0.363,-3.021,1.79,"THYMINE"],["A",2.291,-2.002,1.59,"ADENINE"],["A",4.68,-1.085,1.41,"ADENINE"],["P",-3.786,-8.165,4.07,"PHOSPHATE"],["SUG",-1.615,-7.426,5.57,"SUGAR (DEOXYRIBOSE)"],["P",5.919,6.78,6.07,"PHOSPHATE"],["SUG",6.127,4.496,4.57,"SUGAR (DEOXYRIBOSE)"],["T",0.088,-4.803,5.35,"THYMINE"],["T",1.482,-2.657,5.17,"THYMINE"],["A",3.03,-0.273,4.97,"ADENINE"],["A",4.424,1.873,4.79,"ADENINE"],["P",1.736,-8.831,7.45,"PHOSPHATE"],["SUG",3.058,-6.957,8.95,"SUGAR (DEOXYRIBOSE)"],["P",0.804,8.964,9.45,"PHOSPHATE"],["SUG",2.314,7.239,7.95,"SUGAR (DEOXYRIBOSE)"],["C",2.894,-3.834,8.73,"CYTOSINE"],["C",2.76,-1.279,8.55,"CYTOSINE"],["G",2.612,1.561,8.35,"GUANINE"],["G",2.478,4.116,8.17,"GUANINE"],["P",6.596,-6.124,10.83,"PHOSPHATE"],["SUG",6.564,-3.831,12.33,"SUGAR (DEOXYRIBOSE)"],["P",-4.619,7.725,12.83,"PHOSPHATE"],["SUG",-2.383,7.217,11.33,"SUGAR (DEOXYRIBOSE)"],["G",4.596,-1.4,12.11,"GUANINE"],["G",2.985,0.588,11.93,"GUANINE"],["C",1.196,2.798,11.73,"CYTOSINE"],["C",-0.415,4.786,11.55,"CYTOSINE"],["P",8.935,-1.077,14.21,"PHOSPHATE"],["SUG",7.562,0.759,15.71,"SUGAR (DEOXYRIBOSE)"],["P",-8.277,3.535,16.21,"PHOSPHATE"],["SUG",-6.17,4.438,14.71,"SUGAR (DEOXYRIBOSE)"],["C",4.541,1.568,15.49,"CYTOSINE"],["C",2.069,2.231,15.31,"CYTOSINE"],["G",-0.677,2.966,15.11,"GUANINE"],["G",-3.149,3.629,14.93,"GUANINE"],["P",7.862,4.38,17.59,"PHOSPHATE"],["SUG",5.672,5.059,19.09,"SUGAR (DEOXYRIBOSE)"],["P",-8.774,-2.005,19.59,"PHOSPHATE"],["SUG",-7.6,-0.036,18.09,"SUGAR (DEOXYRIBOSE)"],["G",2.752,3.938,18.87,"GUANINE"],["G",0.363,3.021,18.69,"GUANINE"],["C",-2.291,2.002,18.49,"CYTOSINE"],["C",-4.68,1.085,18.31,"CYTOSINE"]],"bonds":[[0,1,1],[1,4,1],[4,5,1],[2,3,1],[3,7,1],[7,6,1],[5,6,-3],[8,9,1],[9,12,1],[12,13,1],[10,11,1],[11,15,1],[15,14,1],[13,14,-3],[1,8,1],[3,10,1],[16,17,1],[17,20,1],[20,21,1],[18,19,1],[19,23,1],[23,22,1],[21,22,-3],[9,16,1],[11,18,1],[24,25,1],[25,28,1],[28,29,1],[26,27,1],[27,31,1],[31,30,1],[29,30,-3],[17,24,1],[19,26,1],[32,33,1],[33,36,1],[36,37,1],[34,35,1],[35,39,1],[39,38,1],[37,38,-1],[25,32,1],[27,34,1],[40,41,1],[41,44,1],[44,45,1],[42,43,1],[43,47,1],[47,46,1],[45,46,-1],[33,40,1],[35,42,1],[48,49,1],[49,52,1],[52,53,1],[50,51,1],[51,55,1],[55,54,1],[53,54,-1],[41,48,1],[43,50,1],[56,57,1],[57,60,1],[60,61,1],[58,59,1],[59,63,1],[63,62,1],[61,62,-1],[49,56,1],[51,58,1],[64,65,1],[65,68,1],[68,69,1],[66,67,1],[67,71,1],[71,70,1],[69,70,-3],[57,64,1],[59,66,1],[72,73,1],[73,76,1],[76,77,1],[74,75,1],[75,79,1],[79,78,1],[77,78,-3],[65,72,1],[67,74,1],[80,81,1],[81,84,1],[84,85,1],[82,83,1],[83,87,1],[87,86,1],[85,86,-3],[73,80,1],[75,82,1],[88,89,1],[89,92,1],[92,93,1],[90,91,1],[91,95,1],[95,94,1],[93,94,-3],[81,88,1],[83,90,1]]}
+};
+
+// ================================================================================================
+//  MOLECULE VIEWER 3D
+//  Every molecule is a list of atoms (element + position in ångströms) and a list of bonds
+//  (which two atoms, and how many bonds). Atoms become spheres, bonds become little cylinders.
+//  You rotate the whole group, so the lighting stays put and the shapes feel solid.
+// ================================================================================================
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- element data ----------
+// z = atomic number, mass in u, en = electronegativity (Pauling), vdw = van der Waals radius (Å),
+// cov = covalent radius (Å), col = usual chemistry colour. Your own periodic table sheet can replace
+// this block: keep the same field names and every molecule keeps working.
+const ELEMENTS = {
+  H:  {z: 1, name: 'HYDROGEN',   mass: 1.008,  en: 2.20, vdw: 1.20, cov: 0.31, col: '#ffffff'},
+  C:  {z: 6, name: 'CARBON',     mass: 12.011, en: 2.55, vdw: 1.70, cov: 0.76, col: '#909090'},
+  N:  {z: 7, name: 'NITROGEN',   mass: 14.007, en: 3.04, vdw: 1.55, cov: 0.71, col: '#3050f8'},
+  O:  {z: 8, name: 'OXYGEN',     mass: 15.999, en: 3.44, vdw: 1.52, cov: 0.66, col: '#ff0d0d'},
+  Na: {z: 11, name: 'SODIUM',    mass: 22.990, en: 0.93, vdw: 2.27, cov: 1.66, col: '#ab5cf2'},
+  P:  {z: 15, name: 'PHOSPHORUS', mass: 30.974, en: 2.19, vdw: 1.80, cov: 1.07, col: '#ff8000'},
+  S:  {z: 16, name: 'SULFUR',    mass: 32.06,  en: 2.58, vdw: 1.80, cov: 1.05, col: '#ffff30'},
+  Cl: {z: 17, name: 'CHLORINE',  mass: 35.45,  en: 3.16, vdw: 1.75, cov: 1.02, col: '#1ff01f'}
+};
+const ION_R = {Na: 1.02, Cl: 1.81};   // ionic radii (Å), used for the salt crystal
+
+// The DNA model is a simplified drawing, so its "atoms" are whole parts of the molecule.
+const PSEUDO = {
+  P:   {name: 'PHOSPHATE',          short: 'P', vdw: 1.1,  col: '#ff9a2e', note: 'Phosphate. These link the sugars into the two long backbones of the helix.'},
+  SUG: {name: 'SUGAR (DEOXYRIBOSE)', short: '',  vdw: 0.95, col: '#9aa4b2', note: 'Deoxyribose sugar. It joins each phosphate to a base.'},
+  A:   {name: 'ADENINE',            short: 'A', vdw: 0.9,  col: '#4caf50', note: 'Adenine. It pairs with thymine through 2 hydrogen bonds.'},
+  T:   {name: 'THYMINE',            short: 'T', vdw: 0.9,  col: '#ff5a4f', note: 'Thymine. It pairs with adenine through 2 hydrogen bonds.'},
+  G:   {name: 'GUANINE',            short: 'G', vdw: 0.9,  col: '#ffd23f', note: 'Guanine. It pairs with cytosine through 3 hydrogen bonds.'},
+  C:   {name: 'CYTOSINE',           short: 'C', vdw: 0.9,  col: '#3d8bff', note: 'Cytosine. It pairs with guanine through 3 hydrogen bonds.'}
+};
+
+const STYLES = [
+  ['BALL & STICK',  'Balls for atoms, sticks for bonds. Best for seeing the shape and what is joined to what.'],
+  ['SPACE-FILLING', 'Every atom drawn at its full size (van der Waals radius). Closest to how much room the molecule takes up.'],
+  ['STICKS',        'Only the bonds, with the atoms as rounded joints. Good for big molecules.'],
+  ['WIREFRAME',     'Thin lines. You can see right through the molecule.']
+];
+const COLMODES = [
+  ['ELEMENT', 'The usual chemistry colours: carbon grey, hydrogen white, oxygen red, nitrogen blue, sulfur yellow.'],
+  ['ELECTRONEG.', 'Red atoms pull on electrons hardest, blue ones the least, grey sit in between. It shows where a molecule is lopsided, like water.'],
+  ['ONE COLOUR', 'Every atom the same colour, so only the shape matters.']
+];
+const GROUPS = {SMALL: 'SMALL AND FAMOUS', HYDRO: 'HYDROCARBONS', EVERYDAY: 'EVERYDAY', MEDICINE: 'MEDICINE', BRAIN: 'THE BRAIN', SPECIAL: 'SPECIAL SHAPES'};
+
+// ---------- state ----------
+const S = {id: 'water', style: 0, col: 0, labels: null, showH: true, spin: true};
+let mol = null, P = [], nbr = [], bondSet = new Set(), R = 2, sel = [], dnaMode = false, ionic = false;
+let W = innerWidth, H = innerHeight, D = 8, Dt = 8, D0 = 8, hudHidden = false;
+let w = {x: 0, y: 0}, dragging = false, goalQ = null, dirty = true;
+
+// ---------- three.js ----------
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setClearColor(0x07080b, 1);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x07080b, 10, 30);
+const FOV = 38;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(-1.2, 1.6, 2); scene.add(key);
+const rim = new THREE.DirectionalLight(0x7fa8ff, 0.3); rim.position.set(2, -1, -1.5); scene.add(rim);
+const root = new THREE.Group(); scene.add(root);
+let molGroup = new THREE.Group(); root.add(molGroup);
+const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+const START_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.42, -0.62, 0));
+root.quaternion.copy(START_Q);
+
+const SPH_HI = new THREE.SphereGeometry(1, 30, 20), SPH_LO = new THREE.SphereGeometry(1, 18, 12);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), CYL_CAP = new THREE.CylinderGeometry(1, 1, 1, 10, 1, false);
+const matCache = {};
+function mat(hex, extra){
+  const k = hex + (extra ? JSON.stringify(extra) : '');
+  if(!matCache[k]) matCache[k] = new THREE.MeshPhongMaterial(Object.assign({color: new THREE.Color(hex), shininess: 55, specular: 0x2a2a2a}, extra || {}));
+  return matCache[k];
+}
+
+// ---------- element helpers ----------
+const elOf = sym => dnaMode ? PSEUDO[sym] : ELEMENTS[sym];
+function baseRadius(i){ const s = mol.atoms[i][0]; return dnaMode ? PSEUDO[s].vdw : (ionic ? ION_R[s] : ELEMENTS[s].vdw); }
+function atomRadius(i){
+  const b = baseRadius(i);
+  if(S.style === 1) return b;
+  if(S.style === 2) return dnaMode ? 0.32 : (ionic ? 0.45 : 0.15);
+  if(S.style === 3) return 0.07;
+  return b*(dnaMode ? 0.4 : ionic ? 0.42 : 0.21);
+}
+function mix(c1, c2, t){ const a = new THREE.Color(c1), b = new THREE.Color(c2); return '#' + a.lerp(b, t).getHexString(); }
+function atomColor(i){
+  const s = mol.atoms[i][0];
+  if(dnaMode) return PSEUDO[s].col;
+  if(S.col === 1){ const t = clamp((ELEMENTS[s].en - 0.9)/2.6, 0, 1); return t < 0.5 ? mix('#3d8bff', '#c4c8cf', t*2) : mix('#c4c8cf', '#ff3b30', (t - 0.5)*2); }
+  if(S.col === 2) return '#c9d3e0';
+  return ELEMENTS[s].col;
+}
+function isDark(hex){ const c = new THREE.Color(hex); return (0.3*c.r + 0.59*c.g + 0.11*c.b) > 0.62; }
+function hidden(i){ return !S.showH && !dnaMode && mol.atoms[i][0] === 'H'; }
+
+// ---------- building a molecule ----------
+let atomMeshes = [], labelEls = [], measEls = [], measLines = [], outlines = [], bondGroup = null;
+function clearGroup(){
+  root.remove(molGroup);
+  molGroup.traverse(o => { if(o.isLine || (o.geometry && !o.geometry.isSphereGeometry && o.geometry !== CYL && o.geometry !== CYL_CAP)){ if(o.geometry) o.geometry.dispose(); if(o.isLine && o.material) o.material.dispose(); } });
+  molGroup = new THREE.Group(); root.add(molGroup); atomMeshes = []; outlines = []; measLines = [];
+}
+function perpFor(i, j, dir){
+  const cands = [];
+  nbr[i].forEach(k => { if(k !== j) cands.push([i, k]); }); nbr[j].forEach(k => { if(k !== i) cands.push([j, k]); });
+  for(const [a, k] of cands){ const v = P[k].clone().sub(P[a]); const n = new THREE.Vector3().crossVectors(dir, v); if(n.length() > 0.15){ return n.cross(dir).normalize(); } }
+  const ax = Math.abs(dir.x) < 0.8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  return new THREE.Vector3().crossVectors(ax, dir).normalize();
+}
+// A bond becomes one or more segments: {a, b, r, dash, off, kind}
+function bondSegs(b){
+  const [i, j, o] = b, pa = P[i], pb = P[j], dir = pb.clone().sub(pa), len = dir.length(); dir.divideScalar(len);
+  const perp = perpFor(i, j, dir), out = [];
+  const R1 = S.style === 2 ? 0.15 : dnaMode ? 0.13 : 0.085;
+  const line = (off, r, dash, kind) => out.push({a: pa.clone().addScaledVector(perp, off), b: pb.clone().addScaledVector(perp, off), r, dash: !!dash, kind: kind || 'bond'});
+  if(o === 1) line(0, R1);
+  else if(o === 2){ line(-0.11, R1*0.62); line(0.11, R1*0.62); }
+  else if(o === 3){ line(-0.2, R1*0.55); line(0, R1*0.55); line(0.2, R1*0.55); }
+  else if(o === 1.5){ line(-0.1, R1*0.66); line(0.1, R1*0.5, true); }
+  else if(o === -1 || o === -3){ const n = o === -1 ? 2 : 3; for(let k = 0; k < n; k++) line((k - (n - 1)/2)*0.34, 0.045, true, 'hb'); }
+  else line(0, 0.03, false, 'ion');
+  return out;
+}
+function addCyl(a, b, r, hex, caps, opts){
+  const d = b.clone().sub(a), len = d.length(); if(len < 1e-4) return;
+  const m = new THREE.Mesh(caps ? CYL_CAP : CYL, mat(hex, opts));
+  m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(r, len, r);
+  m.quaternion.setFromUnitVectors(Y, d.divideScalar(len)); bondGroup.add(m);
+}
+function build(){
+  clearGroup();
+  const n = mol.atoms.length, hi = n < 50;
+  // atoms
+  for(let i = 0; i < n; i++){
+    const r = atomRadius(i), hex = atomColor(i);
+    const m = new THREE.Mesh(hi ? SPH_HI : SPH_LO, mat(hex)); m.position.copy(P[i]); m.scale.setScalar(r); m.userData.i = i; m.visible = !hidden(i);
+    if(S.style === 3){ m.visible = false; }   // wireframe: atoms are invisible, but still clickable
+    molGroup.add(m); atomMeshes.push(m);
+  }
+  if(S.style === 3){ // bigger invisible targets so thin lines are easy to click
+    for(let i = 0; i < n; i++){ atomMeshes[i].scale.setScalar(Math.max(0.28, atomRadius(i))); }
+  }
+  // bonds
+  bondGroup = new THREE.Group(); molGroup.add(bondGroup);
+  if(S.style !== 1){
+    const wirePos = [], wireCol = [];
+    mol.bonds.forEach(b => {
+      if(hidden(b[0]) || hidden(b[1])) return;
+      const ca = atomColor(b[0]), cb = atomColor(b[1]);
+      bondSegs(b).forEach(s => {
+        if(S.style === 3){
+          const c1 = new THREE.Color(s.kind === 'bond' ? ca : '#cfd8e3'), c2 = new THREE.Color(s.kind === 'bond' ? cb : '#cfd8e3'), mid = s.a.clone().lerp(s.b, 0.5);
+          if(s.dash){ const N = 7; for(let k = 0; k < N; k += 2){ const p = s.a.clone().lerp(s.b, k/N), q = s.a.clone().lerp(s.b, (k + 1)/N); wirePos.push(p.x, p.y, p.z, q.x, q.y, q.z); const c = k < N/2 ? c1 : c2; wireCol.push(c.r, c.g, c.b, c.r, c.g, c.b); } }
+          else { wirePos.push(s.a.x, s.a.y, s.a.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, s.b.x, s.b.y, s.b.z); wireCol.push(c1.r, c1.g, c1.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b, c2.r, c2.g, c2.b); }
+          return;
+        }
+        if(s.kind === 'ion'){ addCyl(s.a, s.b, s.r, '#9aa8bd', false, {transparent: true, opacity: 0.4, depthWrite: false}); return; }
+        if(s.kind === 'hb'){ const N = Math.max(5, Math.round(s.a.distanceTo(s.b)/0.28)); for(let k = 0; k < N; k += 2) addCyl(s.a.clone().lerp(s.b, k/N), s.a.clone().lerp(s.b, (k + 1)/N), s.r, '#dfe6ee', true); return; }
+        if(s.dash){ const N = Math.max(5, Math.round(s.a.distanceTo(s.b)/0.22)); for(let k = 0; k < N; k += 2){ const t0 = k/N, t1 = (k + 1)/N; addCyl(s.a.clone().lerp(s.b, t0), s.a.clone().lerp(s.b, t1), s.r, t0 < 0.5 ? ca : cb, true); } return; }
+        const mid = s.a.clone().lerp(s.b, 0.5);
+        if(ca === cb) addCyl(s.a, s.b, s.r, ca, false); else { addCyl(s.a, mid, s.r, ca, false); addCyl(mid, s.b, s.r, cb, false); }
+      });
+    });
+    if(S.style === 3 && wirePos.length){
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(wireCol, 3));
+      molGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({vertexColors: true})));
+    }
+  }
+  // labels
+  const lay = $('labels'); lay.innerHTML = ''; labelEls = [];
+  for(let i = 0; i < n; i++){
+    const a = mol.atoms[i], txt = dnaMode ? PSEUDO[a[0]].short : a[0];
+    const e = document.createElement('div'); e.className = 'atl'; e.textContent = txt; e.dataset.dark = isDark(atomColor(i)) ? '1' : '0'; lay.appendChild(e); labelEls.push(e);
+  }
+  measEls = [];
+  refreshSelVisuals();
+  dirty = true;
+}
+function labelsOn(){ return S.labels === null ? mol.atoms.length <= 30 : S.labels; }
+
+function computeRadius(){
+  let r = 0; for(let i = 0; i < P.length; i++){ r = Math.max(r, P[i].length() + (S.style === 1 ? baseRadius(i) : 0.8)); } R = Math.max(r, 1.4);
+}
+function fitDistance(){
+  const tv = Math.tan(FOV*Math.PI/360), th = tv*camera.aspect; return (R*1.45)/Math.min(tv, th) + R*0.2;
+}
+function setDistanceBounds(){ computeRadius(); D0 = fitDistance(); }
+
+function loadMol(id, keepView){
+  if(!MOLS[id]) id = 'water';
+  S.id = id; mol = MOLS[id]; dnaMode = id === 'dna'; ionic = id === 'salt';
+  P = mol.atoms.map(a => dnaMode ? new THREE.Vector3(a[1], a[3], -a[2]) : new THREE.Vector3(a[1], a[2], a[3]));
+  nbr = mol.atoms.map(() => []); bondSet = new Set();
+  mol.bonds.forEach(b => { if(b[2] > 0){ nbr[b[0]].push(b[1]); nbr[b[1]].push(b[0]); } bondSet.add(Math.min(b[0], b[1]) + '-' + Math.max(b[0], b[1])); });
+  sel = [];
+  setDistanceBounds(); Dt = D0;
+  if(!keepView){ root.position.set(0, 0, 0); goalQ = START_Q.clone(); w.x = w.y = 0; if(dnaMode){ goalQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, -0.6, 0)); } }
+  build(); updateReadout(); updateChips(); writeHash();
+}
+
+// ---------- readout ----------
+function fmt(x, d){ return x.toFixed(d == null ? 2 : d); }
+function updateReadout(){
+  $('ro-title').textContent = mol.name;
+  $('ro-formula').innerHTML = / /.test(mol.formula) ? esc(mol.formula) : esc(mol.formula).replace(/(\d+)/g, '<sub>$1</sub>');
+  $('ro-mass').textContent = mol.mass ? fmt(mol.mass, 2) + ' g/mol' : '—';
+  const nH = mol.atoms.filter(a => a[0] === 'H').length;
+  $('ro-atoms').textContent = dnaMode ? mol.atoms.length + ' parts' : mol.atoms.length + (nH ? ' (' + nH + ' H)' : '');
+  $('ro-bonds').textContent = mol.bonds.filter(b => b[2] > 0).length;
+  let mx = 0; for(let i = 0; i < P.length; i++) for(let j = i + 1; j < P.length; j++) mx = Math.max(mx, P[i].distanceTo(P[j]));
+  $('ro-size').textContent = fmt(mx, 1) + ' Å' + (mx >= 12 ? ' (' + fmt(mx/10, 1) + ' nm)' : '');
+  const cnt = {}; mol.atoms.forEach(a => cnt[a[0]] = (cnt[a[0]] || 0) + 1);
+  $('ro-comp').innerHTML = Object.keys(cnt).map(s => { const hex = dnaMode ? PSEUDO[s].col : ELEMENTS[s].col; return '<span><i style="background:' + hex + '"></i>' + esc(dnaMode ? PSEUDO[s].name.split(' ')[0] : s) + ' ' + cnt[s] + '</span>'; }).join('');
+  $('ro-fact').textContent = mol.fact;
+  $('stat').innerHTML = esc(mol.name) + ' · <b style="color:#fff;font-weight:400">' + mol.atoms.length + '</b> ' + (dnaMode ? 'PARTS' : 'ATOMS');
+  updateSelText();
+}
+function updateSelText(){
+  const ac = $('atomcard'), me = $('meas');
+  if(!sel.length){ ac.innerHTML = ''; me.innerHTML = ''; return; }
+  const i = sel[sel.length - 1], s = mol.atoms[i][0];
+  if(dnaMode){ const p = PSEUDO[s]; ac.innerHTML = '<b>' + esc(p.name) + '</b><br>' + esc(p.note); }
+  else { const e = ELEMENTS[s]; ac.innerHTML = '<b>' + s + '</b> · ' + e.name + '<br>ATOMIC NUMBER ' + e.z + ' · MASS ' + e.mass + '<br>ELECTRONEGATIVITY ' + fmt(e.en, 2) + ' · SIZE (VDW) ' + fmt(e.vdw, 2) + ' Å'; }
+  if(dnaMode){ me.innerHTML = sel.length > 1 ? 'DISTANCE <b>' + fmt(P[sel[0]].distanceTo(P[sel[1]]), 1) + ' Å</b> between the first two picks' : ''; return; }
+  let h = '';
+  if(sel.length >= 2){ const a = sel[0], b = sel[1], d = P[a].distanceTo(P[b]), key = Math.min(a, b) + '-' + Math.max(a, b); h += '<span class="k">DISTANCE</span> <b>' + fmt(d, 3) + ' Å</b>' + (bondSet.has(key) ? ' · they are bonded' : ' · not bonded'); }
+  if(sel.length === 3){ const v1 = P[sel[0]].clone().sub(P[sel[1]]), v2 = P[sel[2]].clone().sub(P[sel[1]]); h += '<br><span class="k">ANGLE</span> <b>' + fmt(v1.angleTo(v2)*180/Math.PI, 1) + '°</b> at ' + mol.atoms[sel[1]][0] + ' (the middle pick)'; }
+  me.innerHTML = h;
+}
+const SEL_COL = [0x00e5ff, 0xffb02e, 0xff4fd8];
+function refreshSelVisuals(){
+  outlines.forEach(o => { molGroup.remove(o); o.material.dispose(); }); outlines = [];
+  measLines.forEach(l => { molGroup.remove(l); l.geometry.dispose(); l.material.dispose(); }); measLines = [];
+  measEls.forEach(m => m.el.remove()); measEls = [];
+  sel.forEach((i, k) => {
+    const r = Math.max(S.style === 3 ? 0.28 : atomRadius(i), 0.2)*1.22;
+    const m = new THREE.Mesh(SPH_LO, new THREE.MeshBasicMaterial({color: SEL_COL[k], side: THREE.BackSide, transparent: true, opacity: 0.85}));
+    m.position.copy(P[i]); m.scale.setScalar(r); molGroup.add(m); outlines.push(m);
+  });
+  for(let k = 0; k < sel.length - 1; k++){
+    const g = new THREE.BufferGeometry().setFromPoints([P[sel[k]], P[sel[k + 1]]]);
+    const l = new THREE.Line(g, new THREE.LineDashedMaterial({color: 0x00e5ff, dashSize: 0.14, gapSize: 0.1, depthTest: false, transparent: true})); l.computeLineDistances(); l.renderOrder = 5; molGroup.add(l); measLines.push(l);
+    const e = document.createElement('div'); e.className = 'atl m'; e.textContent = fmt(P[sel[k]].distanceTo(P[sel[k + 1]]), 2) + ' Å'; $('labels').appendChild(e); measEls.push({el: e, a: P[sel[k]], b: P[sel[k + 1]]});
+  }
+  updateSelText(); dirty = true;
+}
+function pick(i){
+  const at = sel.indexOf(i);
+  if(at >= 0) sel.splice(at, 1); else { if(sel.length >= 3) sel.shift(); sel.push(i); }
+  refreshSelVisuals();
+}
+
+// ---------- chips / UI ----------
+function chips(id, list, fn){ const box = $(id); box.innerHTML = ''; list.forEach((it, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = Array.isArray(it) ? it[0] : it; b.addEventListener('click', () => fn(i, b)); box.appendChild(b); }); }
+function showToast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3600); }
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); }
+const ORDER = Object.keys(GROUPS).reduce((a, g) => a.concat(Object.keys(MOLS).filter(id => MOLS[id].group === g)), []);   // same order as the list
+function updateChips(){
+  [...document.querySelectorAll('#mols .chip')].forEach(c => c.classList.toggle('on', c.dataset.id === S.id));
+  [...$('styles').children].forEach((c, i) => c.classList.toggle('on', i === S.style));
+  [...$('cols').children].forEach((c, i) => c.classList.toggle('on', i === S.col));
+  const tg = $('toggles').children; tg[0].classList.toggle('on', labelsOn()); tg[1].classList.toggle('on', S.showH);
+  $('style-note').textContent = STYLES[S.style][1];
+  $('col-note').textContent = dnaMode ? 'DNA is coloured by part: the four bases (A green, T red, G yellow, C blue), the orange phosphates and the grey sugars.' : COLMODES[S.col][1];
+  $('btn-style').textContent = STYLES[S.style][0]; $('btn-spin').textContent = 'SPIN: ' + (S.spin ? 'ON' : 'OFF'); $('btn-spin').classList.toggle('active', S.spin);
+  $('cols').style.opacity = dnaMode ? 0.35 : 1; $('toggles').children[1].style.opacity = dnaMode ? 0.35 : 1;
+}
+function setStyle(i){ S.style = (i + STYLES.length) % STYLES.length; setDistanceBounds(); if(S.style === 1) Dt = Math.max(Dt, D0*0.85); build(); updateChips(); writeHash(); }
+function setCol(i){ S.col = i; build(); updateChips(); writeHash(); }
+function buildUI(){
+  const box = $('mols'); box.innerHTML = '';
+  Object.keys(GROUPS).forEach(g => {
+    const ids = ORDER.filter(id => MOLS[id].group === g); if(!ids.length) return;
+    const h = document.createElement('div'); h.className = 'gh'; h.textContent = GROUPS[g]; box.appendChild(h);
+    const c = document.createElement('div'); c.className = 'chips'; box.appendChild(c);
+    ids.forEach(id => { const b = document.createElement('button'); b.className = 'chip'; b.dataset.id = id; b.textContent = MOLS[id].name.replace(/ \(.*\)/, '').replace(' (SIMPLIFIED MODEL)', ''); b.addEventListener('click', () => { loadMol(id); if(innerWidth < 760) setCtl(false); }); c.appendChild(b); });
+  });
+  chips('styles', STYLES, i => setStyle(i));
+  chips('cols', COLMODES, i => setCol(i));
+  chips('toggles', ['LABELS', 'HYDROGENS'], i => {
+    if(i === 0){ S.labels = !labelsOn(); } else { S.showH = !S.showH; build(); }
+    updateChips(); writeHash(); dirty = true;
+  });
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { Dt = clamp(Dt*0.8, 1.2, D0*3); });
+  $('btn-out').addEventListener('click', () => { Dt = clamp(Dt*1.25, 1.2, D0*3); });
+  $('btn-style').addEventListener('click', () => setStyle(S.style + 1));
+  $('btn-spin').addEventListener('click', () => { S.spin = !S.spin; updateChips(); });
+  $('btn-home').addEventListener('click', () => { goalQ = (dnaMode ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, -0.6, 0)) : START_Q.clone()); root.position.set(0, 0, 0); Dt = D0; w.x = w.y = 0; });
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show')); $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if($('ctl').classList.contains('show')) setCtl(false); else if(sel.length){ sel = []; refreshSelVisuals(); } }
+    else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === 's' || k === 'S') setStyle(S.style + 1); else if(k === 'a' || k === 'A' || k === ' '){ e.preventDefault(); $('btn-spin').click(); }
+    else if(k === 'r' || k === 'R') $('btn-home').click(); else if(k === 'l' || k === 'L'){ S.labels = !labelsOn(); updateChips(); writeHash(); dirty = true; }
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+    else if(k === 'ArrowRight' || k === 'ArrowLeft'){ e.preventDefault(); const at = ORDER.indexOf(S.id); loadMol(ORDER[(at + (k === 'ArrowRight' ? 1 : ORDER.length - 1)) % ORDER.length]); }
+  });
+}
+
+// ---------- share links ----------
+function writeHash(){
+  const p = new URLSearchParams(); p.set('m', S.id); if(S.style) p.set('st', S.style); if(S.col) p.set('c', S.col); if(S.labels !== null) p.set('lb', S.labels ? 1 : 0); if(!S.showH) p.set('h', 0);
+  try{ history.replaceState(null, '', '#' + p.toString()); }catch(e){}
+}
+function readHash(){
+  if(!location.hash) return;
+  const p = new URLSearchParams(location.hash.slice(1)), num = (k, d) => (p.get(k) != null && isFinite(+p.get(k))) ? Math.round(+p.get(k)) : d;
+  S.style = clamp(num('st', 0), 0, STYLES.length - 1); S.col = clamp(num('c', 0), 0, COLMODES.length - 1);
+  if(p.get('lb') != null) S.labels = p.get('lb') === '1'; if(p.get('h') === '0') S.showH = false;
+  if(p.get('m') && MOLS[p.get('m')]) S.id = p.get('m');
+}
+
+// ---------- save image ----------
+let lblState = [];
+function saveImage(){
+  showToast('SAVING…'); renderer.render(scene, camera);
+  const c = document.createElement('canvas'), src = renderer.domElement; c.width = src.width; c.height = src.height; const x = c.getContext('2d'), k = c.width/W;
+  x.drawImage(src, 0, 0); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + Math.round(12*k) + 'px "Space Mono", monospace';
+  lblState.forEach(l => { if(l.o < 0.12) return; x.globalAlpha = l.o; x.lineWidth = 3*k; x.strokeStyle = l.dark ? 'rgba(255,255,255,0)' : '#000'; x.fillStyle = l.dark ? '#0a0b0f' : '#fff'; if(!l.dark) x.strokeText(l.t, l.x*k, l.y*k); x.fillText(l.t, l.x*k, l.y*k); });
+  x.globalAlpha = 1; x.textAlign = 'left'; x.fillStyle = '#e8edf3'; x.font = '700 ' + Math.round(14*k) + 'px "Space Mono", monospace'; x.fillText(mol.name + ' · ' + mol.formula, 22*k, c.height - 26*k);
+  x.textAlign = 'right'; x.fillStyle = '#8b94a3'; x.font = Math.round(11*k) + 'px "Space Mono", monospace'; x.fillText('rameshverse.com', c.width - 22*k, c.height - 26*k);
+  c.toBlob(b => {
+    if(!b){ showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'molecule-' + S.id + '-' + STYLES[S.style][0].toLowerCase().replace(/[^a-z]+/g, '-') + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('SAVED ' + c.width + ' × ' + c.height);
+  }, 'image/png');
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['WELCOME', 'This is a real molecule, built from the positions of its atoms. Drag to turn it, scroll or pinch to zoom, and right-drag or use two fingers to move it. Each ball is an atom and each stick is a bond.'],
+  ['WATER IS BENT', 'Start with water. The two hydrogens are not in a straight line with the oxygen: the angle is about 104.5°. That bend makes water lopsided, and it is the reason water behaves so strangely. Compare it with CARBON DIOXIDE, which is dead straight.'],
+  ['CLICK AN ATOM', 'Click an atom to see what it is. Click a second one to measure the distance in ångströms, and a third to measure the angle. Try it on water to find 104.5°.'],
+  ['CHANGE THE LOOK', 'The look button cycles through ball and stick, space-filling, sticks and wireframe. Space-filling shows how much room the molecule really takes up. ELECTRONEG. colours show which atoms pull hardest on electrons.'],
+  ['TRY THESE', 'Open the molecules list. The HYDROCARBONS group runs from methane to octane, plus rings and cages like cyclohexane and cubane. Caffeine and benzene have flat rings. Diamond and salt are tiny pieces of a crystal. The buckyball is 60 carbons in a ball, and DNA shows the double helix with its base pairs joined by hydrogen bonds.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length - 1 ? 'CLOSE' : 'SKIP') + '</button><span style="display:flex;gap:8px">' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button>' : '') + (i < TOUR.length - 1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show'); $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i + 1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i - 1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+// ================================================================================================
+//  INPUT: rotate, zoom, pan, pick
+// ================================================================================================
+const ptrs = new Map(); let down = null, lastMove = 0, hoverBusy = false;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function rotate(dx, dy){
+  const q = new THREE.Quaternion().setFromAxisAngle(Y, dx); root.quaternion.premultiply(q);
+  q.setFromAxisAngle(X, dy); root.quaternion.premultiply(q); root.quaternion.normalize(); dirty = true;
+}
+function panBy(dx, dy){
+  const s = 2*D*Math.tan(FOV*Math.PI/360)/H; root.position.x += dx*s; root.position.y -= dy*s;
+  const L = root.position.length(), mx = R*1.6; if(L > mx) root.position.multiplyScalar(mx/L); dirty = true;
+}
+function hit(cx, cy){
+  ndc.set(cx/W*2 - 1, -(cy/H)*2 + 1); ray.setFromCamera(ndc, camera);
+  const list = atomMeshes.filter(m => !hidden(m.userData.i));
+  const h = ray.intersectObjects(list, false); return h.length ? h[0].object.userData.i : -1;
+}
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if(ptrs.size === 1){ down = {x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, btn: e.button, pan: e.button === 2 || e.shiftKey}; dragging = true; goalQ = null; w.x = w.y = 0; canvas.classList.add('dragging'); }
+  else down = null;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if(!p){ if(e.pointerType === 'mouse' && !hoverBusy){ hoverBusy = true; const cx = e.clientX, cy = e.clientY; requestAnimationFrame(() => { hoverBusy = false; const i = hit(cx, cy); const ci = $('cursor-info'); if(i >= 0){ const s = mol.atoms[i][0], e2 = elOf(s); ci.textContent = dnaMode ? e2.name : s + ' · ' + e2.name; canvas.style.cursor = 'pointer'; } else { ci.textContent = ''; canvas.style.cursor = ''; } }); } return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if(ptrs.size === 1 && down){
+    down.moved += Math.abs(dx) + Math.abs(dy);
+    if(down.pan) panBy(dx, dy);
+    else { const k = 0.0087, now = performance.now(), dt = Math.max(1, now - lastMove)/1000; rotate(dx*k, dy*k); w.x = w.x*0.5 + (dx*k/dt)*0.5; w.y = w.y*0.5 + (dy*k/dt)*0.5; lastMove = now; }
+  } else if(ptrs.size === 2){
+    const pts = [...ptrs.values()], d1 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    const prev = e.pointerId; const other = [...ptrs.entries()].find(([id]) => id !== prev)[1];
+    const d0 = Math.hypot((p.x - dx) - other.x, (p.y - dy) - other.y);
+    if(d0 > 0) Dt = clamp(Dt*d0/d1, 1.2, D0*3);
+    panBy(dx/2, dy/2);
+  }
+});
+function endPtr(e){
+  if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if(ptrs.size === 0){
+    dragging = false; canvas.classList.remove('dragging');
+    if(down && down.moved < 6 && performance.now() - down.t < 600 && down.btn === 0 && e.type === 'pointerup'){ const i = hit(e.clientX, e.clientY); if(i >= 0) pick(i); else if(sel.length){ sel = []; refreshSelVisuals(); } }
+    if(performance.now() - lastMove > 90){ w.x = w.y = 0; }
+    down = null;
+  }
+}
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaMode === 1 ? 33 : 1; Dt = clamp(Dt*Math.exp(e.deltaY*k*0.0013), 1.2, D0*3); }, {passive: false});
+
+// ================================================================================================
+//  FRAME LOOP
+// ================================================================================================
+function resize(){ W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; camera.aspect = W/H; camera.updateProjectionMatrix(); const f = Dt/D0; setDistanceBounds(); Dt = D0*f; dirty = true; }
+addEventListener('resize', resize);
+const NICE = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+function updateScale(){
+  const ppu = H/(2*D*Math.tan(FOV*Math.PI/360));   // pixels per ångström at the centre
+  let best = NICE[0]; NICE.forEach(v => { if(v*ppu <= 150) best = v; });
+  const px = best*ppu; $('scalebar').querySelector('.bar').style.width = Math.max(8, Math.round(px)) + 'px';
+  $('scalebar').querySelector('.txt').textContent = best >= 10 ? (best/10) + ' nm' : best + ' Å';
+}
+const tmp = new THREE.Vector3(), mat4 = new THREE.Matrix4();
+function updateLabels(){
+  const on = labelsOn(); lblState = [];
+  root.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+  const n = labelEls.length;
+  for(let i = 0; i < n; i++){
+    const el = labelEls[i];
+    if(!on || hidden(i) || !el.textContent){ el.style.display = 'none'; continue; }
+    tmp.copy(P[i]).applyMatrix4(root.matrixWorld); const z = camera.position.z - tmp.z;   // depth along the view
+    tmp.project(camera); const x = (tmp.x*0.5 + 0.5)*W, y = (-tmp.y*0.5 + 0.5)*H;
+    const t = clamp((z - (D - R))/(2*R), 0, 1), op = S.style === 1 ? (t > 0.5 ? 0 : 1 - t) : 1 - 0.8*t, dark = S.style !== 3 && el.dataset.dark === '1';
+    el.style.display = op < 0.1 ? 'none' : 'block'; el.style.left = x.toFixed(1) + 'px'; el.style.top = y.toFixed(1) + 'px'; el.style.opacity = op.toFixed(2); el.classList.toggle('dark', dark);
+    lblState.push({t: el.textContent, x, y, o: op, dark});
+  }
+  measEls.forEach(m => { tmp.copy(m.a).lerp(m.b, 0.5).applyMatrix4(root.matrixWorld).project(camera); m.el.style.left = ((tmp.x*0.5 + 0.5)*W).toFixed(1) + 'px'; m.el.style.top = ((-tmp.y*0.5 + 0.5)*H - 14).toFixed(1) + 'px'; });
+}
+let prevT = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - prevT)/1000); prevT = now;
+  if(goalQ){ root.quaternion.slerp(goalQ, 1 - Math.exp(-dt*7)); dirty = true; if(root.quaternion.angleTo(goalQ) < 0.002){ root.quaternion.copy(goalQ); goalQ = null; } }
+  if(!dragging){
+    if(Math.abs(w.x) + Math.abs(w.y) > 0.02){ rotate(w.x*dt, w.y*dt); const f = Math.exp(-dt*3.2); w.x *= f; w.y *= f; }
+    else if(S.spin && !goalQ){ rotate(dt*0.32, 0); }
+  }
+  if(Math.abs(Dt - D) > D*0.0005){ D += (Dt - D)*(1 - Math.exp(-dt*10)); dirty = true; }
+  if(dirty){
+    camera.position.set(0, 0, D); scene.fog.near = Math.max(0.1, D - R*0.6); scene.fog.far = D + R*2.6;
+    renderer.render(scene, camera); updateLabels(); updateScale(); dirty = false;
+  }
+}
+
+// ---------- start ----------
+readHash(); resize();
+buildUI(); loadMol(S.id); D = D0*1.6; camera.position.set(0, 0, D);
+if(innerWidth >= 900) setCtl(true);   // molecules list open by default on larger screens
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
+// the guided tour only opens from the HELP button
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

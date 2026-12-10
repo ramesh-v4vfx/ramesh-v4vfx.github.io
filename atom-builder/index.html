@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<!--
+Atom Builder - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Build an atom from protons, neutrons and electrons. Watch the element change, see whether the nucleus is stable or radioactive, add or remove electrons to make ions, and run real decay chains like uranium-238 to lead.">
+
+<title>Atom Builder – Protons, Neutrons, Electrons and Stability | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/atom-builder">
+<meta property="og:title" content="Atom Builder – Protons, Neutrons, Electrons and Stability">
+<meta property="og:description" content="Add protons, neutrons and electrons and watch the element and its stability change.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/atom-builder">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/atom-builder.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --panel:#0a0c10;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  
+  #canvas-wrap.dragging{cursor:grabbing;}
+  #canvas-wrap.pick{cursor:pointer;}
+  canvas{display:block;touch-action:none;}
+  button,select,input{font-family:inherit;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);mix-blend-mode:overlay;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:18px 40px;pointer-events:none;}
+  #logo{font-size:10px;letter-spacing:2px;color:var(--dim);opacity:.7;text-decoration:none;pointer-events:auto;cursor:pointer;transition:.15s;}
+  #logo:hover{color:var(--text);opacity:1;}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:var(--text);font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  #btn-reset{border-color:var(--red);color:var(--red);}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+  #btn-tour:hover{box-shadow:0 0 12px rgba(79,216,255,.45);background:rgba(79,216,255,.12);color:#fff;}
+
+  /* left drawer: search, filters, list of every system */
+  html,body,#labels,.lbl,#canvas-wrap,#hud-layer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #q,#panel-body{-webkit-user-select:text;user-select:text;}
+  #list{position:fixed;left:20px;top:52px;bottom:150px;width:292px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-330px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #list.show{transform:none;opacity:1;pointer-events:auto;}
+  #list-head{padding:10px 12px 8px;border-bottom:1px solid var(--red-dim);}
+  #q{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 9px;outline:none;}
+  #q:focus{border-color:var(--red);}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:46px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  #sortrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  #sort{background:transparent;border:1px solid #ffffff2a;color:var(--text);font-size:9px;letter-spacing:1px;padding:3px 4px;color-scheme:dark;}
+  #items{flex:1;overflow-y:auto;scrollbar-width:thin;}
+  #items::-webkit-scrollbar{width:3px;}
+  #items::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  .li{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;border-left:2px solid transparent;font-size:10.5px;letter-spacing:.5px;}
+  .li:hover{background:rgba(255,255,255,.04);}
+  .li.sel{background:rgba(255,43,43,.10);border-left-color:var(--red);}
+  .li i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:0 0 6px var(--c,#fff);background:var(--c,#fff);}
+  .li .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .li .d{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .li .p{color:var(--cyan);font-size:9px;}
+  #items .none{padding:20px 12px;color:var(--dim);font-size:10px;letter-spacing:1px;}
+
+  /* name labels over the 3D map */
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:54;overflow:hidden;}
+  .lbl{position:absolute;left:0;top:0;display:none;font-size:10px;letter-spacing:1.2px;color:var(--c,#cfd5dc);opacity:.95;padding:2px 3px;white-space:nowrap;cursor:pointer;pointer-events:auto;text-shadow:0 0 4px #000,0 0 2px #000,0 0 8px #000;will-change:transform;}
+  .lbl:hover,.lbl.hov{color:#fff;}
+  .lbl.sel{color:var(--red);}
+  .lbl.ring{color:#7a8494;font-size:9px;pointer-events:none;opacity:.8;}
+  .lbl .pl{color:var(--cyan);}
+  #sel-ring{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--red);z-index:55;pointer-events:none;display:none;box-shadow:0 0 10px var(--red-dim);}
+
+  /* right panel: the selected system */
+  #panel{--c:#6fd3ff;position:fixed;top:52px;right:20px;width:366px;max-height:calc(100vh - 214px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10),inset 0 0 40px rgba(255,43,43,.05);z-index:58;opacity:0;transform:translateX(20px);pointer-events:none;transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(8px);}
+  #panel.show{opacity:1;transform:none;pointer-events:auto;}
+  #panel::before{content:"";position:absolute;left:0;top:0;width:14px;height:2px;background:var(--red);box-shadow:0 0 6px var(--red);}
+  #panel-head{padding:12px 16px 10px;border-bottom:1px solid var(--red-dim);position:relative;}
+  #panel-acq{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:3px;color:var(--red);opacity:.9;}
+  #panel-acq i{width:6px;height:6px;background:var(--red);box-shadow:0 0 8px var(--red);animation:blink 1.1s steps(2,end) infinite;}
+  @keyframes blink{50%{opacity:.15;}}
+  #panel-title{font-size:19px;font-weight:700;letter-spacing:2px;margin-top:6px;color:#fff;text-shadow:0 0 10px color-mix(in srgb,var(--c) 40%,transparent);}
+  #panel-aka{font-size:9.5px;letter-spacing:1px;color:var(--dim);margin-top:3px;line-height:1.5;}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .tag{font-size:8.5px;letter-spacing:1.4px;padding:2px 6px;border:1px solid var(--c,#ffffff40);color:var(--c,var(--text));}
+  .tag.pl{--c:var(--cyan);} .tag.fl{--c:#ffb04f;}
+  #panel-x{position:absolute;right:10px;top:10px;background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:1px 7px;cursor:pointer;}
+  #panel-x:hover{color:var(--red);border-color:var(--red);}
+  #panel-body{overflow-y:auto;padding:4px 16px 14px;scrollbar-width:thin;}
+  #panel-body::-webkit-scrollbar{width:3px;} #panel-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #panel-body h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 6px;opacity:.9;}
+  .desc{font-size:11px;line-height:1.65;color:#c3c9d1;margin-top:10px;}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;letter-spacing:.8px;padding:3px 0;border-bottom:1px solid #ffffff0d;}
+  .row .k{color:var(--dim);white-space:nowrap;} .row .v{text-align:right;color:var(--text);}
+  .comp{margin-top:8px;padding:8px 9px;border:1px solid #ffffff14;background:rgba(255,255,255,.015);}
+  .comp.me{border-color:var(--red-dim);}
+  .comp .ch{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1px;}
+  .comp .ch i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 7px var(--c);}
+  .comp .ch em{font-style:normal;color:var(--dim);margin-left:auto;font-size:10px;}
+  .cg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin-top:6px;}
+  .cg div{display:flex;justify-content:space-between;font-size:9.8px;letter-spacing:.6px;}
+  .cg span{color:var(--dim);}
+  .est{color:#ffb04f;}
+  svg.cmp{display:block;margin-top:7px;width:100%;height:50px;}
+  .pitem{padding:5px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;}
+  .pitem b{color:var(--cyan);font-weight:700;letter-spacing:.8px;}
+  .pitem .m{color:var(--dim);font-size:9.8px;margin-top:1px;line-height:1.5;}
+  .pitem .hz{color:#7dff9c;}
+  .nb{display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;cursor:pointer;border-bottom:1px solid #ffffff0d;}
+  .nb:hover{color:var(--red);} .nb span:last-child{color:var(--dim);}
+  .src{font-size:9px;line-height:1.6;color:var(--dim);margin-top:12px;}
+
+  /* bottom: hint, dock */
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
+  #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.62);border:1px solid #ffffff14;padding:6px 8px;backdrop-filter:blur(6px);}
+  #lb-note{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1.2px;color:var(--cyan);text-align:center;max-width:min(92vw,620px);line-height:1.6;display:none;padding:8px 14px;background:rgba(5,7,10,.88);border:1px solid #4fd8ff40;backdrop-filter:blur(6px);text-shadow:none;}
+  #scalebar{position:fixed;right:40px;bottom:22px;z-index:56;text-align:center;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;}
+  #scalebar .bar{height:6px;border:1px solid var(--dim);border-top:none;margin-top:4px;}
+  #scale-note{position:fixed;left:40px;bottom:22px;z-index:56;font-size:9.5px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;max-width:40vw;}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;margin-bottom:-2px;}
+
+  /* H-R diagram */
+  
+  #hr-unused{position:fixed;left:20px;bottom:150px;z-index:59;width:340px;background:rgba(7,8,11,.94);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.12);backdrop-filter:blur(8px);display:none;padding:8px 10px 10px;}
+  #hr.show{display:block;}
+  #hr .hh{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:3px;color:var(--red);margin-bottom:5px;}
+  #hr .hh button{background:none;border:1px solid var(--red-dim);color:var(--dim);font-size:11px;padding:0 6px;cursor:pointer;}
+  #hr canvas{width:100%;height:250px;cursor:crosshair;}
+  #hr .cap{font-size:9px;line-height:1.55;color:var(--dim);margin-top:5px;letter-spacing:.5px;}
+  #hr-tip{position:absolute;pointer-events:none;background:rgba(0,0,0,.85);border:1px solid var(--red-dim);font-size:9.5px;padding:2px 6px;display:none;white-space:nowrap;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);color:var(--text);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);font-weight:700;margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #readout,body.hud-hidden #cursor-info,body.hud-hidden #scalebar,body.hud-hidden #scale-note,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;} body.hud-hidden #btn-showhud{display:block;}
+  /* ---- fractal explorer ---- */
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+  #gl.dragging{cursor:grabbing;} #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:52;}
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);backdrop-filter:blur(8px);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl-body::-webkit-scrollbar{width:3px;} #ctl-body::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  #ctl .chips{margin-top:0;} #ctl .rangewrap{margin-top:8px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;letter-spacing:.6px;cursor:pointer;}
+  .place:hover{color:var(--red);} .place span:last-child{color:var(--dim);font-size:9.5px;white-space:nowrap;}
+  .swatch{display:inline-block;width:34px;height:8px;margin-right:6px;vertical-align:middle;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  #readout{position:fixed;right:20px;top:52px;z-index:56;width:290px;background:rgba(7,8,11,.72);border:1px solid #ffffff14;backdrop-filter:blur(6px);padding:10px 12px;font-size:10px;letter-spacing:.8px;line-height:1.7;pointer-events:none;}
+  #readout .t{font-size:12px;letter-spacing:2px;color:#fff;font-weight:700;} #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;} #readout .r span:first-child{color:var(--dim);white-space:nowrap;} #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:48px;transform:translateX(-50%);z-index:56;font-size:9.5px;letter-spacing:1px;color:var(--dim);pointer-events:none;white-space:nowrap;}
+  .btn.sm{padding:6px 9px;font-size:10px;}
+  @media (max-width:900px){
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:56vh;}
+    #readout{right:10px;left:10px;top:44px;width:auto;font-size:9px;padding:6px 8px;} #readout .rr,#readout .an{display:none;}
+    #cursor-info{display:none;}
+    #dock .btn{padding:6px 8px;font-size:10px;} .dock-group{padding:4px 6px;gap:6px;}
+  }
+  .pbox{display:none;} .pbox.on{display:block;}
+  #gl{cursor:grab;} #readout .tbl{margin-top:6px;font-size:9.5px;color:#b8c0cc;line-height:1.7;} #readout .tbl div{display:flex;justify-content:space-between;gap:8px;} #readout .tbl span:first-child{color:var(--dim);}
+  #empty{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:50;text-align:center;font-size:12px;letter-spacing:3px;color:var(--dim);pointer-events:none;opacity:0;transition:opacity .3s;} #empty.on{opacity:1;}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;} #gl.dragging{cursor:grabbing;}
+  #labels{position:fixed;inset:0;z-index:51;pointer-events:none;overflow:hidden;}
+  .atl{position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000;letter-spacing:.5px;white-space:nowrap;}
+  .atl.dark{color:#0a0b0f;text-shadow:none;}
+  .gh{font-size:9px;letter-spacing:2px;color:var(--dim);margin:12px 0 6px;} .gh:first-child{margin-top:0;}
+  #readout .comp{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:10px;} #readout .comp span i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline;}
+  #atomcard,#meas{margin-top:8px;padding-top:6px;border-top:1px solid #ffffff14;font-size:10px;line-height:1.7;} #atomcard b,#meas b{color:#fff;font-weight:700;} #meas .k{color:var(--cyan);}
+  #atomcard:empty,#meas:empty{display:none;}
+  @media(max-width:760px){#hint{white-space:normal;line-height:1.6;padding:0 14px;font-size:9px;letter-spacing:1.5px;}}
+  .atl.m{color:var(--cyan);background:#07080bd9;border:1px solid var(--cyan);padding:1px 5px;text-shadow:none;}
+  body.hud-hidden #readout,body.hud-hidden #ctl{opacity:0 !important;pointer-events:none !important;}
+
+  /* ---- atom builder ---- */
+  #readout{width:330px;max-height:calc(100vh - 210px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin;}
+  #readout::-webkit-scrollbar{width:3px;} #readout::-webkit-scrollbar-thumb{background:var(--red-dim);}
+  #ctl{width:310px;}
+  .prow{display:flex;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid #ffffff0d;}
+  .prow .dot{width:10px;height:10px;border-radius:50%;flex:none;margin-right:2px;}
+  .prow .nm{flex:1;font-size:9.5px;letter-spacing:1.2px;color:var(--dim);min-width:0;}
+  .prow .val{min-width:34px;text-align:center;font-size:15px;font-weight:700;color:#fff;}
+  .prow .btn.sm{padding:5px 7px;}
+  .brow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .brow .btn{flex:1 1 auto;font-size:10px;padding:7px 8px;text-align:center;}
+  .btn:disabled{opacity:.3;pointer-events:none;}
+  #btn-chain{border-color:var(--cyan);color:var(--cyan);} #btn-chain.active{border-color:var(--red);color:var(--red);}
+  .rl{position:absolute;transform:translateX(-50%);font-size:9.5px;letter-spacing:1.5px;color:#7fd8ff;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap;opacity:.85;display:none;}
+  .symrow{display:flex;gap:12px;align-items:center;}
+  .symbox{position:relative;width:74px;height:74px;flex:none;border:2px solid var(--cyan);background:rgba(79,216,255,.06);display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(79,216,255,.2);}
+  #sym-c{font-size:30px;font-weight:700;color:#fff;letter-spacing:0;}
+  #sym-z,#sym-a{position:absolute;font-size:10px;color:var(--cyan);} #sym-z{left:5px;bottom:4px;} #sym-a{left:5px;top:4px;}
+  .verdict{margin:10px 0 4px;padding:8px 10px;border:1px solid;display:flex;flex-direction:column;gap:2px;}
+  .verdict b{font-size:12px;letter-spacing:3px;} .verdict span{font-size:9.5px;letter-spacing:1px;opacity:.9;}
+  .verdict.ok{color:#46ff8a;border-color:#46ff8a88;background:rgba(70,255,138,.07);}
+  .verdict.warn{color:#ffb02e;border-color:#ffb02e88;background:rgba(255,176,46,.07);}
+  .verdict.bad{color:#ff4a3a;border-color:#ff4a3a88;background:rgba(255,74,58,.07);}
+  .verdict.none{color:var(--dim);border-color:#ffffff22;}
+  #ro-why,#ro-chem,#ro-decay{font-size:9.8px;line-height:1.65;color:#b8c0cc;margin-top:6px;}
+  #ro-why{min-height:9em;} #ro-decay{min-height:7.5em;} #ro-chem{min-height:5em;} #ro-decay b{color:#fff;}
+  #readout .k{color:var(--dim);font-size:9px;letter-spacing:2px;margin-top:6px;}
+  #readout h5{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:12px 0 4px;}
+  #chart{display:block;width:100%;aspect-ratio:3/2;border:1px solid #ffffff18;cursor:crosshair;margin-top:4px;}
+  .legend{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:8.5px;letter-spacing:.8px;color:var(--dim);margin-top:5px;} .legend i{display:inline-block;width:7px;height:7px;margin-right:4px;}
+  @media(max-width:900px){#chart,.legend,#readout h5.hm,#ro-why,#ro-chem,#ro-decay,#readout .rr{display:none;} #readout{max-height:36vh;} .symbox{width:46px;height:46px;} #sym-c{font-size:18px;} #sym-z,#sym-a{font-size:8px;} #ro-title{font-size:11px;}}
+
+</style>
+
+<body>
+
+<div id="loading"><div class="txt">BUILDING THE ATOM</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+
+<div id="topbar">
+  <a id="logo" href="/">‹ RAMESHVERSE</a>
+  <div id="stat">—</div>
+</div>
+
+<div id="readout">
+  <div class="symrow">
+    <div class="symbox"><span id="sym-a"></span><span id="sym-c">–</span><span id="sym-z"></span></div>
+    <div><div class="t" id="ro-title">—</div><div class="f" id="ro-sub">—</div></div>
+  </div>
+  <div class="verdict" id="verdict"></div>
+  <div class="an" id="ro-why"></div>
+  <div id="ro-decay"></div>
+  <div class="rr">
+    <div class="r"><span>PROTONS (Z)</span><span id="ro-z">—</span></div>
+    <div class="r"><span>NEUTRONS</span><span id="ro-nn">—</span></div>
+    <div class="r"><span>MASS NUMBER (A)</span><span id="ro-a">—</span></div>
+    <div class="r"><span>CHARGE</span><span id="ro-charge">—</span></div>
+    <div class="r"><span>ISOTOPE MASS</span><span id="ro-mass">—</span></div>
+    <div class="r"><span>FOUND IN NATURE</span><span id="ro-ab">—</span></div>
+    <div class="r"><span>KIND OF ELEMENT</span><span id="ro-cat">—</span></div>
+    <div class="r"><span>PLACE IN TABLE</span><span id="ro-gp">—</span></div>
+  </div>
+  <h5>ELECTRONS</h5>
+  <div class="r"><span style="color:var(--dim)">SHELLS (K, L, M…)</span><span id="ro-shells">—</span></div>
+  <div class="r"><span style="color:var(--dim)">OUTER SHELL</span><span id="ro-valence">—</span></div>
+  <div id="ro-chem"></div>
+  <h5 class="hm">EVERY KNOWN NUCLEUS · CLICK TO JUMP</h5>
+  <canvas id="chart"></canvas>
+  <div class="legend"><span><i style="background:#46ff8a"></i>STABLE</span><span><i style="background:#ffb02e"></i>YEARS+</span><span><i style="background:#ff7a2e"></i>DAYS</span><span><i style="background:#ff3b30"></i>SECONDS</span><span><i style="background:#a32bff"></i>FLASH</span><span><i style="background:#6b7686"></i>UNKNOWN</span></div>
+</div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>BUILD YOUR ATOM</h4>
+    <div id="parts"></div>
+    <div class="brow">
+      <button class="btn" id="btn-neutral" title="Make the electrons match the protons">NEUTRALISE</button>
+      <button class="btn" id="btn-stable" title="Set the neutrons to the commonest stable mix">MAKE STABLE</button>
+      <button class="btn" id="btn-clear">CLEAR</button>
+    </div>
+    <h4>RADIOACTIVE DECAY</h4>
+    <div class="brow">
+      <button class="btn" id="btn-decay" title="Decay one step (D)">DECAY ONE STEP</button>
+      <button class="btn" id="btn-chain">RUN THE DECAY CHAIN</button>
+    </div>
+    <div class="note">An unstable nucleus throws out particles until it reaches a stable one. Try uranium-238.</div>
+    <h4>TRY THESE</h4>
+    <div id="presets"></div>
+    <h4>SHOW</h4>
+    <div class="chips"><button class="chip on" id="t-orbits">ORBITS</button><button class="chip on" id="t-labels">SHELL LABELS</button></div>
+    <div class="note">Not to scale: a real nucleus is about 100,000 times smaller than the atom around it. Real electrons are a cloud of probability, not little balls on rings.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">+ AND − ADD OR REMOVE PARTICLES · DRAG TO ROTATE · SCROLL OR PINCH TO ZOOM</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Build panel (B)">☰ BUILD</button>
+    <button class="btn" id="btn-in" title="Zoom in (+)">＋</button>
+    <button class="btn" id="btn-out" title="Zoom out (−)">－</button>
+    <button class="btn active" id="btn-spin" title="Spin by itself (A)">SPIN: ON</button>
+    <button class="btn" id="btn-home" title="Reset the view (R)">RESET</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this atom">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE ATOM BUILDER</h3>
+  <p><b>THE DATA</b> The 3,557 known nuclei (their half-lives, how they decay, their masses and how common they are in nature) come from the open-source <b>mendeleev</b> database of elements and nuclides. The electron arrangement of each element is its real ground-state configuration, shown shell by shell.</p>
+  <p><b>WHAT "STABLE" MEANS</b> A nucleus counts as stable if nobody has ever seen it decay. Half-lives are measured values, and some are still uncertain. Where a half-life is not known, the page says so.</p>
+  <p><b>DECAY STEPS</b> The decay buttons follow the main decay mode of each nucleus. Real nuclei can sometimes decay in more than one way, and the page shows only the commonest.</p>
+  <p><b>A SIMPLIFIED PICTURE</b> This is a Bohr-style drawing. The nucleus is shown about 100,000 times too big compared with the electron orbits, so you can see it. Protons and neutrons are placed to pack tightly, not at their real positions. Real electrons are a cloud of probability, not little balls on rings, and the shells here only show how many electrons are in each one.</p>
+  <p><b>ADDING TOO MANY</b> Past the known elements, or with a very odd mix of particles, the page shows the nucleus as unstable even when nothing is recorded for it, because such nuclei have never been seen to last.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const DATA = {
+// els[z-1] = [symbol, name, atomic weight, group, period, kind of element, electrons per shell]
+els: [
+["H","Hydrogen",1.008,1,1,0,[1]],
+["He","Helium",4.003,18,1,1,[2]],
+["Li","Lithium",6.94,1,2,2,[2,1]],
+["Be","Beryllium",9.012,2,2,3,[2,2]],
+["B","Boron",10.81,13,2,4,[2,3]],
+["C","Carbon",12.011,14,2,0,[2,4]],
+["N","Nitrogen",14.007,15,2,0,[2,5]],
+["O","Oxygen",15.999,16,2,0,[2,6]],
+["F","Fluorine",18.998,17,2,5,[2,7]],
+["Ne","Neon",20.18,18,2,1,[2,8]],
+["Na","Sodium",22.99,1,3,2,[2,8,1]],
+["Mg","Magnesium",24.305,2,3,3,[2,8,2]],
+["Al","Aluminum",26.982,13,3,6,[2,8,3]],
+["Si","Silicon",28.085,14,3,4,[2,8,4]],
+["P","Phosphorus",30.974,15,3,0,[2,8,5]],
+["S","Sulfur",32.06,16,3,0,[2,8,6]],
+["Cl","Chlorine",35.45,17,3,5,[2,8,7]],
+["Ar","Argon",39.948,18,3,1,[2,8,8]],
+["K","Potassium",39.098,1,4,2,[2,8,8,1]],
+["Ca","Calcium",40.078,2,4,3,[2,8,8,2]],
+["Sc","Scandium",44.956,3,4,7,[2,8,9,2]],
+["Ti","Titanium",47.867,4,4,7,[2,8,10,2]],
+["V","Vanadium",50.941,5,4,7,[2,8,11,2]],
+["Cr","Chromium",51.996,6,4,7,[2,8,13,1]],
+["Mn","Manganese",54.938,7,4,7,[2,8,13,2]],
+["Fe","Iron",55.845,8,4,7,[2,8,14,2]],
+["Co","Cobalt",58.933,9,4,7,[2,8,15,2]],
+["Ni","Nickel",58.693,10,4,7,[2,8,16,2]],
+["Cu","Copper",63.546,11,4,7,[2,8,18,1]],
+["Zn","Zinc",65.38,12,4,7,[2,8,18,2]],
+["Ga","Gallium",69.723,13,4,6,[2,8,18,3]],
+["Ge","Germanium",72.63,14,4,4,[2,8,18,4]],
+["As","Arsenic",74.922,15,4,4,[2,8,18,5]],
+["Se","Selenium",78.971,16,4,0,[2,8,18,6]],
+["Br","Bromine",79.904,17,4,5,[2,8,18,7]],
+["Kr","Krypton",83.798,18,4,1,[2,8,18,8]],
+["Rb","Rubidium",85.468,1,5,2,[2,8,18,8,1]],
+["Sr","Strontium",87.62,2,5,3,[2,8,18,8,2]],
+["Y","Yttrium",88.906,3,5,7,[2,8,18,9,2]],
+["Zr","Zirconium",91.224,4,5,7,[2,8,18,10,2]],
+["Nb","Niobium",92.906,5,5,7,[2,8,18,12,1]],
+["Mo","Molybdenum",95.95,6,5,7,[2,8,18,13,1]],
+["Tc","Technetium",97.907,7,5,7,[2,8,18,13,2]],
+["Ru","Ruthenium",101.07,8,5,7,[2,8,18,15,1]],
+["Rh","Rhodium",102.906,9,5,7,[2,8,18,16,1]],
+["Pd","Palladium",106.42,10,5,7,[2,8,18,18]],
+["Ag","Silver",107.868,11,5,7,[2,8,18,18,1]],
+["Cd","Cadmium",112.414,12,5,7,[2,8,18,18,2]],
+["In","Indium",114.818,13,5,6,[2,8,18,18,3]],
+["Sn","Tin",118.71,14,5,6,[2,8,18,18,4]],
+["Sb","Antimony",121.76,15,5,4,[2,8,18,18,5]],
+["Te","Tellurium",127.6,16,5,4,[2,8,18,18,6]],
+["I","Iodine",126.904,17,5,5,[2,8,18,18,7]],
+["Xe","Xenon",131.293,18,5,1,[2,8,18,18,8]],
+["Cs","Cesium",132.905,1,6,2,[2,8,18,18,8,1]],
+["Ba","Barium",137.327,2,6,3,[2,8,18,18,8,2]],
+["La","Lanthanum",138.905,3,6,8,[2,8,18,18,9,2]],
+["Ce","Cerium",140.116,0,6,8,[2,8,18,19,9,2]],
+["Pr","Praseodymium",140.908,0,6,8,[2,8,18,21,8,2]],
+["Nd","Neodymium",144.242,0,6,8,[2,8,18,22,8,2]],
+["Pm","Promethium",144.913,0,6,8,[2,8,18,23,8,2]],
+["Sm","Samarium",150.36,0,6,8,[2,8,18,24,8,2]],
+["Eu","Europium",151.964,0,6,8,[2,8,18,25,8,2]],
+["Gd","Gadolinium",157.25,0,6,8,[2,8,18,25,9,2]],
+["Tb","Terbium",158.925,0,6,8,[2,8,18,27,8,2]],
+["Dy","Dysprosium",162.5,0,6,8,[2,8,18,28,8,2]],
+["Ho","Holmium",164.93,0,6,8,[2,8,18,29,8,2]],
+["Er","Erbium",167.259,0,6,8,[2,8,18,30,8,2]],
+["Tm","Thulium",168.934,0,6,8,[2,8,18,31,8,2]],
+["Yb","Ytterbium",173.045,0,6,8,[2,8,18,32,8,2]],
+["Lu","Lutetium",174.967,0,6,7,[2,8,18,32,9,2]],
+["Hf","Hafnium",178.49,4,6,7,[2,8,18,32,10,2]],
+["Ta","Tantalum",180.948,5,6,7,[2,8,18,32,11,2]],
+["W","Tungsten",183.84,6,6,7,[2,8,18,32,12,2]],
+["Re","Rhenium",186.207,7,6,7,[2,8,18,32,13,2]],
+["Os","Osmium",190.23,8,6,7,[2,8,18,32,14,2]],
+["Ir","Iridium",192.217,9,6,7,[2,8,18,32,15,2]],
+["Pt","Platinum",195.084,10,6,7,[2,8,18,32,17,1]],
+["Au","Gold",196.967,11,6,7,[2,8,18,32,18,1]],
+["Hg","Mercury",200.592,12,6,7,[2,8,18,32,18,2]],
+["Tl","Thallium",204.38,13,6,6,[2,8,18,32,18,3]],
+["Pb","Lead",207.2,14,6,6,[2,8,18,32,18,4]],
+["Bi","Bismuth",208.98,15,6,6,[2,8,18,32,18,5]],
+["Po","Polonium",209.0,16,6,4,[2,8,18,32,18,6]],
+["At","Astatine",210.0,17,6,5,[2,8,18,32,18,7]],
+["Rn","Radon",222.0,18,6,1,[2,8,18,32,18,8]],
+["Fr","Francium",223.0,1,7,2,[2,8,18,32,18,8,1]],
+["Ra","Radium",226.0,2,7,3,[2,8,18,32,18,8,2]],
+["Ac","Actinium",227.0,3,7,9,[2,8,18,32,18,9,2]],
+["Th","Thorium",232.038,0,7,9,[2,8,18,32,18,10,2]],
+["Pa","Protactinium",231.036,0,7,9,[2,8,18,32,20,9,2]],
+["U","Uranium",238.029,0,7,9,[2,8,18,32,21,9,2]],
+["Np","Neptunium",237.0,0,7,9,[2,8,18,32,22,9,2]],
+["Pu","Plutonium",244.0,0,7,9,[2,8,18,32,24,8,2]],
+["Am","Americium",243.0,0,7,9,[2,8,18,32,25,8,2]],
+["Cm","Curium",247.0,0,7,9,[2,8,18,32,25,9,2]],
+["Bk","Berkelium",247.0,0,7,9,[2,8,18,32,27,8,2]],
+["Cf","Californium",251.0,0,7,9,[2,8,18,32,28,8,2]],
+["Es","Einsteinium",252.0,0,7,9,[2,8,18,32,29,8,2]],
+["Fm","Fermium",257.0,0,7,9,[2,8,18,32,30,8,2]],
+["Md","Mendelevium",258.0,0,7,9,[2,8,18,32,31,8,2]],
+["No","Nobelium",259.0,0,7,9,[2,8,18,32,32,8,2]],
+["Lr","Lawrencium",262.0,0,7,7,[2,8,18,32,32,8,3]],
+["Rf","Rutherfordium",267.0,4,7,7,[2,8,18,32,32,10,2]],
+["Db","Dubnium",268.0,5,7,7,[2,8,18,32,32,11,2]],
+["Sg","Seaborgium",271.0,6,7,7,[2,8,18,32,32,12,2]],
+["Bh","Bohrium",274.0,7,7,7,[2,8,18,32,32,13,2]],
+["Hs","Hassium",269.0,8,7,7,[2,8,18,32,32,14,2]],
+["Mt","Meitnerium",276.0,9,7,7,[2,8,18,32,32,15,2]],
+["Ds","Darmstadtium",281.0,10,7,7,[2,8,18,32,32,17,1]],
+["Rg","Roentgenium",281.0,11,7,7,[2,8,18,32,32,18,1]],
+["Cn","Copernicium",285.0,12,7,7,[2,8,18,32,32,18,2]],
+["Nh","Nihonium",286.0,13,7,6,[2,8,18,32,32,18,3]],
+["Fl","Flerovium",289.0,14,7,6,[2,8,18,32,32,18,4]],
+["Mc","Moscovium",288.0,15,7,6,[2,8,18,32,32,18,5]],
+["Lv","Livermorium",293.0,16,7,6,[2,8,18,32,32,18,6]],
+["Ts","Tennessine",294.0,17,7,5,[2,8,18,32,32,18,7]],
+["Og","Oganesson",294.0,18,7,1,[2,8,18,32,32,18,8]]
+],
+// nuc[z] = list of [neutrons, half-life in seconds (0 stable, -1 unknown, -2 never seen), main decay mode, % in nature, mass in u]
+nuc: {
+"1":[[0,0,"",99.9855,1.0078],[1,0,"",0.0145,2.0141],[2,389000000.0,"b-",0,3.016],[3,1.39e-22,"n",0,4.0264],[4,8.6e-23,"2n",0,5.0353],[5,2.94e-22,"",0,6.045],[6,6.52e-22,"",0,7.0527]],
+"2":[[1,0,"",0.0002,3.016],[2,0,"",99.9998,4.0026],[3,6.02e-22,"n",0,5.0121],[4,0.807,"b-",0,6.0189],[5,2.51e-21,"n",0,7.028],[6,0.12,"b-",0,8.0339],[7,2.5e-21,"n",0,9.0439],[8,2.6e-22,"2n",0,10.0528]],
+"3":[[0,-1,"",0,3.0308],[1,9.1e-23,"p",0,4.0272],[2,3.7e-22,"p",0,5.0125],[3,0,"",4.85,6.0151],[4,0,"",95.15,7.016],[5,0.839,"b-",0,8.0225],[6,0.178,"b-",0,9.0268],[7,2e-21,"n",0,10.0355],[8,0.00875,"b-",0,11.0437],[9,-2,"",0,12.0526],[10,3.3e-21,"2n",0,13.0612]],
+"4":[[1,-1,"",0,5.0399],[2,5e-21,"2p",0,6.0197],[3,4600000.0,"ec",0,7.0169],[4,8.19e-17,"a",0,8.0053],[5,0,"",100.0,9.0122],[6,43800000000000.0,"b-",0,10.0135],[7,13.8,"b-",0,11.0217],[8,0.0215,"b-",0,12.0269],[9,1e-21,"",0,13.0361],[10,0.00453,"b-",0,14.0429],[11,7.9e-22,"n",0,15.0535],[12,6.5e-22,"2n",0,16.0617]],
+"5":[[1,-1,"",0,6.0508],[2,5.7e-22,"p",0,7.0297],[3,0.772,"b+",0,8.0246],[4,8e-19,"p",0,9.0133],[5,0,"",19.65,10.0129],[6,0,"",80.35,11.0093],[7,0.0202,"b-",0,12.0144],[8,0.0172,"b-",0,13.0178],[9,0.0124,"b-",0,14.0254],[10,0.0102,"b-",0,15.0311],[11,-1,"",0,16.0398],[12,0.00508,"b-",0,17.0469],[13,-2,"n",0,18.0556],[14,0.00292,"b-",0,19.0642],[15,-1,"n",0,20.0745],[16,-1,"2n",0,21.0841]],
+"6":[[2,3.5e-21,"2p",0,8.0376],[3,0.127,"b+",0,9.031],[4,19.3,"b+",0,10.0169],[5,1220.0,"b+",0,11.0114],[6,0,"",98.94,12.0],[7,0,"",1.06,13.0034],[8,180000000000.0,"b-",0,14.0032],[9,2.45,"b-",0,15.0106],[10,0.75,"b-",0,16.0147],[11,0.193,"b-",0,17.0226],[12,0.092,"b-",0,18.0268],[13,0.0462,"b-",0,19.0348],[14,0.016,"b-",0,20.0403],[15,-2,"",0,21.049],[16,0.0062,"b-",0,22.0576],[17,-2,"",0,23.0689]],
+"7":[[3,1.43e-22,"",0,10.0417],[4,5.85e-22,"p",0,11.0262],[5,0.011,"b+",0,12.0186],[6,598.0,"b+",0,13.0057],[7,0,"",99.6205,14.0031],[8,0,"",0.3795,15.0001],[9,7.13,"b-",0,16.0061],[10,4.17,"b-",0,17.0084],[11,0.619,"b-",0,18.0141],[12,0.336,"b-",0,19.017],[13,0.136,"b-",0,20.0234],[14,0.085,"b-",0,21.0271],[15,0.023,"b-",0,22.0341],[16,0.0139,"b-",0,23.0394],[17,-2,"",0,24.0504],[18,-2,"",0,25.0601]],
+"8":[[3,1.98e-22,"2p",0,11.0512],[4,8.9e-21,"2p",0,12.0344],[5,0.00858,"b+",0,13.0248],[6,70.6,"b+",0,14.0086],[7,122.0,"b+",0,15.0031],[8,0,"",99.757,15.9949],[9,0,"",0.0384,16.9991],[10,0,"",0.2045,17.9992],[11,26.5,"b-",0,19.0036],[12,13.5,"b-",0,20.0041],[13,3.42,"b-",0,21.0087],[14,2.25,"b-",0,22.01],[15,0.097,"b-",0,23.0157],[16,0.0774,"b-",0,24.0199],[17,5.18e-21,"n",0,25.0293],[18,4.2e-12,"2n",0,26.0372],[19,-2,"",0,27.048],[20,-2,"b-",0,28.0559]],
+"9":[[4,-2,"",0,13.0451],[5,5e-22,"",0,14.0343],[6,1.1e-21,"p",0,15.0178],[7,2.1e-20,"p",0,16.0115],[8,64.4,"b+",0,17.0021],[9,6580.0,"b+",0,18.0009],[10,0,"",100.0,18.9984],[11,11.0,"b-",0,20.0],[12,4.16,"b-",0,20.9999],[13,4.23,"b-",0,22.003],[14,2.23,"b-",0,23.0035],[15,0.384,"b-",0,24.0081],[16,0.08,"b-",0,25.0122],[17,0.0082,"b-",0,26.02],[18,0.005,"b-",0,27.027],[19,4.6e-20,"n",0,28.0359],[20,0.0025,"b-",0,29.0431],[21,-2,"",0,30.0526],[22,-1,"",0,31.061]],
+"10":[[5,7.7e-22,"2p",0,15.0432],[6,-1,"2p",0,16.0258],[7,0.109,"b+",0,17.0177],[8,1.66,"b+",0,18.0057],[9,17.3,"b+",0,19.0019],[10,0,"",90.48,19.9924],[11,0,"",0.27,20.9938],[12,0,"",9.25,21.9914],[13,37.1,"b-",0,22.9945],[14,203.0,"b-",0,23.9936],[15,0.602,"b-",0,24.9978],[16,0.197,"b-",0,26.0005],[17,0.0309,"b-",0,27.0076],[18,0.0188,"b-",0,28.0121],[19,0.0147,"b-",0,29.0198],[20,0.00722,"b-",0,30.025],[21,0.0034,"b-",0,31.0335],[22,0.0035,"b-",0,32.0397],[23,-2,"",0,33.0495],[24,-1,"",0,34.0567]],
+"11":[[6,-2,"p",0,17.0373],[7,1.3e-21,"p",0,18.0269],[8,-1,"p",0,19.0139],[9,0.448,"b+",0,20.0074],[10,22.5,"b+",0,20.9977],[11,82100000.0,"b+",0,21.9944],[12,0,"",100.0,22.9898],[13,53800.0,"b-",0,23.991],[14,59.1,"b-",0,24.99],[15,1.07,"b-",0,25.9926],[16,0.301,"b-",0,26.9941],[17,0.0331,"b-",0,27.9989],[18,0.0432,"b-",0,29.0029],[19,0.0459,"b-",0,30.0091],[20,0.0168,"b-",0,31.0131],[21,0.0129,"b-",0,32.02],[22,0.0082,"b-",0,33.0255],[23,0.0055,"b-",0,34.034],[24,0.0015,"b-",0,35.0406],[25,-2,"",0,36.0493],[26,-1,"",0,37.057],[27,-2,"",0,38.0665],[28,-1,"",0,39.0751]],
+"12":[[7,5e-12,"2p",0,19.0342],[8,0.0904,"b+",0,20.0188],[9,0.12,"b+",0,21.0117],[10,3.87,"b+",0,21.9996],[11,11.3,"b+",0,22.9941],[12,0,"",78.965,23.985],[13,0,"",10.011,24.9858],[14,0,"",11.025,25.9826],[15,566.0,"b-",0,26.9843],[16,75300.0,"b-",0,27.9839],[17,1.3,"b-",0,28.9886],[18,0.317,"b-",0,29.9905],[19,0.27,"b-",0,30.9966],[20,0.0804,"b-",0,31.9991],[21,0.092,"b-",0,33.0053],[22,0.0449,"b-",0,34.0089],[23,0.0113,"b-",0,35.0168],[24,0.0039,"b-",0,36.0219],[25,0.008,"",0,37.0303],[26,-1,"b-",0,38.0366],[27,-2,"",0,39.0459],[28,-1,"",0,40.0532],[29,-2,"",0,41.0624]],
+"13":[[8,-2,"",0,21.0291],[9,0.0911,"b+",0,22.0195],[10,0.446,"b+",0,23.0072],[11,2.05,"b+",0,23.9999],[12,7.17,"b+",0,24.9904],[13,22600000000000.0,"b+",0,25.9869],[14,0,"",100.0,26.9815],[15,135.0,"b-",0,27.9819],[16,394.0,"b-",0,28.9805],[17,3.62,"b-",0,29.983],[18,0.644,"b-",0,30.9839],[19,0.0326,"b-",0,31.9881],[20,0.0415,"b-",0,32.9909],[21,0.0537,"b-",0,33.9968],[22,0.0382,"b-",0,34.9998],[23,0.09,"b-",0,36.0064],[24,0.0114,"b-",0,37.0105],[25,0.009,"b-",0,38.0177],[26,0.0076,"b-",0,39.0231],[27,-1,"",0,40.0309],[28,-1,"",0,41.0371],[29,-1,"",0,42.0451],[30,-1,"",0,43.0518]],
+"14":[[8,0.0287,"b+",0,22.0361],[9,0.0423,"b+",0,23.0257],[10,0.143,"b+",0,24.0115],[11,0.221,"b+",0,25.0041],[12,2.25,"b+",0,25.9923],[13,4.12,"b+",0,26.9867],[14,0,"",92.2545,27.9769],[15,0,"",4.672,28.9765],[16,0,"",3.0735,29.9738],[17,9430.0,"b-",0,30.9754],[18,4950000000.0,"b-",0,31.9742],[19,6.18,"b-",0,32.978],[20,2.77,"b-",0,33.9785],[21,0.78,"b-",0,34.9846],[22,0.503,"b-",0,35.9866],[23,0.141,"b-",0,36.9929],[24,0.063,"b-",0,37.9955],[25,0.0412,"b-",0,39.0025],[26,0.0312,"b-",0,40.0061],[27,0.02,"b-",0,41.0142],[28,0.0125,"b-",0,42.0181],[29,-1,"",0,43.0261],[30,-1,"",0,44.0315],[31,-1,"",0,45.0398]],
+"15":[[9,-2,"",0,24.0365],[10,-2,"",0,25.0217],[11,0.0436,"b+",0,26.0118],[12,0.26,"b+",0,26.9993],[13,0.27,"b+",0,27.9923],[14,4.1,"b+",0,28.9818],[15,150.0,"b+",0,29.9783],[16,0,"",100.0,30.9738],[17,1230000.0,"b-",0,31.9739],[18,2190000.0,"b-",0,32.9717],[19,12.4,"b-",0,33.9736],[20,47.3,"b-",0,34.9733],[21,5.6,"b-",0,35.9783],[22,2.31,"b-",0,36.9796],[23,0.64,"b-",0,37.9843],[24,0.282,"b-",0,38.9863],[25,0.15,"b-",0,39.9913],[26,0.101,"b-",0,40.9947],[27,0.0485,"b-",0,42.0012],[28,0.0358,"b-",0,43.0054],[29,0.0185,"b-",0,44.0119],[30,-1,"",0,45.0171],[31,-1,"",0,46.0245],[32,-1,"",0,47.0309]],
+"16":[[10,-2,"",0,26.0297],[11,0.0163,"b+",0,27.0188],[12,0.125,"b+",0,28.0044],[13,0.188,"b+",0,28.9967],[14,1.18,"b+",0,29.9849],[15,2.55,"b+",0,30.9796],[16,0,"",94.85,31.9721],[17,0,"",0.763,32.9715],[18,0,"",4.365,33.9679],[19,7550000.0,"b-",0,34.969],[20,0,"",0.0158,35.9671],[21,303.0,"b-",0,36.9711],[22,10200.0,"b-",0,37.9712],[23,11.5,"b-",0,38.9751],[24,8.8,"b-",0,39.9755],[25,1.99,"b-",0,40.9796],[26,1.02,"b-",0,41.9811],[27,0.265,"b-",0,42.9869],[28,0.1,"b-",0,43.9901],[29,0.068,"b-",0,44.9964],[30,0.05,"b-",0,46.0007],[31,-1,"",0,47.0077],[32,-1,"",0,48.0133],[33,-1,"",0,49.0219]],
+"17":[[11,-2,"p",0,28.0303],[12,5.4e-21,"p",0,29.0151],[13,-2,"p",0,30.005],[14,0.19,"b+",0,30.9924],[15,0.298,"b+",0,31.9857],[16,2.5,"b+",0,32.9775],[17,1.53,"b+",0,33.9738],[18,0,"",75.8,34.9689],[19,9510000000000.0,"b-",0,35.9683],[20,0,"",24.2,36.9659],[21,2230.0,"b-",0,37.968],[22,3370.0,"b-",0,38.968],[23,81.0,"b-",0,39.9704],[24,38.4,"b-",0,40.9707],[25,6.8,"b-",0,41.9733],[26,3.13,"b-",0,42.9741],[27,0.562,"b-",0,43.978],[28,0.413,"b-",0,44.9804],[29,0.232,"b-",0,45.9853],[30,0.101,"b-",0,46.9897],[31,-1,"",0,47.9954],[32,-1,"",0,49.0008],[33,-1,"",0,50.0083],[34,-1,"",0,51.0153],[35,-1,"",0,52.024]],
+"18":[[11,-2,"2p",0,29.0408],[12,-1,"2p",0,30.0237],[13,0.015,"b+",0,31.0122],[14,0.098,"b+",0,31.9976],[15,0.173,"b+",0,32.9899],[16,0.846,"b+",0,33.9803],[17,1.78,"b+",0,34.9753],[18,0,"",0.3336,35.9675],[19,3020000.0,"ec",0,36.9668],[20,0,"",0.0629,37.9627],[21,8460000000.0,"b-",0,38.9643],[22,0,"",99.6035,39.9624],[23,6580.0,"b-",0,40.9645],[24,1040000000.0,"b-",0,41.963],[25,322.0,"b-",0,42.9656],[26,712.0,"b-",0,43.9649],[27,21.5,"b-",0,44.968],[28,8.4,"b-",0,45.968],[29,1.23,"b-",0,46.9728],[30,0.415,"b-",0,47.976],[31,0.236,"b-",0,48.9817],[32,0.106,"b-",0,49.9858],[33,-1,"",0,50.993],[34,-1,"",0,51.9985],[35,-1,"",0,53.0073],[36,-1,"",0,54.0135]],
+"19":[[12,-1,"2p",0,31.0368],[13,-2,"",0,32.0236],[14,-2,"",0,33.0081],[15,-2,"",0,33.9987],[16,0.175,"b+",0,34.988],[17,0.341,"b+",0,35.9813],[18,1.24,"b+",0,36.9734],[19,459.0,"b+",0,37.9691],[20,0,"",93.2581,38.9637],[21,3.94e+16,"b-",0.0117,39.964],[22,0,"",6.7302,40.9618],[23,44500.0,"b-",0,41.9624],[24,80300.0,"b-",0,42.9607],[25,1330.0,"b-",0,43.9616],[26,1070.0,"b-",0,44.9607],[27,96.3,"b-",0,45.962],[28,17.4,"b-",0,46.9617],[29,6.83,"b-",0,47.9653],[30,1.26,"b-",0,48.9682],[31,0.472,"b-",0,49.9724],[32,0.365,"b-",0,50.9758],[33,0.11,"b-",0,51.9816],[34,0.03,"b-",0,52.9868],[35,0.01,"b-",0,53.9945],[36,-1,"",0,55.0005],[37,-1,"",0,56.0086],[38,-1,"",0,57.0152],[39,-1,"",0,58.0235],[40,-1,"",0,59.0309]],
+"20":[[13,-2,"",0,33.0333],[14,-2,"",0,34.016],[15,0.0257,"b+",0,35.0056],[16,0.101,"b+",0,35.9931],[17,0.181,"b+",0,36.9859],[18,0.444,"b+",0,37.9763],[19,0.86,"b+",0,38.9707],[20,0,"",96.941,39.9626],[21,3140000000000.0,"ec",0,40.9623],[22,0,"",0.647,41.9586],[23,0,"",0.135,42.9588],[24,0,"",2.086,43.9555],[25,14000000.0,"b-",0,44.9562],[26,0,"",0.004,45.9537],[27,392000.0,"b-",0,46.9545],[28,1.77e+27,"2b-",0.187,47.9525],[29,523.0,"b-",0,48.9557],[30,13.4,"b-",0,49.9575],[31,10.0,"b-",0,50.961],[32,4.6,"b-",0,51.9632],[33,0.461,"b-",0,52.9685],[34,0.09,"b-",0,53.973],[35,0.022,"b-",0,54.98],[36,0.011,"b-",0,55.9855],[37,-1,"",0,56.993],[38,-1,"",0,57.9984],[39,-1,"",0,59.0062],[40,-1,"",0,60.0118],[41,-1,"",0,61.0204]],
+"21":[[14,-2,"",0,35.0291],[15,-2,"",0,36.0173],[16,-2,"",0,37.0041],[17,-2,"",0,37.9954],[18,-2,"p",0,38.9848],[19,0.182,"b+",0,39.978],[20,0.596,"b+",0,40.9693],[21,0.681,"b+",0,41.9655],[22,14000.0,"b+",0,42.9612],[23,14600.0,"b+",0,43.9594],[24,0,"",100.0,44.9559],[25,7240000.0,"b-",0,45.9552],[26,289000.0,"b-",0,46.9524],[27,157000.0,"b-",0,47.9522],[28,3430.0,"b-",0,48.95],[29,102.0,"b-",0,49.9522],[30,12.4,"b-",0,50.9536],[31,8.2,"b-",0,51.9565],[32,2.4,"b-",0,52.9584],[33,0.526,"b-",0,53.963],[34,0.096,"b-",0,54.9669],[35,0.026,"b-",0,55.9726],[36,0.022,"b-",0,56.977],[37,0.012,"b-",0,57.9834],[38,-1,"",0,58.9884],[39,-1,"",0,59.9951],[40,-1,"",0,61.0005],[41,-1,"",0,62.0078],[42,-1,"",0,63.014]],
+"22":[[15,-2,"",0,37.027],[16,-2,"",0,38.0122],[17,0.0285,"b+",0,39.0027],[18,0.0524,"b+",0,39.9903],[19,0.0819,"b+",0,40.9831],[20,0.208,"b+",0,41.973],[21,0.509,"b+",0,42.9685],[22,1870000000.0,"ec",0,43.9597],[23,11100.0,"b+",0,44.9581],[24,0,"",8.25,45.9526],[25,0,"",7.44,46.9518],[26,0,"",73.72,47.9479],[27,0,"",5.41,48.9479],[28,0,"",5.18,49.9448],[29,346.0,"b-",0,50.9466],[30,102.0,"b-",0,51.9469],[31,32.7,"b-",0,52.9497],[32,2.1,"b-",0,53.9509],[33,1.3,"b-",0,54.9551],[34,0.2,"b-",0,55.9577],[35,0.095,"b-",0,56.9631],[36,0.055,"b-",0,57.9668],[37,0.0285,"b-",0,58.9722],[38,0.0222,"b-",0,59.9763],[39,0.015,"b-",0,60.9824],[40,-1,"",0,61.9869],[41,-1,"",0,62.9937],[42,-1,"",0,63.9984],[43,-1,"",0,65.0056]],
+"23":[[16,-2,"",0,39.0242],[17,-2,"",0,40.0134],[18,-2,"",0,41.0003],[19,-2,"",0,41.9918],[20,0.0793,"b+",0,42.9808],[21,0.111,"b+",0,43.9744],[22,0.547,"b+",0,44.9658],[23,0.423,"b+",0,45.9602],[24,1960.0,"b+",0,46.9549],[25,1380000.0,"b+",0,47.9523],[26,28500000.0,"ec",0,48.9485],[27,8.55e+24,"b+",0.25,49.9472],[28,0,"",99.75,50.944],[29,225.0,"b-",0,51.9448],[30,92.6,"b-",0,52.9443],[31,49.8,"b-",0,53.9464],[32,6.54,"b-",0,54.9473],[33,0.216,"b-",0,55.9504],[34,0.35,"b-",0,56.9523],[35,0.191,"b-",0,57.9566],[36,0.095,"b-",0,58.9596],[37,0.122,"b-",0,59.9645],[38,0.0482,"b-",0,60.9676],[39,0.0336,"b-",0,61.9729],[40,0.0196,"b-",0,62.9767],[41,0.015,"b-",0,63.9825],[42,-1,"",0,64.987],[43,-1,"",0,65.9932],[44,-1,"",0,66.9981]],
+"24":[[17,-2,"",0,41.0219],[18,0.0133,"b+",0,42.0076],[19,0.0211,"b+",0,42.9979],[20,0.0428,"b+",0,43.9856],[21,0.0609,"b+",0,44.9791],[22,0.224,"b+",0,45.9684],[23,0.462,"b+",0,46.9629],[24,77600.0,"b+",0,47.954],[25,2540.0,"b+",0,48.9513],[26,0,"",4.345,49.946],[27,2390000.0,"ec",0,50.9448],[28,0,"",83.789,51.9405],[29,0,"",9.501,52.9406],[30,0,"",2.365,53.9389],[31,210.0,"b-",0,54.9408],[32,356.0,"b-",0,55.9406],[33,21.1,"b-",0,56.9436],[34,7.0,"b-",0,57.9442],[35,1.05,"b-",0,58.9483],[36,0.49,"b-",0,59.9496],[37,0.243,"b-",0,60.9544],[38,0.206,"b-",0,61.9561],[39,0.129,"b-",0,62.9612],[40,0.043,"b-",0,63.9639],[41,0.0275,"b-",0,64.9696],[42,0.0238,"b-",0,65.973],[43,-1,"",0,66.9793],[44,-1,"",0,67.9832],[45,-1,"",0,68.9897],[46,-1,"",0,69.9939]],
+"25":[[18,-2,"",0,43.0186],[19,-2,"",0,44.008],[20,-2,"",0,44.9947],[21,0.0362,"b+",0,45.9867],[22,0.088,"b+",0,46.9758],[23,0.158,"b+",0,47.9685],[24,0.382,"b+",0,48.9596],[25,0.283,"b+",0,49.9542],[26,2750.0,"b+",0,50.9482],[27,483000.0,"b+",0,51.9456],[28,117000000000000.0,"ec",0,52.9413],[29,27000000.0,"ec",0,53.9404],[30,0,"",100.0,54.938],[31,9280.0,"b-",0,55.9389],[32,85.4,"b-",0,56.9383],[33,3.0,"b-",0,57.9401],[34,4.59,"b-",0,58.9404],[35,0.28,"b-",0,59.9431],[36,0.709,"b-",0,60.9445],[37,0.092,"b-",0,61.9479],[38,0.275,"b-",0,62.9497],[39,0.0888,"b-",0,63.9538],[40,0.0919,"b-",0,64.956],[41,0.0638,"b-",0,65.9605],[42,0.0467,"b-",0,66.9639],[43,0.0337,"b-",0,67.969],[44,0.0221,"b-",0,68.9728],[45,0.0199,"b-",0,69.978],[46,-1,"",0,70.9822],[47,-1,"",0,71.988],[48,-1,"",0,72.9928]],
+"26":[[19,0.0025,"2p",0,45.0155],[20,0.013,"b+",0,46.0013],[21,0.0219,"b+",0,46.9923],[22,0.0453,"b+",0,47.9807],[23,0.0647,"b+",0,48.9734],[24,0.152,"b+",0,49.963],[25,0.305,"b+",0,50.9569],[26,29800.0,"b+",0,51.9481],[27,511.0,"b+",0,52.9453],[28,0,"",5.845,53.9396],[29,87000000.0,"ec",0,54.9383],[30,0,"",91.754,55.9349],[31,0,"",2.119,56.9354],[32,0,"",0.282,57.9333],[33,3840000.0,"b-",0,58.9349],[34,82700000000000.0,"b-",0,59.9341],[35,359.0,"b-",0,60.9367],[36,68.0,"b-",0,61.9368],[37,6.1,"b-",0,62.9403],[38,2.0,"b-",0,63.941],[39,0.805,"b-",0,64.945],[40,0.467,"b-",0,65.9462],[41,0.394,"b-",0,66.9509],[42,0.188,"b-",0,67.9529],[43,0.162,"b-",0,68.9579],[44,0.0614,"b-",0,69.9604],[45,0.0343,"b-",0,70.9657],[46,0.017,"b-",0,71.9686],[47,0.0129,"b-",0,72.9742],[48,0.005,"b-",0,73.9778],[49,-1,"",0,74.9842],[50,-1,"",0,75.9886]],
+"27":[[20,-2,"",0,47.0114],[21,-2,"",0,48.0019],[22,-2,"",0,48.9895],[23,0.0388,"b+",0,49.9811],[24,0.0688,"b+",0,50.9706],[25,0.112,"b+",0,51.9631],[26,0.245,"b+",0,52.9542],[27,0.193,"b+",0,53.9485],[28,63100.0,"b+",0,54.942],[29,6670000.0,"b+",0,55.9398],[30,23500000.0,"ec",0,56.9363],[31,6120000.0,"b+",0,57.9358],[32,0,"",100.0,58.9332],[33,166000000.0,"b-",0,59.9338],[34,5940.0,"b-",0,60.9325],[35,92.4,"b-",0,61.9341],[36,26.9,"b-",0,62.9336],[37,0.3,"b-",0,63.9358],[38,1.16,"b-",0,64.9365],[39,0.194,"b-",0,65.9394],[40,0.329,"b-",0,66.9406],[41,0.2,"b-",0,67.9446],[42,0.18,"b-",0,68.9459],[43,0.508,"b-",0,69.9501],[44,0.08,"b-",0,70.9524],[45,0.0515,"b-",0,71.9567],[46,0.042,"b-",0,72.9592],[47,0.0313,"b-",0,73.964],[48,0.0265,"b-",0,74.9672],[49,0.023,"b-",0,75.9725],[50,0.015,"b-",0,76.9765],[51,-1,"",0,77.9836]],
+"28":[[20,0.0028,"2p",0,48.0195],[21,0.0075,"b+",0,49.0092],[22,0.0185,"b+",0,49.9963],[23,0.0238,"b+",0,50.9875],[24,0.0418,"b+",0,51.9758],[25,0.0552,"b+",0,52.9682],[26,0.114,"b+",0,53.9578],[27,0.204,"b+",0,54.9513],[28,525000.0,"b+",0,55.9421],[29,128000.0,"b+",0,56.9398],[30,0,"",68.0769,57.9353],[31,2560000000000.0,"b+",0,58.9343],[32,0,"",26.2231,59.9308],[33,0,"",1.1399,60.9311],[34,0,"",3.6345,61.9283],[35,3190000000.0,"b-",0,62.9297],[36,0,"",0.9256,63.928],[37,9060.0,"b-",0,64.9301],[38,197000.0,"b-",0,65.9291],[39,21.0,"b-",0,66.9316],[40,29.0,"b-",0,67.9319],[41,11.4,"b-",0,68.9356],[42,6.0,"b-",0,69.9364],[43,2.56,"b-",0,70.9405],[44,1.57,"b-",0,71.9418],[45,0.84,"b-",0,72.9462],[46,0.508,"b-",0,73.9477],[47,0.332,"b-",0,74.9525],[48,0.235,"b-",0,75.9547],[49,0.159,"b-",0,76.9599],[50,0.122,"b-",0,77.9626],[51,0.044,"b-",0,78.9698],[52,0.03,"b-",0,79.9751],[53,-1,"",0,80.9827],[54,-1,"",0,81.9885]],
+"29":[[23,-2,"",0,51.998],[24,-2,"",0,52.9859],[25,-2,"",0,53.9772],[26,0.0559,"b+",0,54.966],[27,0.0808,"b+",0,55.9585],[28,0.196,"b+",0,56.9492],[29,3.2,"b+",0,57.9445],[30,81.5,"b+",0,58.9395],[31,1420.0,"b+",0,59.9374],[32,12000.0,"b+",0,60.9335],[33,580.0,"b+",0,61.9326],[34,0,"",69.15,62.9296],[35,45700.0,"b+",0,63.9298],[36,0,"",30.85,64.9278],[37,307.0,"b-",0,65.9289],[38,223000.0,"b-",0,66.9277],[39,30.9,"b-",0,67.9296],[40,171.0,"b-",0,68.9294],[41,44.5,"b-",0,69.9324],[42,19.4,"b-",0,70.9327],[43,6.63,"b-",0,71.9358],[44,4.2,"b-",0,72.9367],[45,1.61,"b-",0,73.9399],[46,1.22,"b-",0,74.9415],[47,0.638,"b-",0,75.9453],[48,0.47,"b-",0,76.9475],[49,0.331,"b-",0,77.9519],[50,0.241,"b-",0,78.9545],[51,0.113,"b-",0,79.9606],[52,0.0732,"b-",0,80.9657],[53,0.034,"b-",0,81.9724],[54,-1,"",0,82.9781],[55,-2,"",0,83.9853]],
+"30":[[24,0.0018,"2p",0,53.9939],[25,0.0198,"b+",0,54.9847],[26,0.0324,"b+",0,55.9727],[27,0.0457,"b+",0,56.9651],[28,0.086,"b+",0,57.9546],[29,0.179,"b+",0,58.9493],[30,143.0,"b+",0,59.9418],[31,89.1,"b+",0,60.9395],[32,33100.0,"b+",0,61.9343],[33,2310.0,"b+",0,62.9332],[34,0,"",49.17,63.9291],[35,21100000.0,"b+",0,64.9292],[36,0,"",27.73,65.926],[37,0,"",4.04,66.9271],[38,0,"",18.45,67.9248],[39,3380.0,"b-",0,68.9266],[40,0,"",0.61,69.9253],[41,144.0,"b-",0,70.9277],[42,167000.0,"b-",0,71.9268],[43,24.5,"b-",0,72.9296],[44,95.6,"b-",0,73.9294],[45,10.2,"b-",0,74.9328],[46,5.7,"b-",0,75.9331],[47,2.08,"b-",0,76.9369],[48,1.47,"b-",0,77.9383],[49,0.746,"b-",0,78.9426],[50,0.562,"b-",0,79.9446],[51,0.299,"b-",0,80.9504],[52,0.178,"b-",0,81.9546],[53,0.1,"b-",0,82.961],[54,0.054,"b-",0,83.9658],[55,-1,"",0,84.9731],[56,-2,"",0,85.9785]],
+"31":[[25,-2,"",0,55.9959],[26,-2,"",0,56.9835],[27,-2,"",0,57.9747],[28,-2,"",0,58.9638],[29,0.0724,"b+",0,59.9575],[30,0.166,"b+",0,60.9494],[31,0.116,"b+",0,61.9442],[32,32.4,"b+",0,62.9393],[33,158.0,"b+",0,63.9368],[34,908.0,"b+",0,64.9327],[35,33500.0,"b+",0,65.9316],[36,282000.0,"ec",0,66.9282],[37,4070.0,"b+",0,67.928],[38,0,"",60.108,68.9256],[39,1270.0,"b-",0,69.926],[40,0,"",39.892,70.9247],[41,50500.0,"b-",0,71.9264],[42,17500.0,"b-",0,72.9252],[43,487.0,"b-",0,73.9269],[44,126.0,"b-",0,74.9265],[45,30.6,"b-",0,75.9288],[46,13.2,"b-",0,76.9292],[47,5.09,"b-",0,77.9316],[48,2.85,"b-",0,78.9329],[49,1.9,"b-",0,79.9364],[50,1.22,"b-",0,80.9381],[51,0.6,"b-",0,81.9432],[52,0.31,"b-",0,82.9471],[53,0.0976,"b-",0,83.9527],[54,0.0953,"b-",0,84.9573],[55,0.049,"b-",0,85.9638],[56,0.029,"b-",0,86.969],[57,-2,"",0,87.976]],
+"32":[[26,-2,"",0,57.9919],[27,0.0133,"b+",0,58.9824],[28,0.021,"b+",0,59.9704],[29,0.0407,"b+",0,60.9637],[30,0.0825,"b+",0,61.9548],[31,0.154,"b+",0,62.9496],[32,63.7,"b+",0,63.9417],[33,30.9,"b+",0,64.9394],[34,8140.0,"b+",0,65.9339],[35,1130.0,"b+",0,66.9327],[36,23400000.0,"ec",0,67.9281],[37,141000.0,"b+",0,68.928],[38,0,"",20.52,69.9242],[39,988000.0,"ec",0,70.925],[40,0,"",27.45,71.9221],[41,0,"",7.76,72.9235],[42,0,"",36.52,73.9212],[43,4970.0,"b-",0,74.9229],[44,5.93e+28,"2b-",7.75,75.9214],[45,40400.0,"b-",0,76.9235],[46,5280.0,"b-",0,77.9229],[47,19.0,"b-",0,78.9254],[48,29.5,"b-",0,79.9254],[49,9.0,"b-",0,80.9288],[50,4.31,"b-",0,81.9298],[51,1.85,"b-",0,82.9345],[52,0.951,"b-",0,83.9376],[53,0.495,"b-",0,84.943],[54,0.222,"b-",0,85.947],[55,0.103,"b-",0,86.9532],[56,0.061,"b-",0,87.9576],[57,-1,"",0,88.9645],[58,-1,"",0,89.9694]],
+"33":[[27,-2,"",0,59.9939],[28,-2,"",0,60.9815],[29,-2,"",0,61.9738],[30,-2,"",0,62.964],[31,0.069,"b+",0,63.9576],[32,0.13,"b+",0,64.9496],[33,0.0958,"b+",0,65.9441],[34,42.5,"b+",0,66.9393],[35,152.0,"b+",0,67.9368],[36,912.0,"b+",0,68.9322],[37,3160.0,"b+",0,69.9309],[38,235000.0,"b+",0,70.9271],[39,93600.0,"b+",0,71.9268],[40,6940000.0,"ec",0,72.9238],[41,1540000.0,"b+",0,73.9239],[42,0,"",100.0,74.9216],[43,94500.0,"b-",0,75.9224],[44,140000.0,"b-",0,76.9206],[45,5440.0,"b-",0,77.9218],[46,541.0,"b-",0,78.9209],[47,15.2,"b-",0,79.9225],[48,33.3,"b-",0,80.9221],[49,19.1,"b-",0,81.9247],[50,13.4,"b-",0,82.9252],[51,3.16,"b-",0,83.9293],[52,2.02,"b-",0,84.9322],[53,0.945,"b-",0,85.9367],[54,0.492,"b-",0,86.9403],[55,0.27,"b-",0,87.9458],[56,-1,"",0,88.95],[57,-1,"",0,89.956],[58,-1,"",0,90.9608],[59,-1,"",0,91.9674]],
+"34":[[29,0.0132,"b+",0,62.9819],[30,0.0226,"",0,63.9712],[31,0.0342,"b+",0,64.9646],[32,0.054,"b+",0,65.9553],[33,0.133,"b+",0,66.95],[34,35.5,"b+",0,67.9418],[35,27.4,"b+",0,68.9394],[36,2470.0,"b+",0,69.9335],[37,284.0,"b+",0,70.9322],[38,726000.0,"ec",0,71.9271],[39,25700.0,"b+",0,72.9268],[40,0,"",0.86,73.9225],[41,10300000.0,"ec",0,74.9225],[42,0,"",9.23,75.9192],[43,0,"",7.6,76.9199],[44,0,"",23.69,77.9173],[45,10300000000000.0,"b-",0,78.9185],[46,0,"",49.8,79.9165],[47,1110.0,"b-",0,80.918],[48,2.76e+27,"2b-",8.82,81.9167],[49,1340.0,"b-",0,82.9191],[50,196.0,"b-",0,83.9185],[51,32.9,"b-",0,84.9223],[52,14.3,"b-",0,85.9243],[53,5.5,"b-",0,86.9287],[54,1.53,"b-",0,87.9314],[55,0.43,"b-",0,88.9367],[56,0.21,"b-",0,89.9401],[57,0.27,"b-",0,90.9457],[58,-1,"",0,91.9498],[59,-1,"",0,92.9561],[60,-1,"",0,93.9605],[61,-1,"",0,94.9673]],
+"35":[[30,-2,"",0,64.9823],[31,-2,"",0,65.9747],[32,-2,"",0,66.9651],[33,-2,"",0,67.9584],[34,-1,"p",0,68.9503],[35,0.0788,"b+",0,69.9448],[36,21.4,"b+",0,70.9393],[37,78.6,"b+",0,71.9366],[38,204.0,"b+",0,72.9317],[39,1520.0,"b+",0,73.9299],[40,5800.0,"b+",0,74.9258],[41,58300.0,"b+",0,75.9245],[42,205000.0,"b+",0,76.9214],[43,387.0,"b+",0,77.9211],[44,0,"",50.65,78.9183],[45,1060.0,"b-",0,79.9185],[46,0,"",49.35,80.9163],[47,127000.0,"b-",0,81.9168],[48,8550.0,"b-",0,82.9152],[49,1910.0,"b-",0,83.9165],[50,174.0,"b-",0,84.9156],[51,55.1,"b-",0,85.9188],[52,55.7,"b-",0,86.9207],[53,16.3,"b-",0,87.9241],[54,4.36,"b-",0,88.9267],[55,1.91,"b-",0,89.9313],[56,0.543,"b-",0,90.9344],[57,0.314,"b-",0,91.9396],[58,0.152,"b-",0,92.9432],[59,0.07,"b-",0,93.9488],[60,-1,"",0,94.9529],[61,-1,"",0,95.959],[62,-1,"",0,96.9635],[63,-1,"",0,97.9699]],
+"36":[[31,0.0074,"2p",0,66.9833],[32,0.0216,"b+p",0,67.9725],[33,0.0279,"b+",0,68.9655],[34,0.045,"b+",0,69.9559],[35,0.0988,"b+",0,70.9503],[36,17.2,"b+",0,71.9421],[37,27.3,"b+",0,72.9393],[38,690.0,"b+",0,73.9331],[39,276.0,"b+",0,74.9309],[40,53300.0,"b+",0,75.9259],[41,4360.0,"b+",0,76.9247],[42,0,"",0.355,77.9204],[43,126000.0,"b+",0,78.9201],[44,0,"",2.286,79.9164],[45,7230000000000.0,"ec",0,80.9166],[46,0,"",11.593,81.9135],[47,0,"",11.5,82.9141],[48,0,"",56.987,83.9115],[49,339000000.0,"b-",0,84.9125],[50,0,"",17.279,85.9106],[51,4580.0,"b-",0,86.9134],[52,10200.0,"b-",0,87.9144],[53,189.0,"b-",0,88.9178],[54,32.3,"b-",0,89.9195],[55,8.57,"b-",0,90.9238],[56,1.84,"b-",0,91.9262],[57,1.29,"b-",0,92.9311],[58,0.212,"b-",0,93.9341],[59,0.114,"b-",0,94.9397],[60,0.08,"b-",0,95.943],[61,0.0622,"b-",0,96.9491],[62,0.0428,"b-",0,97.9526],[63,0.04,"b-",0,98.9588],[64,0.012,"b-",0,99.963],[65,-1,"",0,100.9693]],
+"37":[[34,-2,"",0,70.9653],[35,1.03e-07,"",0,71.9589],[36,-1,"p",0,72.9506],[37,0.0648,"b+",0,73.9443],[38,19.0,"b+",0,74.9386],[39,36.5,"b+",0,75.9351],[40,227.0,"b+",0,76.9304],[41,1060.0,"b+",0,77.9281],[42,1370.0,"b+",0,78.924],[43,33.4,"b+",0,79.9225],[44,16500.0,"b+",0,80.919],[45,75.5,"b+",0,81.9182],[46,7450000.0,"ec",0,82.9151],[47,2840000.0,"b+",0,83.9144],[48,0,"",72.17,84.9118],[49,1610000.0,"b-",0,85.9112],[50,1.57e+18,"b-",27.83,86.9092],[51,1070.0,"b-",0,87.9113],[52,919.0,"b-",0,88.9123],[53,158.0,"b-",0,89.9148],[54,58.2,"b-",0,90.9165],[55,4.48,"b-",0,91.9197],[56,5.84,"b-",0,92.922],[57,2.7,"b-",0,93.9264],[58,0.378,"b-",0,94.9293],[59,0.202,"b-",0,95.9341],[60,0.169,"b-",0,96.9372],[61,0.115,"b-",0,97.9416],[62,0.054,"b-",0,98.9451],[63,0.0513,"b-",0,99.9503],[64,0.0318,"b-",0,100.9543],[65,0.037,"b-",0,101.96],[66,0.026,"b-",0,102.9644],[67,-1,"",0,103.9705]],
+"38":[[35,0.0253,"b+",0,72.9657],[36,0.0276,"b+",0,73.9562],[37,0.0852,"b+",0,74.95],[38,7.89,"b+",0,75.9418],[39,9.0,"b+",0,76.9379],[40,156.0,"b+",0,77.9322],[41,135.0,"b+",0,78.9297],[42,6380.0,"b+",0,79.9245],[43,1340.0,"b+",0,80.9232],[44,2190000.0,"ec",0,81.9184],[45,117000.0,"b+",0,82.9176],[46,0,"",0.56,83.9134],[47,5600000.0,"ec",0,84.9129],[48,0,"",9.86,85.9093],[49,0,"",7.0,86.9089],[50,0,"",82.58,87.9056],[51,4370000.0,"b-",0,88.9075],[52,912000000.0,"b-",0,89.9077],[53,34700.0,"b-",0,90.9102],[54,9400.0,"b-",0,91.911],[55,446.0,"b-",0,92.914],[56,75.3,"b-",0,93.9154],[57,23.9,"b-",0,94.9194],[58,1.06,"b-",0,95.9217],[59,0.432,"b-",0,96.9264],[60,0.653,"b-",0,97.9287],[61,0.269,"b-",0,98.9329],[62,0.202,"b-",0,99.9358],[63,0.114,"b-",0,100.9406],[64,0.069,"b-",0,101.944],[65,0.053,"b-",0,102.9492],[66,0.0506,"b-",0,103.953],[67,0.039,"b-",0,104.959],[68,0.021,"b-",0,105.9632],[69,-1,"",0,106.9697]],
+"39":[[36,-1,"",0,74.9658],[37,0.028,"",0,75.9589],[38,0.063,"b+",0,76.9501],[39,0.054,"b+",0,77.944],[40,14.8,"b+",0,78.9379],[41,30.1,"b+",0,79.9344],[42,70.4,"b+",0,80.9295],[43,8.3,"b+",0,81.9269],[44,425.0,"b+",0,82.9225],[45,2370.0,"b+",0,83.9207],[46,9650.0,"b+",0,84.9164],[47,53100.0,"b+",0,85.9149],[48,287000.0,"b+",0,86.9109],[49,9210000.0,"b+",0,87.9095],[50,0,"",100.0,88.9058],[51,231000.0,"b-",0,89.9071],[52,5060000.0,"b-",0,90.9073],[53,12700.0,"b-",0,91.9089],[54,36600.0,"b-",0,92.9096],[55,1120.0,"b-",0,93.9116],[56,618.0,"b-",0,94.9128],[57,5.34,"b-",0,95.9159],[58,3.75,"b-",0,96.9183],[59,0.548,"b-",0,97.9224],[60,1.48,"b-",0,98.9242],[61,0.94,"b-",0,99.9277],[62,0.426,"b-",0,100.9302],[63,0.36,"b-",0,101.9343],[64,0.239,"b-",0,102.9372],[65,0.197,"b-",0,103.9419],[66,0.095,"b-",0,104.9457],[67,0.075,"b-",0,105.9508],[68,0.0335,"b-",0,106.9549],[69,0.03,"b-",0,107.9605],[70,0.025,"b-",0,108.9651]],
+"40":[[37,-1,"",0,76.9661],[38,-1,"",0,77.9561],[39,0.056,"b+",0,78.9498],[40,4.6,"b+",0,79.9412],[41,5.5,"b+",0,80.9382],[42,32.0,"b+",0,81.9317],[43,42.0,"b+",0,82.9292],[44,1550.0,"b+",0,83.9233],[45,472.0,"b+",0,84.9214],[46,59400.0,"b+",0,85.9163],[47,6050.0,"b+",0,86.9148],[48,7210000.0,"ec",0,87.9102],[49,282000.0,"b+",0,88.9089],[50,0,"",51.45,89.9047],[51,0,"",11.22,90.9056],[52,0,"",17.15,91.905],[53,50800000000000.0,"b-",0,92.9065],[54,0,"",17.38,93.9063],[55,5530000.0,"b-",0,94.908],[56,7.38e+26,"2b-",2.8,95.9083],[57,60300.0,"b-",0,96.911],[58,30.7,"b-",0,97.9127],[59,2.1,"b-",0,98.9167],[60,7.1,"b-",0,99.918],[61,2.29,"b-",0,100.9215],[62,2.01,"b-",0,101.9232],[63,1.38,"b-",0,102.9272],[64,0.92,"b-",0,103.9294],[65,0.67,"b-",0,104.934],[66,0.179,"b-",0,105.9369],[67,0.146,"b-",0,106.942],[68,0.0785,"b-",0,107.9453],[69,0.056,"b-",0,108.9509],[70,0.0375,"b-",0,109.9547],[71,0.024,"b-",0,110.9608],[72,0.043,"b-",0,111.9652],[73,-1,"",0,112.9717]],
+"41":[[38,-2,"",0,78.966],[39,-2,"",0,79.9588],[40,-2,"",0,80.9502],[41,0.051,"b+",0,81.9444],[42,3.9,"b+",0,82.9381],[43,9.8,"b+",0,83.9343],[44,20.5,"b+",0,84.9288],[45,88.0,"b+",0,85.9258],[46,222.0,"b+",0,86.9207],[47,870.0,"b+",0,87.9182],[48,7310.0,"b+",0,88.9134],[49,52600.0,"b+",0,89.9113],[50,21500000000.0,"ec",0,90.907],[51,1100000000000000.0,"b+",0,91.9072],[52,0,"",100.0,92.9064],[53,644000000000.0,"b-",0,93.9073],[54,3020000.0,"b-",0,94.9068],[55,84100.0,"b-",0,95.9081],[56,4330.0,"b-",0,96.9081],[57,2.86,"b-",0,97.9103],[58,15.0,"b-",0,98.9116],[59,1.5,"b-",0,99.9143],[60,7.1,"b-",0,100.9153],[61,4.3,"b-",0,101.9181],[62,1.34,"b-",0,102.9195],[63,0.98,"b-",0,103.9229],[64,2.91,"b-",0,104.9249],[65,0.9,"b-",0,105.9289],[66,0.286,"b-",0,106.9316],[67,0.201,"b-",0,107.9361],[68,0.107,"b-",0,108.9391],[69,0.075,"b-",0,109.9438],[70,0.054,"b-",0,110.9474],[71,0.038,"b-",0,111.9527],[72,0.032,"b-",0,112.9568],[73,0.017,"b-",0,113.9625],[74,0.023,"b-",0,114.9668],[75,-1,"",0,115.9729]],
+"42":[[39,-1,"",0,80.9662],[40,-1,"",0,81.9567],[41,0.023,"b+",0,82.9503],[42,2.3,"b+",0,83.9418],[43,3.2,"b+",0,84.9383],[44,19.1,"b+",0,85.9312],[45,14.1,"b+",0,86.9282],[46,480.0,"b+",0,87.922],[47,127.0,"b+",0,88.9195],[48,20000.0,"b+",0,89.9139],[49,929.0,"b+",0,90.9117],[50,0,"",14.649,91.9068],[51,126000000000.0,"ec",0,92.9068],[52,0,"",9.187,93.9051],[53,0,"",15.873,94.9058],[54,0,"",16.673,95.9047],[55,0,"",9.582,96.906],[56,0,"",24.292,97.9054],[57,237000.0,"b-",0,98.9077],[58,2.23e+26,"2b-",9.744,99.9075],[59,877.0,"b-",0,100.9103],[60,678.0,"b-",0,101.9103],[61,67.5,"b-",0,102.9131],[62,60.0,"b-",0,103.9137],[63,36.3,"b-",0,104.917],[64,8.73,"b-",0,105.9183],[65,3.5,"b-",0,106.9221],[66,1.1,"b-",0,107.924],[67,0.7,"b-",0,108.9284],[68,0.292,"b-",0,109.9307],[69,0.194,"b-",0,110.9357],[70,0.125,"b-",0,111.9383],[71,0.08,"b-",0,112.9435],[72,0.058,"b-",0,113.9467],[73,0.0455,"b-",0,114.9522],[74,0.032,"b-",0,115.9558],[75,0.022,"b-",0,116.9617],[76,0.021,"b-",0,117.9652],[77,-1,"",0,118.9715]],
+"43":[[40,-2,"",0,82.9664],[41,-2,"",0,83.9595],[42,-2,"",0,84.9508],[43,0.055,"b+",0,85.9446],[44,2.14,"b+",0,86.9381],[45,6.4,"b+",0,87.9338],[46,12.8,"b+",0,88.9276],[47,49.2,"b+",0,89.9241],[48,188.0,"b+",0,90.9184],[49,255.0,"b+",0,91.9153],[50,9900.0,"b+",0,92.9102],[51,17600.0,"b+",0,93.9097],[52,69300.0,"b+",0,94.9077],[53,370000.0,"b+",0,95.9079],[54,133000000000000.0,"ec",0,96.9064],[55,133000000000000.0,"b-",0,97.9072],[56,6660000000000.0,"b-",0,98.9062],[57,15.5,"b-",0,99.9077],[58,853.0,"b-",0,100.9073],[59,5.28,"b-",0,101.9092],[60,54.2,"b-",0,102.9092],[61,1100.0,"b-",0,103.9114],[62,458.0,"b-",0,104.9117],[63,35.6,"b-",0,105.9144],[64,21.2,"b-",0,106.9155],[65,5.17,"b-",0,107.9185],[66,0.905,"b-",0,108.9203],[67,0.9,"b-",0,109.9237],[68,0.35,"b-",0,110.9259],[69,0.323,"b-",0,111.9299],[70,0.152,"b-",0,112.9326],[71,0.121,"b-",0,113.9371],[72,0.078,"b-",0,114.9401],[73,0.057,"b-",0,115.945],[74,0.0445,"b-",0,116.9483],[75,0.03,"b-",0,117.9535],[76,0.022,"b-",0,118.9569],[77,0.021,"b-",0,119.9624],[78,0.022,"b-",0,120.9661],[79,-1,"",0,121.9718]],
+"44":[[41,-1,"",0,84.9671],[42,-1,"",0,85.9573],[43,-1,"",0,86.9509],[44,1.5,"b+",0,87.9417],[45,1.32,"b+",0,88.9373],[46,11.7,"b+",0,89.9303],[47,8.0,"b+",0,90.9267],[48,219.0,"b+",0,91.9202],[49,59.7,"b+",0,92.9171],[50,3110.0,"b+",0,93.9113],[51,5790.0,"b+",0,94.9104],[52,0,"",5.54,95.9076],[53,245000.0,"b+",0,96.9075],[54,0,"",1.87,97.9053],[55,0,"",12.76,98.9059],[56,0,"",12.6,99.9042],[57,0,"",17.06,100.9056],[58,0,"",31.55,101.9043],[59,3390000.0,"b-",0,102.9063],[60,0,"",18.62,103.9054],[61,16000.0,"b-",0,104.9077],[62,32100000.0,"b-",0,105.9073],[63,225.0,"b-",0,106.91],[64,273.0,"b-",0,107.9102],[65,34.4,"b-",0,108.9133],[66,12.0,"b-",0,109.914],[67,2.12,"b-",0,110.9176],[68,1.75,"b-",0,111.9188],[69,0.8,"b-",0,112.9228],[70,0.54,"b-",0,113.9246],[71,0.318,"b-",0,114.929],[72,0.204,"b-",0,115.9312],[73,0.151,"b-",0,116.9361],[74,0.099,"b-",0,117.9388],[75,0.0695,"b-",0,118.9441],[76,0.045,"b-",0,119.9466],[77,0.029,"b-",0,120.9521],[78,0.025,"b-",0,121.9551],[79,0.019,"b-",0,122.9608],[80,0.015,"b-",0,123.9639],[81,-1,"",0,124.9695]],
+"45":[[43,-1,"",0,87.9604],[44,-2,"",0,88.951],[45,0.029,"b+",0,89.9446],[46,1.47,"b+",0,90.9371],[47,5.61,"b+",0,91.9324],[48,13.9,"b+",0,92.9259],[49,70.6,"b+",0,93.9217],[50,301.0,"b+",0,94.9159],[51,594.0,"b+",0,95.9145],[52,1840.0,"b+",0,96.9113],[53,523.0,"b+",0,97.9107],[54,1390000.0,"b+",0,98.9081],[55,74900.0,"b+",0,99.9081],[56,128000000.0,"ec",0,100.9062],[57,17900000.0,"b+",0,101.9068],[58,0,"",100.0,102.9055],[59,42.3,"b-",0,103.9066],[60,127000.0,"b-",0,104.9057],[61,30.1,"b-",0,105.9073],[62,1300.0,"b-",0,106.9067],[63,16.8,"b-",0,107.9087],[64,80.8,"b-",0,108.9087],[65,3.35,"b-",0,109.9111],[66,11.0,"b-",0,110.9116],[67,3.4,"b-",0,111.9144],[68,2.8,"b-",0,112.9154],[69,1.85,"b-",0,113.9187],[70,1.03,"b-",0,114.9203],[71,0.685,"b-",0,115.9241],[72,0.421,"b-",0,116.926],[73,0.282,"b-",0,117.9303],[74,0.19,"b-",0,118.9326],[75,0.13,"b-",0,119.9371],[76,0.074,"b-",0,120.9396],[77,0.051,"b-",0,121.9443],[78,0.042,"b-",0,122.9472],[79,0.03,"b-",0,123.952],[80,0.0265,"b-",0,124.9551],[81,0.019,"b-",0,125.9601],[82,0.028,"b-",0,126.9638],[83,-1,"",0,127.9706]],
+"46":[[44,-1,"",0,89.9574],[45,0.032,"b+",0,90.9504],[46,1.06,"b+",0,91.9412],[47,1.17,"b+",0,92.9367],[48,9.1,"b+",0,93.929],[49,7.4,"b+",0,94.9249],[50,122.0,"b+",0,95.9182],[51,186.0,"b+",0,96.9165],[52,1060.0,"b+",0,97.9127],[53,1280.0,"b+",0,98.9118],[54,314000.0,"ec",0,99.9085],[55,30500.0,"b+",0,100.9083],[56,0,"",1.02,101.9056],[57,1470000.0,"ec",0,102.9061],[58,0,"",11.14,103.904],[59,0,"",22.33,104.9051],[60,0,"",27.33,105.9035],[61,205000000000000.0,"b-",0,106.9051],[62,0,"",26.46,107.9039],[63,48900.0,"b-",0,108.906],[64,0,"",11.72,109.9052],[65,1410.0,"b-",0,110.9077],[66,75700.0,"b-",0,111.9073],[67,93.0,"b-",0,112.9103],[68,145.0,"b-",0,113.9104],[69,25.0,"b-",0,114.9137],[70,11.8,"b-",0,115.9143],[71,4.3,"b-",0,116.918],[72,1.9,"b-",0,117.9191],[73,0.92,"b-",0,118.9233],[74,0.492,"b-",0,119.9246],[75,0.29,"b-",0,120.929],[76,0.193,"b-",0,121.9306],[77,0.108,"b-",0,122.9351],[78,0.088,"b-",0,123.9373],[79,0.06,"b-",0,124.9421],[80,0.0486,"b-",0,125.9444],[81,0.038,"b-",0,126.9493],[82,0.035,"b-",0,127.9523],[83,0.031,"b-",0,128.9593],[84,-1,"",0,129.9649],[85,-1,"",0,130.9724]],
+"47":[[45,-1,"",0,91.9597],[46,2.28e-07,"p",0,92.9502],[47,0.027,"b+",0,93.9437],[48,1.78,"b+",0,94.9357],[49,4.45,"b+",0,95.9307],[50,25.5,"b+",0,96.9239],[51,47.5,"b+",0,97.9216],[52,124.0,"b+",0,98.9176],[53,121.0,"b+",0,99.9161],[54,666.0,"b+",0,100.9127],[55,774.0,"b+",0,101.9117],[56,3940.0,"b+",0,102.909],[57,4150.0,"b+",0,103.9086],[58,3570000.0,"b+",0,104.9065],[59,1440.0,"b+",0,105.9067],[60,0,"",51.839,106.9051],[61,143.0,"b-",0,107.906],[62,0,"",48.161,108.9048],[63,24.6,"b-",0,109.9061],[64,642000.0,"b-",0,110.9053],[65,11300.0,"b-",0,111.907],[66,19300.0,"b-",0,112.9066],[67,4.6,"b-",0,113.9088],[68,1200.0,"b-",0,114.9088],[69,230.0,"b-",0,115.9114],[70,73.6,"b-",0,116.9118],[71,3.76,"b-",0,117.9146],[72,6.0,"b-",0,118.9156],[73,1.52,"b-",0,119.9188],[74,0.777,"b-",0,120.9201],[75,0.529,"b-",0,121.9237],[76,0.294,"b-",0,122.9253],[77,0.178,"b-",0,123.9289],[78,0.16,"b-",0,124.9307],[79,0.052,"b-",0,125.9348],[80,0.089,"b-",0,126.937],[81,0.06,"b-",0,127.9413],[82,0.0499,"b-",0,128.9443],[83,0.0406,"b-",0,129.9507],[84,0.035,"b-",0,130.9563],[85,0.03,"b-",0,131.9631],[86,-2,"",0,132.9688]],
+"48":[[46,-1,"",0,93.9566],[47,0.032,"b+",0,94.9495],[48,1.0,"b+",0,95.9403],[49,1.16,"b+",0,96.9348],[50,9.29,"b+",0,97.9274],[51,17.0,"b+",0,98.9249],[52,49.1,"b+",0,99.9203],[53,81.6,"b+",0,100.9186],[54,330.0,"b+",0,101.9145],[55,438.0,"b+",0,102.9134],[56,3460.0,"b+",0,103.9099],[57,3330.0,"b+",0,104.9095],[58,0,"",1.245,105.9065],[59,23400.0,"b+",0,106.9066],[60,0,"",0.888,107.9042],[61,39900000.0,"ec",0,108.905],[62,0,"",12.47,109.903],[63,0,"",12.795,110.9042],[64,0,"",24.109,111.9028],[65,2.54e+23,"b-",12.227,112.9044],[66,0,"",28.754,113.9034],[67,192000.0,"b-",0,114.9054],[68,8.49e+26,"2b-",7.512,115.9048],[69,9010.0,"b-",0,116.9072],[70,3020.0,"b-",0,117.9069],[71,161.0,"b-",0,118.9098],[72,50.8,"b-",0,119.9099],[73,13.5,"b-",0,120.913],[74,5.24,"b-",0,121.9135],[75,2.1,"b-",0,122.9169],[76,1.25,"b-",0,123.9177],[77,0.68,"b-",0,124.9213],[78,0.512,"b-",0,125.9224],[79,0.48,"b-",0,126.9262],[80,0.246,"b-",0,127.9278],[81,0.147,"b-",0,128.9322],[82,0.127,"b-",0,129.9344],[83,0.098,"b-",0,130.9407],[84,0.084,"b-",0,131.9458],[85,0.061,"b-",0,132.9526],[86,0.065,"b-",0,133.9576],[87,-2,"",0,134.9648]],
+"49":[[47,-1,"",0,95.9591],[48,0.036,"b+",0,96.9491],[49,0.03,"b+",0,97.9421],[50,3.11,"b+",0,98.9341],[51,5.62,"b+",0,99.9311],[52,15.1,"b+",0,100.9264],[53,23.3,"b+",0,101.9241],[54,60.0,"b+",0,102.9199],[55,108.0,"b+",0,103.9182],[56,304.0,"b+",0,104.9145],[57,372.0,"b+",0,105.9135],[58,1940.0,"b+",0,106.9103],[59,3480.0,"b+",0,107.9097],[60,15000.0,"b+",0,108.9071],[61,17700.0,"b+",0,109.9072],[62,242000.0,"ec",0,110.9051],[63,893.0,"b+",0,111.9055],[64,0,"",4.281,112.9041],[65,71.9,"b-",0,113.9049],[66,1.39e+22,"b-",95.719,114.9039],[67,14.1,"b-",0,115.9053],[68,2590.0,"b-",0,116.9045],[69,5.0,"b-",0,117.9064],[70,144.0,"b-",0,118.9059],[71,3.08,"b-",0,119.908],[72,23.1,"b-",0,120.9079],[73,1.5,"b-",0,121.9103],[74,6.17,"b-",0,122.9104],[75,3.12,"b-",0,123.9132],[76,2.36,"b-",0,124.9137],[77,1.53,"b-",0,125.9165],[78,1.09,"b-",0,126.9175],[79,0.816,"b-",0,127.9204],[80,0.57,"b-",0,128.9218],[81,0.273,"b-",0,129.925],[82,0.262,"b-",0,130.927],[83,0.202,"b-",0,131.933],[84,0.163,"b-",0,132.9381],[85,0.136,"b-",0,133.9442],[86,0.103,"b-",0,134.9494],[87,0.086,"b-",0,135.956],[88,0.07,"b-",0,136.9615]],
+"50":[[49,0.024,"b+",0,98.9485],[50,1.18,"b+",0,99.9386],[51,2.22,"b+",0,100.9353],[52,3.8,"b+",0,101.9303],[53,7.0,"b+",0,102.928],[54,20.8,"b+",0,103.9231],[55,32.7,"b+",0,104.9213],[56,115.0,"b+",0,105.917],[57,174.0,"b+",0,106.9157],[58,618.0,"b+",0,107.9119],[59,1090.0,"b+",0,108.9113],[60,15000.0,"ec",0,109.9078],[61,2120.0,"b+",0,110.9077],[62,0,"",0.97,111.9048],[63,9940000.0,"b+",0,112.9052],[64,0,"",0.66,113.9028],[65,0,"",0.34,114.9033],[66,0,"",14.54,115.9017],[67,0,"",7.68,116.903],[68,0,"",24.22,117.9016],[69,0,"",8.59,118.9033],[70,0,"",32.58,119.9022],[71,97300.0,"b-",0,120.9042],[72,0,"",4.63,121.9034],[73,11200000.0,"b-",0,122.9057],[74,0,"",5.79,123.9053],[75,832000.0,"b-",0,124.9078],[76,7260000000000.0,"b-",0,125.9077],[77,7560.0,"b-",0,126.9104],[78,3540.0,"b-",0,127.9105],[79,134.0,"b-",0,128.9135],[80,223.0,"b-",0,129.914],[81,56.0,"b-",0,130.9171],[82,39.7,"b-",0,131.9178],[83,1.37,"b-",0,132.9239],[84,0.93,"b-",0,133.9287],[85,0.515,"b-",0,134.9349],[86,0.355,"b-",0,135.9397],[87,0.249,"b-",0,136.9462],[88,0.148,"b-",0,137.9511],[89,0.12,"b-",0,138.9578],[90,-1,"",0,139.963]],
+"51":[[51,-2,"",0,101.9451],[52,-2,"",0,102.9392],[53,0.47,"b+p",0,103.9363],[54,1.12,"b+",0,104.9313],[55,0.6,"b+",0,105.9286],[56,4.0,"b+",0,106.9242],[57,7.4,"b+",0,107.9222],[58,17.2,"b+",0,108.9181],[59,23.6,"b+",0,109.9169],[60,75.0,"b+",0,110.9132],[61,53.5,"b+",0,111.9124],[62,400.0,"b+",0,112.9094],[63,209.0,"b+",0,113.9093],[64,1930.0,"b+",0,114.9066],[65,948.0,"b+",0,115.9068],[66,10700.0,"b+",0,116.9048],[67,216.0,"b+",0,117.9055],[68,137000.0,"ec",0,118.9039],[69,953.0,"b+",0,119.9051],[70,0,"",57.21,120.9038],[71,235000.0,"b-",0,121.9052],[72,0,"",42.79,122.9042],[73,5200000.0,"b-",0,123.9059],[74,87000000.0,"b-",0,124.9053],[75,1070000.0,"b-",0,125.9073],[76,333000.0,"b-",0,126.9069],[77,32600.0,"b-",0,127.9091],[78,15700.0,"b-",0,128.9091],[79,2370.0,"b-",0,129.9117],[80,1380.0,"b-",0,130.912],[81,167.0,"b-",0,131.9145],[82,140.0,"b-",0,132.9153],[83,0.674,"b-",0,133.9205],[84,1.67,"b-",0,134.9252],[85,0.923,"b-",0,135.9307],[86,0.497,"b-",0,136.9355],[87,0.333,"b-",0,137.9413],[88,0.182,"b-",0,138.9463],[89,0.17,"b-",0,139.9523],[90,0.103,"b-",0,140.9576],[91,0.08,"b-",0,141.9639]],
+"52":[[52,-1,"a",0,103.9467],[53,6.33e-07,"a",0,104.9433],[54,7.8e-05,"a",0,105.9375],[55,0.00322,"a",0,106.9349],[56,2.1,"b+",0,107.9294],[57,4.4,"b+",0,108.9273],[58,18.6,"b+",0,109.9225],[59,26.2,"b+",0,110.921],[60,120.0,"b+",0,111.9167],[61,102.0,"b+",0,112.9159],[62,912.0,"b+",0,113.9121],[63,348.0,"b+",0,114.9119],[64,8960.0,"b+",0,115.9085],[65,3720.0,"b+",0,116.9086],[66,518000.0,"ec",0,117.9059],[67,57800.0,"b+",0,118.9064],[68,0,"",0.09,119.9041],[69,1670000.0,"b+",0,120.9049],[70,0,"",2.55,121.903],[71,0,"ec",0.89,122.9043],[72,0,"",4.74,123.9028],[73,0,"",7.07,124.9044],[74,0,"",18.84,125.9033],[75,33700.0,"b-",0,126.9052],[76,7.1e+31,"2b-",31.74,127.9045],[77,4180.0,"b-",0,128.9066],[78,2.5e+28,"2b-",34.08,129.9062],[79,1500.0,"b-",0,130.9085],[80,277000.0,"b-",0,131.9085],[81,750.0,"b-",0,132.911],[82,2510.0,"b-",0,133.9114],[83,19.0,"b-",0,134.9166],[84,17.6,"b-",0,135.9201],[85,2.49,"b-",0,136.9256],[86,1.46,"b-",0,137.9295],[87,0.724,"b-",0,138.9354],[88,0.351,"b-",0,139.9395],[89,0.193,"b-",0,140.9456],[90,0.147,"b-",0,141.95],[91,0.12,"b-",0,142.9565],[92,0.093,"b-",0,143.9611],[93,-1,"",0,144.9678]],
+"53":[[53,-2,"",0,105.9535],[54,-1,"",0,106.9469],[55,0.0264,"a",0,107.9433],[56,9.28e-05,"p",0,108.9381],[57,0.664,"b+",0,109.9351],[58,2.5,"b+",0,110.9303],[59,3.34,"b+",0,111.928],[60,6.6,"b+",0,112.9237],[61,2.01,"b+",0,113.922],[62,78.0,"b+",0,114.918],[63,2.91,"b+",0,115.9169],[64,133.0,"b+",0,116.9136],[65,822.0,"b+",0,117.9131],[66,1150.0,"b+",0,118.9101],[67,4900.0,"b+",0,119.9101],[68,7630.0,"b+",0,120.9074],[69,218.0,"b+",0,121.9076],[70,47600.0,"b+",0,122.9056],[71,361000.0,"b+",0,123.9062],[72,5130000.0,"ec",0,124.9046],[73,1120000.0,"b+",0,125.9056],[74,0,"",100.0,126.9045],[75,1500.0,"b-",0,127.9058],[76,509000000000000.0,"b-",0,128.905],[77,44500.0,"b-",0,129.9067],[78,693000.0,"b-",0,130.9061],[79,8260.0,"b-",0,131.908],[80,75000.0,"b-",0,132.9078],[81,3150.0,"b-",0,133.9098],[82,23700.0,"b-",0,134.9101],[83,83.4,"b-",0,135.9146],[84,24.1,"b-",0,136.918],[85,6.26,"b-",0,137.9227],[86,2.28,"b-",0,138.9265],[87,0.588,"b-",0,139.9317],[88,0.42,"b-",0,140.9357],[89,0.235,"b-",0,141.9412],[90,0.182,"b-",0,142.9455],[91,0.094,"b-",0,143.9513],[92,0.0897,"b-",0,144.9558],[93,0.094,"b-",0,145.9618],[94,-1,"",0,146.9665]],
+"54":[[54,7.2e-05,"a",0,107.9542],[55,0.013,"a",0,108.9504],[56,0.093,"a",0,109.9443],[57,0.74,"b+",0,110.9415],[58,2.7,"b+",0,111.9356],[59,2.74,"b+",0,112.9332],[60,10.0,"b+",0,113.928],[61,18.0,"b+",0,114.9263],[62,59.0,"b+",0,115.9216],[63,61.0,"b+",0,116.9204],[64,228.0,"b+",0,117.9162],[65,348.0,"b+",0,118.9154],[66,2760.0,"b+",0,119.9118],[67,2410.0,"b+",0,120.9115],[68,72400.0,"ec",0,121.9084],[69,7490.0,"b+",0,122.9085],[70,0,"",0.095,123.9059],[71,60700.0,"b+",0,124.9064],[72,0,"",0.089,125.9043],[73,3140000.0,"ec",0,126.9052],[74,0,"",1.91,127.9035],[75,0,"",26.401,128.9048],[76,0,"",4.071,129.9035],[77,0,"",21.232,130.9051],[78,0,"",26.909,131.9042],[79,453000.0,"b-",0,132.9059],[80,0,"",10.436,133.9054],[81,32900.0,"b-",0,134.9072],[82,6.88e+28,"2b-",8.857,135.9072],[83,229.0,"b-",0,136.9116],[84,848.0,"b-",0,137.9141],[85,39.7,"b-",0,138.9188],[86,13.6,"b-",0,139.9216],[87,1.73,"b-",0,140.9268],[88,1.23,"b-",0,141.93],[89,0.511,"b-",0,142.9354],[90,0.388,"b-",0,143.9389],[91,0.188,"b-",0,144.9447],[92,0.146,"b-",0,145.9485],[93,0.088,"b-",0,146.9545],[94,0.085,"b-",0,147.9585],[95,-1,"",0,148.9646],[96,-1,"",0,149.9689]],
+"55":[[56,-1,"",0,110.9539],[57,0.00049,"p",0,111.9502],[58,1.69e-05,"p",0,112.9444],[59,0.57,"b+",0,113.9413],[60,1.4,"b+",0,114.9359],[61,0.7,"b+",0,115.9334],[62,8.4,"b+",0,116.9286],[63,14.0,"b+",0,117.9266],[64,43.0,"b+",0,118.9224],[65,60.4,"b+",0,119.9207],[66,155.0,"b+",0,120.9172],[67,21.2,"b+",0,121.9161],[68,353.0,"b+",0,122.913],[69,30.9,"b+",0,123.9122],[70,2660.0,"b+",0,124.9097],[71,98.4,"b+",0,125.9094],[72,22500.0,"b+",0,126.9074],[73,218.0,"b+",0,127.9077],[74,115000.0,"b+",0,128.9061],[75,1750.0,"b+",0,129.9067],[76,837000.0,"ec",0,130.9055],[77,560000.0,"b+",0,131.9064],[78,0,"",100.0,132.9055],[79,65200000.0,"b-",0,133.9067],[80,42000000000000.0,"b-",0,134.906],[81,1120000.0,"b-",0,135.9073],[82,948000000.0,"b-",0,136.9071],[83,2010.0,"b-",0,137.911],[84,556.0,"b-",0,138.9134],[85,63.7,"b-",0,139.9173],[86,24.8,"b-",0,140.92],[87,1.69,"b-",0,141.9243],[88,1.8,"b-",0,142.9273],[89,0.994,"b-",0,143.9321],[90,0.582,"b-",0,144.9355],[91,0.322,"b-",0,145.9406],[92,0.231,"b-",0,146.9443],[93,0.152,"b-",0,147.9496],[94,0.112,"b-",0,148.9535],[95,0.081,"b-",0,149.959],[96,0.059,"b-",0,150.9632],[97,-1,"",0,151.9687]],
+"56":[[57,-1,"",0,112.9574],[58,0.46,"b+",0,113.9507],[59,0.45,"b+",0,114.9475],[60,1.3,"b+",0,115.9416],[61,1.75,"b+",0,116.9383],[62,5.2,"b+",0,117.9332],[63,5.4,"b+",0,118.9307],[64,24.0,"b+",0,119.926],[65,29.7,"b+",0,120.9241],[66,117.0,"b+",0,121.9199],[67,162.0,"b+",0,122.9188],[68,660.0,"b+",0,123.9151],[69,198.0,"b+",0,124.9145],[70,6000.0,"b+",0,125.9113],[71,762.0,"b+",0,126.9111],[72,210000.0,"ec",0,127.9084],[73,8030.0,"b+",0,128.9087],[74,0,"",0.11,129.9063],[75,995000.0,"b+",0,130.9069],[76,0,"",0.1,131.9051],[77,333000000.0,"ec",0,132.906],[78,0,"",2.42,133.9045],[79,0,"",6.59,134.9057],[80,0,"",7.85,135.9046],[81,0,"",11.23,136.9058],[82,0,"",71.7,137.9052],[83,4980.0,"b-",0,138.9088],[84,1100000.0,"b-",0,139.9106],[85,1100.0,"b-",0,140.9144],[86,636.0,"b-",0,141.9164],[87,14.5,"b-",0,142.9206],[88,11.7,"b-",0,143.923],[89,4.31,"b-",0,144.9275],[90,2.15,"b-",0,145.9304],[91,0.893,"b-",0,146.9353],[92,0.62,"b-",0,147.9382],[93,0.349,"b-",0,148.9433],[94,0.258,"b-",0,149.9464],[95,0.167,"b-",0,150.9518],[96,0.139,"b-",0,151.9553],[97,0.113,"b-",0,152.9608],[98,0.053,"b-",0,153.9647]],
+"57":[[59,-1,"",0,115.957],[60,0.0217,"p",0,116.9503],[61,-1,"",0,117.9467],[62,-1,"",0,118.9409],[63,2.8,"b+",0,119.9382],[64,5.3,"b+",0,120.9332],[65,8.6,"b+",0,121.9307],[66,17.0,"b+",0,122.9263],[67,29.2,"b+",0,123.9246],[68,64.8,"b+",0,124.9208],[69,54.0,"b+",0,125.9195],[70,306.0,"b+",0,126.9164],[71,311.0,"b+",0,127.9156],[72,696.0,"b+",0,128.9127],[73,522.0,"b+",0,129.9124],[74,3540.0,"b+",0,130.9101],[75,16500.0,"b+",0,131.9101],[76,14100.0,"b+",0,132.9082],[77,387.0,"b+",0,133.9085],[78,68100.0,"b+",0,134.907],[79,592.0,"b+",0,135.9076],[80,1890000000000.0,"ec",0,136.9065],[81,3.25e+18,"b+",0.0888,137.9071],[82,0,"",99.9112,138.9064],[83,145000.0,"b-",0,139.9095],[84,14100.0,"b-",0,140.911],[85,5470.0,"b-",0,141.9141],[86,852.0,"b-",0,142.9161],[87,44.0,"b-",0,143.9196],[88,24.8,"b-",0,144.9218],[89,9.9,"b-",0,145.9257],[90,4.03,"b-",0,146.9284],[91,1.41,"b-",0,147.9327],[92,1.07,"b-",0,148.9354],[93,0.504,"b-",0,149.9395],[94,0.465,"b-",0,150.9428],[95,0.287,"b-",0,151.9471],[96,0.245,"b-",0,152.9506],[97,0.161,"b-",0,153.9554],[98,0.101,"b-",0,154.9593],[99,0.084,"b-",0,155.9645],[100,-1,"",0,156.9688]],
+"58":[[61,-1,"",0,118.953],[62,-1,"",0,119.9466],[63,1.1,"b+",0,120.9434],[64,-1,"",0,121.9379],[65,3.8,"b+",0,122.9353],[66,9.1,"b+",0,123.9303],[67,9.7,"b+",0,124.9284],[68,51.0,"b+",0,125.924],[69,34.0,"b+",0,126.9227],[70,236.0,"b+",0,127.9189],[71,210.0,"b+",0,128.9181],[72,1370.0,"b+",0,129.9147],[73,618.0,"b+",0,130.9144],[74,12600.0,"b+",0,131.9115],[75,5820.0,"b+",0,132.9115],[76,273000.0,"ec",0,133.9089],[77,63700.0,"b+",0,134.9092],[78,0,"",0.186,135.9071],[79,32400.0,"b+",0,136.9078],[80,0,"",0.251,137.906],[81,11900000.0,"ec",0,138.9066],[82,0,"",88.449,139.9054],[83,2810000.0,"b-",0,140.9083],[84,0,"",11.114,141.9093],[85,119000.0,"b-",0,142.9124],[86,24600000.0,"b-",0,143.9137],[87,181.0,"b-",0,144.9173],[88,809.0,"b-",0,145.9188],[89,56.4,"b-",0,146.9227],[90,56.8,"b-",0,147.9244],[91,4.94,"b-",0,148.9284],[92,6.05,"b-",0,149.9304],[93,1.76,"b-",0,150.9343],[94,1.42,"b-",0,151.9367],[95,0.865,"b-",0,152.9411],[96,0.722,"b-",0,153.9439],[97,0.313,"b-",0,154.9487],[98,0.233,"b-",0,155.9519],[99,0.175,"b-",0,156.9571],[100,0.099,"b-",0,157.9608],[101,-2,"",0,158.9664]],
+"59":[[62,0.012,"p",0,120.9554],[63,-1,"",0,121.9519],[64,-1,"",0,122.9461],[65,1.2,"b+",0,123.9429],[66,3.3,"b+",0,124.9377],[67,3.12,"b+",0,125.9352],[68,4.2,"b+",0,126.9307],[69,2.85,"b+",0,127.9288],[70,30.0,"b+",0,128.9251],[71,40.0,"b+",0,129.9236],[72,90.0,"b+",0,130.9202],[73,89.4,"b+",0,131.9192],[74,390.0,"b+",0,132.9163],[75,1020.0,"b+",0,133.9157],[76,1440.0,"b+",0,134.9131],[77,786.0,"b+",0,135.9127],[78,4610.0,"b+",0,136.9107],[79,87.0,"b+",0,137.9108],[80,15900.0,"b+",0,138.9089],[81,203.0,"b+",0,139.9091],[82,0,"",100.0,140.9077],[83,68800.0,"b-",0,141.9101],[84,1170000.0,"b-",0,142.9108],[85,1040.0,"b-",0,143.9133],[86,21500.0,"b-",0,144.9145],[87,1450.0,"b-",0,145.9177],[88,803.0,"b-",0,146.919],[89,137.0,"b-",0,147.9221],[90,136.0,"b-",0,148.9237],[91,6.19,"b-",0,149.9267],[92,18.9,"b-",0,150.9283],[93,3.57,"b-",0,151.9316],[94,4.28,"b-",0,152.9339],[95,2.3,"b-",0,153.9379],[96,1.47,"b-",0,154.9405],[97,0.444,"b-",0,155.9448],[98,0.307,"b-",0,156.948],[99,0.181,"b-",0,157.9526],[100,0.134,"b-",0,158.9562],[101,0.17,"b-",0,159.9611],[102,-1,"",0,160.9651]],
+"60":[[64,-1,"",0,123.9519],[65,0.65,"b+",0,124.9484],[66,-1,"",0,125.9427],[67,1.8,"b+",0,126.94],[68,-1,"",0,127.935],[69,6.8,"b+",0,128.933],[70,21.0,"b+",0,129.9285],[71,25.4,"b+",0,130.9272],[72,93.6,"b+",0,131.9233],[73,70.0,"b+",0,132.9223],[74,510.0,"b+",0,133.9188],[75,744.0,"b+",0,134.9182],[76,3040.0,"b+",0,135.915],[77,2310.0,"b+",0,136.9146],[78,18100.0,"b+",0,137.912],[79,1780.0,"b+",0,138.912],[80,291000.0,"ec",0,139.9095],[81,8960.0,"b+",0,140.9096],[82,0,"",27.153,141.9077],[83,0,"",12.173,142.9098],[84,7.23e+22,"a",23.798,143.9101],[85,0,"",8.293,144.9126],[86,0,"",17.189,145.9131],[87,949000.0,"b-",0,146.9161],[88,0,"",5.756,147.9169],[89,6220.0,"b-",0,148.9202],[90,2.93e+26,"2b-",5.638,149.9209],[91,746.0,"b-",0,150.9238],[92,684.0,"b-",0,151.9247],[93,31.6,"b-",0,152.9277],[94,25.9,"b-",0,153.9296],[95,8.9,"b-",0,154.9331],[96,5.06,"b-",0,155.9354],[97,1.15,"b-",0,156.9394],[98,0.81,"b-",0,157.9422],[99,0.5,"b-",0,158.9466],[100,0.439,"b-",0,159.9498],[101,0.215,"b-",0,160.9547],[102,0.31,"b-",0,161.9581],[103,-1,"",0,162.9634]],
+"61":[[65,-1,"",0,125.9573],[66,-1,"",0,126.9514],[67,1.0,"b+",0,127.9482],[68,2.4,"b+",0,128.9429],[69,2.6,"b+",0,129.9405],[70,6.3,"b+",0,130.9358],[71,6.2,"b+",0,131.9338],[72,13.5,"b+",0,132.9298],[73,22.0,"b+",0,133.9283],[74,49.0,"b+",0,134.9248],[75,107.0,"b+",0,135.9236],[76,-1,"",0,136.9205],[77,194.0,"b+",0,137.9196],[78,249.0,"b+",0,138.9168],[79,9.2,"b+",0,139.916],[80,1250.0,"b+",0,140.9136],[81,40.5,"b+",0,141.9129],[82,22900000.0,"ec",0,142.9109],[83,31400000.0,"ec",0,143.9126],[84,559000000.0,"ec",0,144.9128],[85,175000000.0,"ec",0,145.9147],[86,82800000.0,"b-",0,146.9151],[87,464000.0,"b-",0,147.9175],[88,191000.0,"b-",0,148.9183],[89,9710.0,"b-",0,149.921],[90,102000.0,"b-",0,150.9212],[91,247.0,"b-",0,151.9235],[92,315.0,"b-",0,152.9242],[93,161.0,"b-",0,153.9267],[94,41.5,"b-",0,154.9281],[95,27.4,"b-",0,155.9311],[96,10.6,"b-",0,156.9331],[97,4.8,"b-",0,157.9365],[98,1.49,"b-",0,158.9393],[99,0.725,"b-",0,159.9432],[100,1.05,"b-",0,160.9462],[101,0.63,"b-",0,161.9506],[102,0.255,"b-",0,162.9539],[103,-1,"",0,163.9588],[104,-1,"",0,164.9628]],
+"62":[[66,-1,"",0,127.958],[67,0.55,"b+",0,128.9546],[68,-1,"",0,129.9488],[69,1.2,"b+",0,130.946],[70,4.0,"b+",0,131.9408],[71,2.89,"b+",0,132.9386],[72,9.5,"b+",0,133.9341],[73,10.3,"b+",0,134.9325],[74,47.0,"b+",0,135.9283],[75,45.0,"b+",0,136.927],[76,186.0,"b+",0,137.9232],[77,154.0,"b+",0,138.9223],[78,889.0,"b+",0,139.919],[79,612.0,"b+",0,140.9185],[80,4350.0,"b+",0,141.9152],[81,525.0,"b+",0,142.9146],[82,0,"",3.08,143.912],[83,29400000.0,"ec",0,144.9134],[84,2150000000000000.0,"a",0,145.913],[85,3.36e+18,"a",15.0,146.9149],[86,1.99e+23,"a",11.25,147.9148],[87,0,"",13.82,148.9172],[88,0,"",7.37,149.9173],[89,2990000000.0,"b-",0,150.9199],[90,0,"",26.74,151.9197],[91,167000.0,"b-",0,152.9221],[92,0,"",22.74,153.9222],[93,1330.0,"b-",0,154.9246],[94,33800.0,"b-",0,155.9255],[95,482.0,"b-",0,156.9284],[96,318.0,"b-",0,157.9299],[97,11.4,"b-",0,158.9332],[98,9.6,"b-",0,159.9353],[99,4.8,"b-",0,160.9392],[100,2.7,"b-",0,161.9416],[101,1.3,"b-",0,162.9457],[102,1.43,"b-",0,163.9486],[103,0.98,"b-",0,164.9533],[104,0.8,"b-",0,165.9566],[105,-1,"",0,166.9621],[106,-1,"",0,167.966]],
+"63":[[67,0.001,"p",0,129.964],[68,0.0178,"p",0,130.9576],[69,-1,"p",0,131.9547],[70,-1,"",0,132.9493],[71,0.5,"b+",0,133.9465],[72,1.5,"b+",0,134.9419],[73,3.3,"b+",0,135.9396],[74,8.4,"b+",0,136.9354],[75,-1,"",0,137.9337],[76,17.9,"b+",0,138.9298],[77,1.51,"b+",0,139.9281],[78,40.7,"b+",0,140.9249],[79,2.36,"b+",0,141.9234],[80,155.0,"b+",0,142.9203],[81,10.2,"b+",0,143.9188],[82,512000.0,"b+",0,144.9163],[83,398000.0,"b+",0,145.9172],[84,2080000.0,"b+",0,146.9168],[85,4710000.0,"b+",0,147.9181],[86,8040000.0,"ec",0,148.9179],[87,1160000000.0,"b+",0,149.9197],[88,1.45e+26,"a",47.81,150.9199],[89,427000000.0,"b+",0,151.9218],[90,0,"",52.19,152.9212],[91,271000000.0,"b-",0,153.923],[92,150000000.0,"b-",0,154.9229],[93,1310000.0,"b-",0,155.9248],[94,54600.0,"b-",0,156.9254],[95,2750.0,"b-",0,157.9278],[96,1090.0,"b-",0,158.9291],[97,42.6,"b-",0,159.9318],[98,26.2,"b-",0,160.9337],[99,-1,"b-",0,161.937],[100,7.7,"b-",0,162.9393],[101,4.16,"b-",0,163.9429],[102,2.53,"b-",0,164.9455],[103,1.24,"b-",0,165.9498],[104,1.33,"b-",0,166.953],[105,0.2,"b-",0,167.9579],[106,-1,"",0,168.9617],[107,-2,"",0,169.9669]],
+"64":[[69,-1,"",0,132.9613],[70,-1,"",0,133.9554],[71,1.1,"b+",0,134.9525],[72,-1,"",0,135.9473],[73,2.2,"b+",0,136.945],[74,4.7,"b+",0,137.9402],[75,5.7,"b+",0,138.9381],[76,15.8,"b+",0,139.9337],[77,14.0,"b+",0,140.9321],[78,70.2,"b+",0,141.9281],[79,39.0,"b+",0,142.9268],[80,268.0,"b+",0,143.923],[81,1380.0,"b+",0,144.9217],[82,4170000.0,"ec",0,145.9183],[83,137000.0,"b+",0,146.9191],[84,2250000000.0,"a",0,147.9181],[85,802000.0,"b+",0,148.9193],[86,56500000000000.0,"a",0,149.9187],[87,10700000.0,"ec",0,150.9204],[88,3.41e+21,"a",0.2,151.9198],[89,20800000.0,"ec",0,152.9218],[90,0,"",2.18,153.9209],[91,0,"",14.8,154.9226],[92,0,"",20.47,155.9221],[93,0,"",15.65,156.924],[94,0,"",24.84,157.9241],[95,66500.0,"b-",0,158.9264],[96,0,"",21.86,159.9271],[97,219.0,"b-",0,160.9297],[98,504.0,"b-",0,161.931],[99,68.0,"b-",0,162.9341],[100,45.0,"b-",0,163.9359],[101,11.6,"b-",0,164.9393],[102,5.1,"b-",0,165.9416],[103,4.2,"b-",0,166.9455],[104,3.03,"b-",0,167.9483],[105,0.75,"b-",0,168.9529],[106,0.42,"b-",0,169.9561],[107,-1,"",0,170.9611],[108,-1,"",0,171.9646]],
+"65":[[70,0.00101,"p",0,134.9645],[71,-1,"",0,135.9615],[72,-1,"",0,136.956],[73,-1,"p",0,137.9532],[74,1.6,"b+",0,138.9483],[75,2.29,"b+",0,139.9458],[76,3.5,"b+",0,140.9414],[77,0.597,"b+",0,141.9393],[78,12.0,"b+",0,142.9351],[79,-1,"b+",0,143.933],[80,30.9,"b+",0,144.9287],[81,8.0,"b+",0,145.9273],[82,5900.0,"b+",0,146.9241],[83,3600.0,"b+",0,147.9243],[84,14800.0,"b+",0,148.9233],[85,12500.0,"b+",0,149.9237],[86,63400.0,"b+",0,150.9231],[87,63000.0,"b+",0,151.9241],[88,202000.0,"b+",0,152.9234],[89,36000.0,"b+",0,153.9247],[90,460000.0,"ec",0,154.9235],[91,462000.0,"b+",0,155.9248],[92,2240000000.0,"ec",0,156.924],[93,5680000000.0,"b+",0,157.9254],[94,0,"",100.0,158.9254],[95,6250000.0,"b-",0,159.9272],[96,600000.0,"b-",0,160.9276],[97,456.0,"b-",0,161.9293],[98,1170.0,"b-",0,162.9307],[99,180.0,"b-",0,163.9333],[100,127.0,"b-",0,164.935],[101,27.1,"b-",0,165.9379],[102,18.9,"b-",0,166.94],[103,9.4,"b-",0,167.9433],[104,5.13,"b-",0,168.9458],[105,0.96,"b-",0,169.9499],[106,1.23,"b-",0,170.953],[107,0.76,"b-",0,171.9574],[108,-1,"",0,172.9608],[109,-1,"",0,173.9657]],
+"66":[[72,-1,"",0,137.9625],[73,0.6,"b+",0,138.9595],[74,-1,"",0,139.954],[75,0.9,"b+",0,140.9513],[76,2.3,"b+",0,141.9462],[77,5.6,"b+",0,142.944],[78,9.1,"b+",0,143.9393],[79,9.5,"b+",0,144.9375],[80,33.2,"b+",0,145.9328],[81,67.0,"b+",0,146.9311],[82,198.0,"b+",0,147.9271],[83,252.0,"b+",0,148.9273],[84,430.0,"b+",0,149.9256],[85,1070.0,"b+",0,150.9262],[86,8570.0,"ec",0,151.9247],[87,23000.0,"b+",0,152.9258],[88,94700000000000.0,"a",0,153.9244],[89,35600.0,"b+",0,154.9258],[90,0,"",0.056,155.9243],[91,29300.0,"b+",0,156.9255],[92,0,"",0.095,157.9244],[93,12500000.0,"ec",0,158.9257],[94,0,"",2.329,159.9252],[95,0,"",18.889,160.9269],[96,0,"",25.475,161.9268],[97,0,"",24.896,162.9287],[98,0,"",28.26,163.9292],[99,8400.0,"b-",0,164.9317],[100,294000.0,"b-",0,165.9328],[101,372.0,"b-",0,166.9357],[102,522.0,"b-",0,167.9371],[103,39.0,"b-",0,168.9403],[104,54.9,"b-",0,169.9423],[105,4.07,"b-",0,170.9463],[106,3.4,"b-",0,171.9487],[107,1.43,"b-",0,172.953],[108,-1,"",0,173.9558],[109,-1,"",0,174.9606],[110,-1,"",0,175.9639]],
+"67":[[73,0.006,"p",0,139.9685],[74,0.0041,"p",0,140.9631],[75,0.4,"b+",0,141.96],[76,-1,"",0,142.9549],[77,0.7,"b+",0,143.9521],[78,2.4,"b+",0,144.9473],[79,3.32,"b+",0,145.945],[80,5.8,"b+",0,146.9401],[81,2.2,"b+",0,147.9377],[82,21.1,"b+",0,148.9338],[83,76.8,"b+",0,149.9335],[84,35.2,"b+",0,150.9317],[85,162.0,"b+",0,151.9317],[86,121.0,"b+",0,152.9302],[87,706.0,"b+",0,153.9306],[88,2880.0,"b+",0,154.9291],[89,3360.0,"b+",0,155.9296],[90,756.0,"b+",0,156.9283],[91,678.0,"b+",0,157.9289],[92,1980.0,"b+",0,158.9277],[93,1540.0,"b+",0,159.9287],[94,8930.0,"ec",0,160.9279],[95,900.0,"b+",0,161.9291],[96,144000000000.0,"ec",0,162.9287],[97,1730.0,"ec",0,163.9302],[98,0,"",100.0,164.9303],[99,96500.0,"b-",0,165.9323],[100,11200.0,"b-",0,166.9331],[101,179.0,"b-",0,167.9355],[102,283.0,"b-",0,168.9369],[103,166.0,"b-",0,169.9396],[104,53.0,"b-",0,170.9415],[105,25.0,"b-",0,171.9447],[106,7.1,"b-",0,172.947],[107,3.7,"b-",0,173.9508],[108,1.88,"b-",0,174.9535],[109,-1,"",0,175.9577],[110,-1,"b-",0,176.9611],[111,-1,"",0,177.9655]],
+"68":[[74,-1,"",0,141.97],[75,-1,"",0,142.9665],[76,-1,"",0,143.9607],[77,0.9,"b+",0,144.9579],[78,1.7,"b+",0,145.9524],[79,3.2,"b+",0,146.95],[80,4.6,"b+",0,147.9447],[81,4.0,"b+",0,148.9423],[82,18.5,"b+",0,149.9379],[83,23.5,"b+",0,150.9374],[84,10.3,"a",0,151.9351],[85,37.1,"a",0,152.9351],[86,224.0,"b+",0,153.9328],[87,318.0,"b+",0,154.9332],[88,1170.0,"b+",0,155.9311],[89,1120.0,"b+",0,156.9319],[90,8240.0,"ec",0,157.9299],[91,2160.0,"b+",0,158.9307],[92,103000.0,"ec",0,159.9291],[93,11600.0,"b+",0,160.93],[94,0,"",0.139,161.9288],[95,4500.0,"b+",0,162.93],[96,0,"",1.601,163.9292],[97,37300.0,"ec",0,164.9307],[98,0,"",33.503,165.9303],[99,0,"",22.869,166.9321],[100,0,"",26.978,167.9324],[101,811000.0,"b-",0,168.9346],[102,0,"",14.91,169.9355],[103,27100.0,"b-",0,170.938],[104,177000.0,"b-",0,171.9394],[105,86.0,"b-",0,172.9424],[106,192.0,"b-",0,173.9442],[107,72.0,"b-",0,174.9478],[108,-1,"",0,175.9499],[109,-1,"",0,176.954],[110,-1,"",0,177.9568],[111,-1,"",0,178.9613],[112,-1,"",0,179.9644]],
+"69":[[75,2.3e-06,"p",0,143.9762],[76,3.17e-06,"p",0,144.9704],[77,0.155,"p",0,145.9667],[78,0.58,"b+",0,146.9614],[79,0.7,"b+",0,147.9584],[80,0.9,"b+",0,148.9528],[81,-1,"b+",0,149.9501],[82,4.17,"b+",0,150.9455],[83,8.0,"b+",0,151.9445],[84,1.48,"a",0,152.9421],[85,8.1,"a",0,153.9416],[86,21.6,"b+",0,154.9392],[87,83.8,"b+",0,155.939],[88,218.0,"b+",0,156.937],[89,239.0,"b+",0,157.937],[90,548.0,"b+",0,158.935],[91,564.0,"b+",0,159.9353],[92,1810.0,"b+",0,160.9335],[93,1300.0,"b+",0,161.934],[94,6520.0,"b+",0,162.9327],[95,120.0,"b+",0,163.9335],[96,108000.0,"b+",0,164.9324],[97,27700.0,"b+",0,165.9336],[98,799000.0,"ec",0,166.9329],[99,8040000.0,"b+",0,167.9342],[100,0,"",100.0,168.9342],[101,11100000.0,"b-",0,169.9358],[102,60600000.0,"b-",0,170.9364],[103,229000.0,"b-",0,171.9384],[104,29700.0,"b-",0,172.9396],[105,324.0,"b-",0,173.9422],[106,912.0,"b-",0,174.9438],[107,111.0,"b-",0,175.947],[108,95.0,"b-",0,176.9489],[109,-1,"",0,177.9525],[110,-1,"",0,178.955],[111,-1,"",0,179.959],[112,-1,"",0,180.962],[113,-2,"",0,181.9662]],
+"70":[[78,-1,"",0,147.9675],[79,0.7,"b+",0,148.9642],[80,-1,"",0,149.9583],[81,1.6,"b+",0,150.9554],[82,3.03,"b+",0,151.9503],[83,4.2,"b+p",0,152.9494],[84,0.409,"a",0,153.9464],[85,1.79,"a",0,154.9458],[86,26.1,"b+",0,155.9428],[87,38.6,"b+",0,156.9427],[88,89.4,"b+",0,157.9399],[89,100.0,"b+",0,158.9401],[90,288.0,"b+",0,159.9376],[91,252.0,"b+",0,160.9379],[92,1130.0,"b+",0,161.9358],[93,663.0,"b+",0,162.9363],[94,4550.0,"ec",0,163.9345],[95,594.0,"b+",0,164.9353],[96,204000.0,"ec",0,165.9339],[97,1050.0,"b+",0,166.935],[98,0,"",0.123,167.9339],[99,2770000.0,"ec",0,168.9352],[100,0,"",2.982,169.9348],[101,0,"",14.086,170.9363],[102,0,"",21.686,171.9364],[103,0,"",16.103,172.9382],[104,0,"",32.025,173.9389],[105,362000.0,"b-",0,174.9413],[106,0,"",12.995,175.9426],[107,6880.0,"b-",0,176.9453],[108,4440.0,"b-",0,177.9467],[109,480.0,"b-",0,178.9499],[110,144.0,"b-",0,179.952],[111,-1,"",0,180.9559],[112,-1,"",0,181.9582],[113,-1,"",0,182.9624],[114,-1,"",0,183.965],[115,-1,"",0,184.9694]],
+"71":[[79,0.045,"p",0,149.9734],[80,0.0784,"p",0,150.9675],[81,0.65,"b+",0,151.9641],[82,0.9,"a",0,152.9588],[83,-1,"",0,153.9574],[84,0.068,"a",0,154.9543],[85,0.494,"a",0,155.9531],[86,7.7,"a",0,156.9501],[87,10.6,"b+",0,157.9493],[88,12.1,"b+",0,158.9466],[89,36.1,"b+",0,159.946],[90,77.0,"b+",0,160.9436],[91,82.2,"b+",0,161.9433],[92,238.0,"b+",0,162.9412],[93,188.0,"b+",0,163.9413],[94,644.0,"b+",0,164.9394],[95,159.0,"b+",0,165.9399],[96,3090.0,"b+",0,166.9382],[97,330.0,"b+",0,167.9387],[98,123000.0,"b+",0,168.9376],[99,174000.0,"b+",0,169.9385],[100,713000.0,"b+",0,170.9379],[101,579000.0,"b+",0,171.9391],[102,43200000.0,"ec",0,172.9389],[103,104000000.0,"b+",0,173.9403],[104,0,"",97.401,174.9408],[105,1.17e+18,"b-",2.599,175.9427],[106,574000.0,"b-",0,176.9438],[107,1700.0,"b-",0,177.946],[108,16500.0,"b-",0,178.9473],[109,342.0,"b-",0,179.9499],[110,210.0,"b-",0,180.9519],[111,120.0,"b-",0,181.9552],[112,58.0,"b-",0,182.9574],[113,20.0,"b-",0,183.961],[114,-1,"",0,184.9635],[115,-1,"",0,185.9675],[116,-1,"",0,186.9702],[117,-1,"",0,187.9744]],
+"72":[[81,-1,"",0,152.9707],[82,2.0,"b+",0,153.9649],[83,0.843,"b+",0,154.9632],[84,0.023,"a",0,155.9594],[85,0.115,"a",0,156.9583],[86,2.85,"b+",0,157.9548],[87,5.2,"b+",0,158.954],[88,13.6,"b+",0,159.9507],[89,18.4,"b+",0,160.9503],[90,39.4,"b+",0,161.9472],[91,40.0,"b+",0,162.9471],[92,111.0,"b+",0,163.9444],[93,76.0,"b+",0,164.9446],[94,406.0,"b+",0,165.9422],[95,123.0,"b+",0,166.9426],[96,1560.0,"b+",0,167.9406],[97,194.0,"b+",0,168.9413],[98,57600.0,"ec",0,169.9396],[99,43600.0,"b+",0,170.9405],[100,59000000.0,"ec",0,171.9394],[101,85000.0,"b+",0,172.9405],[102,6.31e+22,"a",0.16,173.94],[103,6100000.0,"ec",0,174.9415],[104,0,"",5.26,175.9414],[105,0,"",18.6,176.9432],[106,0,"",27.28,177.9437],[107,0,"",13.62,178.9458],[108,0,"",35.08,179.9466],[109,3660000.0,"b-",0,180.9491],[110,281000000000000.0,"b-",0,181.9506],[111,3660.0,"b-",0,182.9535],[112,14800.0,"b-",0,183.9554],[113,210.0,"b-",0,184.9589],[114,156.0,"b-",0,185.9609],[115,-1,"",0,186.9646],[116,-1,"",0,187.9669],[117,-1,"b-",0,188.9709],[118,-1,"",0,189.9734]],
+"73":[[82,0.0032,"p",0,154.9742],[83,0.106,"p",0,155.9721],[84,0.0101,"a",0,156.9682],[85,0.049,"a",0,157.9666],[86,1.04,"b+",0,158.963],[87,1.7,"a",0,159.9615],[88,-1,"",0,160.9584],[89,3.57,"b+",0,161.9573],[90,10.6,"b+",0,162.9543],[91,14.2,"b+",0,163.9535],[92,31.0,"b+",0,164.9508],[93,34.4,"b+",0,165.9505],[94,79.8,"b+",0,166.9481],[95,120.0,"b+",0,167.948],[96,294.0,"b+",0,168.946],[97,406.0,"b+",0,169.9462],[98,1400.0,"b+",0,170.9445],[99,2210.0,"b+",0,171.9449],[100,11300.0,"b+",0,172.9437],[101,4100.0,"b+",0,173.9445],[102,37800.0,"b+",0,174.9437],[103,29100.0,"b+",0,175.9449],[104,203000.0,"b+",0,176.9445],[105,8500.0,"b+",0,177.9457],[106,57400000.0,"ec",0,178.9459],[107,29400.0,"ec",0,179.9475],[108,0,"",99.988,180.948],[109,9910000.0,"b-",0,181.9502],[110,441000.0,"b-",0,182.9514],[111,31300.0,"b-",0,183.954],[112,2960.0,"b-",0,184.9556],[113,630.0,"b-",0,185.9586],[114,138.0,"b-",0,186.9604],[115,19.6,"b-",0,187.9636],[116,-1,"b-",0,188.9657],[117,5.3,"b-",0,189.9692],[118,-1,"",0,190.9715],[119,2.2,"b-",0,191.9752],[120,-1,"",0,192.9777],[121,-1,"",0,193.9816]],
+"74":[[83,0.275,"b+",0,156.9789],[84,0.00143,"a",0,157.9746],[85,0.0082,"a",0,158.9727],[86,0.09,"a",0,159.9685],[87,0.409,"a",0,160.9672],[88,1.19,"a",0,161.9635],[89,2.63,"a",0,162.9625],[90,6.3,"b+",0,163.959],[91,5.1,"b+",0,164.9583],[92,19.2,"b+",0,165.955],[93,19.9,"b+",0,166.9548],[94,50.9,"b+",0,167.9518],[95,74.0,"b+",0,168.9518],[96,145.0,"b+",0,169.9492],[97,143.0,"b+",0,170.9495],[98,396.0,"b+",0,171.9473],[99,456.0,"b+",0,172.9477],[100,1990.0,"b+",0,173.9461],[101,2110.0,"b+",0,174.9467],[102,9000.0,"ec",0,175.9456],[103,7940.0,"b+",0,176.9466],[104,1870000.0,"ec",0,177.9459],[105,2220.0,"b+",0,178.9471],[106,5.02e+25,"a",0.12,179.9467],[107,10500000.0,"ec",0,180.9482],[108,0,"",26.5,181.9482],[109,0,"",14.31,182.9502],[110,0,"",30.64,183.9509],[111,6490000.0,"b-",0,184.9534],[112,0,"",28.43,185.9544],[113,85700.0,"b-",0,186.9572],[114,6030000.0,"b-",0,187.9585],[115,696.0,"b-",0,188.9616],[116,1800.0,"b-",0,189.9631],[117,-1,"",0,190.9665],[118,-1,"",0,191.9682],[119,-1,"",0,192.9719],[120,-1,"",0,193.9738],[121,-1,"",0,194.9777],[122,-1,"",0,195.9799],[123,-1,"",0,196.984]],
+"75":[[84,-1,"",0,158.9841],[85,0.000611,"p",0,159.9819],[86,0.00044,"p",0,160.9776],[87,0.107,"a",0,161.9759],[88,0.39,"a",0,162.9721],[89,0.719,"a",0,163.9705],[90,1.6,"b+",0,164.9671],[91,2.25,"b+",0,165.9658],[92,3.4,"a",0,166.9626],[93,4.4,"b+",0,167.9616],[94,8.1,"a",0,168.9588],[95,-1,"b+",0,169.9582],[96,15.2,"b+",0,170.9557],[97,55.0,"b+",0,171.9554],[98,120.0,"b+",0,172.9532],[99,144.0,"b+",0,173.9531],[100,353.0,"b+",0,174.9514],[101,318.0,"b+",0,175.9516],[102,840.0,"b+",0,176.9503],[103,792.0,"b+",0,177.951],[104,1170.0,"b+",0,178.95],[105,148.0,"b+",0,179.9508],[106,71600.0,"b+",0,180.9501],[107,231000.0,"b+",0,181.9512],[108,6050000.0,"ec",0,182.9508],[109,3060000.0,"b+",0,183.9525],[110,0,"",37.4,184.953],[111,321000.0,"b-",0,185.955],[112,1.31e+18,"b-",62.6,186.9558],[113,61200.0,"b-",0,187.9581],[114,87500.0,"b-",0,188.9592],[115,180.0,"b-",0,189.9618],[116,588.0,"b-",0,190.9631],[117,15.4,"b-",0,191.9661],[118,-1,"",0,192.9675],[119,5.0,"b-",0,193.9707],[120,6.0,"b-",0,194.9726],[121,2.4,"",0,195.976],[122,-1,"",0,196.9782],[123,-1,"",0,197.9818],[124,-1,"",0,198.9842]],
+"76":[[85,0.00064,"a",0,160.9891],[86,0.0021,"a",0,161.9844],[87,0.0057,"a",0,162.9825],[88,0.021,"a",0,163.9781],[89,0.071,"a",0,164.9767],[90,0.213,"a",0,165.9727],[91,0.839,"a",0,166.9716],[92,2.1,"b+",0,167.9678],[93,3.46,"b+",0,168.967],[94,7.37,"b+",0,169.9636],[95,8.3,"a",0,170.9632],[96,19.2,"b+",0,171.96],[97,22.4,"b+",0,172.9598],[98,44.0,"b+",0,173.9571],[99,84.0,"b+",0,174.9569],[100,216.0,"b+",0,175.9548],[101,180.0,"b+",0,176.955],[102,300.0,"b+",0,177.9533],[103,390.0,"b+",0,178.9538],[104,1290.0,"b+",0,179.9524],[105,6300.0,"b+",0,180.9532],[106,78600.0,"ec",0,181.9521],[107,46800.0,"b+",0,182.9531],[108,3.53e+20,"",0.02,183.9525],[109,8030000.0,"ec",0,184.954],[110,6.31e+22,"a",1.59,185.9538],[111,0,"",1.96,186.9557],[112,0,"",13.24,187.9558],[113,0,"",16.15,188.9581],[114,0,"",26.26,189.9584],[115,1300000.0,"b-",0,190.9609],[116,0,"",40.78,191.9615],[117,107000.0,"b-",0,192.9641],[118,189000000.0,"b-",0,193.9652],[119,390.0,"b-",0,194.9683],[120,2090.0,"b-",0,195.9696],[121,93.0,"b-",0,196.9731],[122,125.0,"b-",0,197.9747],[123,6.0,"b-",0,198.9782],[124,7.0,"b-",0,199.9801],[125,-1,"",0,200.9841],[126,-1,"",0,201.9865],[127,-1,"",0,202.9922]],
+"77":[[86,-2,"",0,162.9943],[87,-1,"",0,163.992],[88,-1,"",0,164.9876],[89,0.0105,"a",0,165.9857],[90,0.0293,"a",0,166.9817],[91,0.23,"a",0,167.98],[92,0.353,"a",0,168.9763],[93,0.91,"a",0,169.9751],[94,3.1,"a",0,170.9716],[95,4.4,"b+",0,171.9706],[96,9.0,"b+",0,172.9675],[97,7.9,"b+",0,173.9669],[98,9.0,"b+",0,174.9641],[99,8.7,"b+",0,175.9636],[100,29.8,"b+",0,176.9613],[101,12.0,"b+",0,177.9611],[102,79.0,"b+",0,178.9591],[103,90.0,"b+",0,179.9592],[104,294.0,"b+",0,180.9576],[105,900.0,"b+",0,181.9581],[106,3480.0,"b+",0,182.9568],[107,11100.0,"b+",0,183.9575],[108,51800.0,"b+",0,184.9567],[109,59900.0,"b+",0,185.9579],[110,37800.0,"b+",0,186.9575],[111,149000.0,"b+",0,187.9588],[112,1140000.0,"ec",0,188.9587],[113,1020000.0,"b+",0,189.9605],[114,0,"",37.3,190.9606],[115,6380000.0,"b-",0,191.9626],[116,0,"",62.7,192.9629],[117,69700.0,"b-",0,193.9651],[118,8240.0,"b-",0,194.966],[119,52.0,"b-",0,195.9684],[120,348.0,"b-",0,196.9697],[121,8.7,"b-",0,197.9724],[122,7.0,"b-",0,198.9738],[123,43.0,"b-",0,199.9768],[124,21.0,"b-",0,200.9787],[125,11.0,"b-",0,201.9821],[126,-1,"",0,202.9846],[127,-1,"",0,203.9897],[128,-1,"",0,204.994]],
+"78":[[87,0.00037,"a",0,164.9997],[88,0.000294,"a",0,165.9949],[89,0.000915,"a",0,166.9928],[90,0.00202,"a",0,167.9882],[91,0.00699,"a",0,168.9866],[92,0.0139,"a",0,169.9825],[93,0.0455,"a",0,170.9812],[94,0.0976,"a",0,171.9773],[95,0.382,"a",0,172.9764],[96,0.862,"a",0,173.9728],[97,2.43,"a",0,174.9724],[98,6.33,"a",0,175.9689],[99,10.0,"b+",0,176.9685],[100,20.7,"b+",0,177.9656],[101,21.2,"b+",0,178.9654],[102,56.0,"b+",0,179.963],[103,52.0,"b+",0,180.9631],[104,160.0,"b+",0,181.9612],[105,390.0,"b+",0,182.9616],[106,1040.0,"b+",0,183.9599],[107,4250.0,"b+",0,184.9606],[108,7490.0,"b+",0,185.9594],[109,8460.0,"b+",0,186.9606],[110,878000.0,"ec",0,187.9594],[111,39100.0,"b+",0,188.9608],[112,1.52e+19,"a",0.012,189.9599],[113,245000.0,"ec",0,190.9617],[114,0,"",0.782,191.961],[115,1580000000.0,"ec",0,192.963],[116,0,"",32.864,193.9627],[117,0,"",33.775,194.9648],[118,0,"",25.211,195.965],[119,71600.0,"b-",0,196.9673],[120,0,"",7.356,197.9679],[121,1850.0,"b-",0,198.9706],[122,45400.0,"b-",0,199.9714],[123,150.0,"b-",0,200.9745],[124,158000.0,"b-",0,201.9756],[125,22.0,"b-",0,202.9791],[126,10.3,"b-",0,203.9811],[127,-1,"",0,204.9862],[128,-1,"",0,205.9901],[129,-1,"",0,206.9956],[130,-1,"",0,207.9995]],
+"79":[[89,-2,"",0,168.0027],[90,-1,"",0,168.9981],[91,0.00029,"p",0,169.996],[92,2.23e-05,"p",0,170.9919],[93,0.028,"a",0,171.99],[94,0.0255,"a",0,172.9862],[95,0.139,"a",0,173.9849],[96,0.2,"a",0,174.9813],[97,1.05,"a",0,175.9801],[98,1.5,"b+",0,176.9769],[99,3.4,"b+",0,177.9761],[100,7.1,"b+",0,178.9732],[101,7.9,"b+",0,179.9725],[102,13.7,"b+",0,180.9701],[103,15.5,"b+",0,181.9696],[104,42.8,"b+",0,182.9676],[105,20.6,"b+",0,183.9675],[106,255.0,"b+",0,184.9658],[107,642.0,"b+",0,185.966],[108,498.0,"b+",0,186.9645],[109,530.0,"b+",0,187.9652],[110,1720.0,"b+",0,188.9639],[111,2570.0,"b+",0,189.9648],[112,11400.0,"b+",0,190.9637],[113,17800.0,"b+",0,191.9648],[114,63500.0,"b+",0,192.9641],[115,137000.0,"b+",0,193.9654],[116,16100000.0,"ec",0,194.965],[117,533000.0,"b+",0,195.9666],[118,0,"",100.0,196.9666],[119,233000.0,"b-",0,197.9682],[120,271000.0,"b-",0,198.9688],[121,2900.0,"b-",0,199.9708],[122,1560.0,"b-",0,200.9717],[123,28.4,"b-",0,201.9739],[124,60.0,"b-",0,202.9752],[125,38.3,"b-",0,203.9781],[126,32.0,"b-",0,204.9801],[127,47.0,"b-",0,205.9848],[128,-1,"",0,206.9886],[129,-1,"",0,207.9937],[130,-1,"",0,208.9976],[131,-1,"",0,210.0029]],
+"80":[[90,0.00031,"a",0,170.0058],[91,7e-05,"a",0,171.0036],[92,0.000231,"a",0,171.9989],[93,0.0008,"a",0,172.9971],[94,0.002,"a",0,173.9929],[95,0.0102,"a",0,174.9914],[96,0.0203,"a",0,175.9873],[97,0.117,"a",0,176.9863],[98,0.267,"a",0,177.9825],[99,1.05,"a",0,178.9818],[100,2.59,"b+",0,179.9783],[101,3.6,"b+",0,180.9778],[102,10.8,"b+",0,181.9747],[103,9.4,"b+",0,182.9744],[104,30.9,"b+",0,183.9717],[105,49.1,"b+",0,184.9719],[106,82.8,"b+",0,185.9694],[107,114.0,"b+",0,186.9698],[108,195.0,"b+",0,187.9676],[109,456.0,"b+",0,188.9682],[110,1200.0,"b+",0,189.9663],[111,2940.0,"b+",0,190.9672],[112,17500.0,"ec",0,191.9656],[113,13700.0,"b+",0,192.9667],[114,14100000000.0,"ec",0,193.9654],[115,38500.0,"b+",0,194.9667],[116,0,"",0.15,195.9658],[117,234000.0,"ec",0,196.9672],[118,0,"",10.04,197.9668],[119,0,"",16.94,198.9683],[120,0,"",23.14,199.9683],[121,0,"",13.17,200.9703],[122,0,"",29.74,201.9706],[123,4030000.0,"b-",0,202.9729],[124,0,"",6.82,203.9735],[125,308.0,"b-",0,204.9761],[126,499.0,"b-",0,205.9775],[127,174.0,"b-",0,206.9823],[128,135.0,"b-",0,207.9858],[129,6.3,"b-",0,208.9908],[130,64.0,"b-",0,209.9943],[131,26.4,"b-",0,210.9996],[132,-1,"",0,212.0032],[133,-1,"",0,213.0088],[134,-1,"",0,214.0126],[135,-1,"",0,215.0184],[136,-1,"",0,216.0225]],
+"81":[[95,0.0062,"p",0,176.0006],[96,0.018,"a",0,176.9964],[97,0.255,"a",0,177.995],[98,0.437,"a",0,178.9911],[99,1.09,"b+",0,179.9899],[100,2.9,"a",0,180.9863],[101,1.9,"b+",0,181.9857],[102,6.9,"b+",0,182.9822],[103,9.5,"b+",0,183.9819],[104,19.5,"b+",0,184.9788],[105,3.5,"a",0,185.9787],[106,-1,"b+",0,186.9759],[107,71.0,"b+",0,187.976],[108,138.0,"b+",0,188.9736],[109,156.0,"b+",0,189.9738],[110,-1,"",0,190.9718],[111,576.0,"b+",0,191.9722],[112,1300.0,"b+",0,192.9705],[113,1980.0,"b+",0,193.9711],[114,4180.0,"b+",0,194.9698],[115,6620.0,"b+",0,195.9705],[116,10200.0,"b+",0,196.9696],[117,19100.0,"b+",0,197.9704],[118,26700.0,"b+",0,198.9699],[119,94000.0,"b+",0,199.971],[120,263000.0,"ec",0,200.9708],[121,1060000.0,"ec",0,201.9721],[122,0,"",29.515,202.9723],[123,119000000.0,"b-",0,203.9739],[124,0,"",70.485,204.9744],[125,252.0,"b-",0,205.9761],[126,286.0,"b-",0,206.9774],[127,183.0,"b-",0,207.982],[128,130.0,"b-",0,208.9854],[129,78.0,"b-",0,209.9901],[130,81.0,"b-",0,210.9935],[131,31.0,"b-",0,211.9983],[132,23.8,"b-",0,213.0019],[133,11.0,"b-",0,214.0069],[134,9.7,"b-",0,215.0108],[135,5.9,"b-",0,216.016],[136,-1,"",0,217.02],[137,-1,"",0,218.0255]],
+"82":[[96,0.00025,"a",0,178.0038],[97,0.0027,"a",0,179.0022],[98,0.0041,"a",0,179.9979],[99,0.039,"a",0,180.9967],[100,0.055,"a",0,181.9927],[101,0.535,"a",0,182.9919],[102,0.49,"a",0,183.9881],[103,6.3,"b+",0,184.9876],[104,4.82,"a",0,185.9842],[105,15.2,"b+",0,186.9839],[106,25.1,"b+",0,187.9809],[107,39.0,"b+",0,188.9808],[108,71.0,"b+",0,189.9781],[109,79.8,"b+",0,190.9782],[110,210.0,"b+",0,191.9758],[111,-1,"b+",0,192.9761],[112,642.0,"b+",0,193.974],[113,900.0,"b+",0,194.9745],[114,2220.0,"b+",0,195.9728],[115,486.0,"b+",0,196.9734],[116,8640.0,"b+",0,197.972],[117,5400.0,"b+",0,198.9729],[118,77400.0,"ec",0,199.9718],[119,33600.0,"b+",0,200.9729],[120,1660000000000.0,"ec",0,201.9722],[121,187000.0,"ec",0,202.9734],[122,0,"",1.4,203.973],[123,536000000000000.0,"ec",0,204.9745],[124,0,"",24.1,205.9745],[125,0,"",22.1,206.9759],[126,0,"",52.4,207.9767],[127,11600.0,"b-",0,208.9811],[128,701000000.0,"b-",0,209.9842],[129,2170.0,"b-",0,210.9887],[130,38300.0,"b-",0,211.9919],[131,612.0,"b-",0,212.9966],[132,1620.0,"b-",0,213.9998],[133,142.0,"b-",0,215.0047],[134,99.6,"b-",0,216.0081],[135,19.9,"b-",0,217.0132],[136,14.8,"b-",0,218.0168],[137,-1,"",0,219.0221],[138,-1,"",0,220.0259]],
+"83":[[101,0.0066,"a",0,184.0013],[102,-1,"",0,184.9976],[103,0.0148,"a",0,185.9966],[104,0.037,"a",0,186.9931],[105,0.06,"a",0,187.9923],[106,0.688,"a",0,188.9892],[107,6.3,"a",0,189.9886],[108,12.4,"a",0,190.9858],[109,34.6,"b+",0,191.9855],[110,63.6,"b+",0,192.9829],[111,95.0,"b+",0,193.9828],[112,183.0,"b+",0,194.9806],[113,308.0,"b+",0,195.9807],[114,560.0,"b+",0,196.9789],[115,618.0,"b+",0,197.9792],[116,1620.0,"b+",0,198.9777],[117,2180.0,"b+",0,199.9781],[118,6180.0,"b+",0,200.977],[119,6190.0,"b+",0,201.9777],[120,42300.0,"b+",0,202.9769],[121,40400.0,"b+",0,203.9778],[122,1290000.0,"b+",0,204.9774],[123,539000.0,"b+",0,205.9785],[124,985000000.0,"b+",0,206.9785],[125,11600000000000.0,"b+",0,207.9797],[126,6.34e+26,"a",100.0,208.9804],[127,433000.0,"b-",0,209.9841],[128,128.0,"a",0,210.9873],[129,3630.0,"b-",0,211.9913],[130,2740.0,"b-",0,212.9944],[131,1190.0,"b-",0,213.9987],[132,457.0,"b-",0,215.0017],[133,133.0,"b-",0,216.0063],[134,98.5,"b-",0,217.0094],[135,33.0,"b-",0,218.0142],[136,8.7,"b-",0,219.0175],[137,9.5,"b-",0,220.0225],[138,-1,"",0,221.026],[139,-1,"",0,222.0311],[140,-1,"",0,223.0346],[141,-1,"",0,224.0398]],
+"84":[[102,3.4e-05,"a",0,186.0044],[103,0.0014,"a",0,187.003],[104,0.00027,"a",0,187.9994],[105,0.0035,"a",0,188.9985],[106,0.00245,"a",0,189.9951],[107,0.022,"a",0,190.9946],[108,0.0322,"a",0,191.9913],[109,0.399,"a",0,192.9911],[110,0.392,"a",0,193.9882],[111,4.64,"a",0,194.9881],[112,5.63,"a",0,195.9855],[113,53.6,"a",0,196.9856],[114,106.0,"a",0,197.9834],[115,328.0,"b+",0,198.9836],[116,691.0,"b+",0,199.9818],[117,936.0,"b+",0,200.9823],[118,2680.0,"b+",0,201.9807],[119,2200.0,"b+",0,202.9814],[120,12700.0,"b+",0,203.9803],[121,6260.0,"b+",0,204.9812],[122,760000.0,"b+",0,205.9805],[123,20900.0,"b+",0,206.9816],[124,91500000.0,"a",0,207.9812],[125,3910000000.0,"a",0,208.9824],[126,12000000.0,"a",0,209.9829],[127,0.516,"a",0,210.9867],[128,2.94e-07,"a",0,211.9889],[129,3.71e-06,"a",0,212.9929],[130,0.000163,"a",0,213.9952],[131,0.00178,"a",0,214.9994],[132,0.144,"a",0,216.0019],[133,1.53,"a",0,217.0063],[134,186.0,"a",0,218.009],[135,618.0,"b-",0,219.0136],[136,-1,"",0,220.0164],[137,132.0,"b-",0,221.0212],[138,546.0,"b-",0,222.0241],[139,-1,"",0,223.0291],[140,-1,"",0,224.0321],[141,-1,"",0,225.0371],[142,-1,"",0,226.0403],[143,-1,"",0,227.0454]],
+"85":[[106,0.0021,"a",0,191.0041],[107,0.0115,"a",0,192.0031],[108,0.029,"a",0,192.9999],[109,0.286,"a",0,193.9992],[110,0.29,"a",0,194.9963],[111,0.377,"a",0,195.9958],[112,0.388,"a",0,196.9932],[113,4.47,"a",0,197.9928],[114,7.02,"a",0,198.9905],[115,43.2,"a",0,199.9904],[116,85.2,"a",0,200.9884],[117,184.0,"b+",0,201.9886],[118,444.0,"b+",0,202.9869],[119,547.0,"b+",0,203.9873],[120,1610.0,"b+",0,204.9861],[121,1840.0,"b+",0,205.9866],[122,6520.0,"b+",0,206.9858],[123,5870.0,"b+",0,207.9866],[124,19500.0,"b+",0,208.9862],[125,29200.0,"b+",0,209.9871],[126,26000.0,"ec",0,210.9875],[127,0.314,"a",0,211.9907],[128,1.25e-07,"a",0,212.9929],[129,5.58e-07,"a",0,213.9964],[130,3.7e-05,"a",0,214.9987],[131,0.0003,"a",0,216.0024],[132,0.0326,"a",0,217.0047],[133,1.28,"a",0,218.0087],[134,56.0,"a",0,219.0112],[135,223.0,"b-",0,220.0154],[136,138.0,"b-",0,221.018],[137,54.0,"b-",0,222.0225],[138,50.0,"b-",0,223.0252],[139,150.0,"b-",0,224.0297],[140,-1,"",0,225.0325],[141,-1,"",0,226.0372],[142,-1,"",0,227.0402],[143,-1,"",0,228.045],[144,-1,"",0,229.0482]],
+"86":[[107,0.00115,"a",0,193.0097],[108,0.00078,"a",0,194.0061],[109,0.007,"a",0,195.0054],[110,0.0047,"a",0,196.0021],[111,0.054,"a",0,197.0016],[112,0.0644,"a",0,197.9987],[113,0.59,"a",0,198.9983],[114,1.09,"a",0,199.9957],[115,7.0,"a",0,200.9956],[116,9.7,"a",0,201.9933],[117,44.2,"a",0,202.9934],[118,74.5,"a",0,203.9914],[119,170.0,"b+",0,204.9917],[120,340.0,"a",0,205.9902],[121,555.0,"b+",0,206.9907],[122,1460.0,"a",0,207.9896],[123,1730.0,"b+",0,208.9904],[124,8640.0,"a",0,209.9897],[125,52600.0,"b+",0,210.9906],[126,1430.0,"a",0,211.9907],[127,0.0195,"a",0,212.9939],[128,2.59e-07,"a",0,213.9954],[129,2.3e-06,"a",0,214.9987],[130,2.9e-05,"a",0,216.0003],[131,0.000593,"a",0,217.0039],[132,0.0338,"a",0,218.0056],[133,3.96,"a",0,219.0095],[134,55.6,"a",0,220.0114],[135,1540.0,"b-",0,221.0155],[136,330000.0,"a",0,222.0176],[137,1460.0,"b-",0,223.0219],[138,6420.0,"b-",0,224.0241],[139,280.0,"b-",0,225.0285],[140,444.0,"b-",0,226.0309],[141,20.2,"b-",0,227.0353],[142,65.0,"b-",0,228.0378],[143,11.9,"b-",0,229.0423],[144,-1,"",0,230.0453],[145,-1,"",0,231.05]],
+"87":[[110,0.0023,"a",0,197.011],[111,0.015,"a",0,198.0103],[112,0.0066,"a",0,199.0073],[113,0.0475,"a",0,200.0066],[114,0.0628,"a",0,201.0039],[115,0.372,"a",0,202.0033],[116,0.55,"a",0,203.0009],[117,1.75,"a",0,204.0007],[118,3.9,"a",0,204.9986],[119,-1,"a",0,205.9987],[120,14.8,"a",0,206.9969],[121,59.1,"a",0,207.9971],[122,50.5,"a",0,208.9959],[123,191.0,"a",0,209.9964],[124,186.0,"a",0,210.9956],[125,1200.0,"b+",0,211.9962],[126,34.1,"a",0,212.9962],[127,0.00551,"a",0,213.999],[128,9e-08,"a",0,215.0003],[129,7e-07,"a",0,216.0032],[130,2.2e-05,"a",0,217.0046],[131,0.0014,"a",0,218.0076],[132,0.0225,"a",0,219.0093],[133,27.4,"a",0,220.0123],[134,288.0,"a",0,221.0143],[135,852.0,"b-",0,222.0176],[136,1320.0,"b-",0,223.0197],[137,200.0,"b-",0,224.0233],[138,237.0,"b-",0,225.0256],[139,48.5,"b-",0,226.0295],[140,148.0,"b-",0,227.0319],[141,38.0,"b-",0,228.0358],[142,50.2,"b-",0,229.0383],[143,19.1,"b-",0,230.0424],[144,17.6,"b-",0,231.0452],[145,5.5,"b-",0,232.0495],[146,0.9,"b-",0,233.0525]],
+"88":[[113,0.02,"a",0,201.0128],[114,0.0041,"a",0,202.0097],[115,0.036,"a",0,203.0092],[116,0.06,"a",0,204.0065],[117,0.22,"a",0,205.0062],[118,0.24,"a",0,206.0038],[119,1.38,"a",0,207.0038],[120,1.11,"a",0,208.0019],[121,4.71,"a",0,209.002],[122,4.0,"a",0,210.0005],[123,12.6,"a",0,211.0009],[124,13.0,"a",0,211.9998],[125,164.0,"a",0,213.0004],[126,2.44,"a",0,214.0001],[127,0.00167,"a",0,215.0027],[128,1.72e-07,"a",0,216.0035],[129,1.95e-06,"a",0,217.0063],[130,2.59e-05,"a",0,218.0071],[131,0.009,"a",0,219.0101],[132,0.0181,"a",0,220.011],[133,25.0,"a",0,221.0139],[134,33.6,"a",0,222.0154],[135,988000.0,"a",0,223.0185],[136,314000.0,"a",0,224.0202],[137,1280000.0,"b-",0,225.0236],[138,50500000000.0,"a",0,226.0254],[139,2530.0,"b-",0,227.0292],[140,181000000.0,"b-",0,228.0311],[141,240.0,"b-",0,229.035],[142,5580.0,"b-",0,230.0371],[143,104.0,"b-",0,231.041],[144,240.0,"b-",0,232.0435],[145,30.0,"b-",0,233.0476],[146,30.0,"b-",0,234.0504],[147,-1,"",0,235.0549]],
+"89":[[116,0.08,"a",0,205.0151],[117,0.025,"a",0,206.0145],[118,0.031,"a",0,207.012],[119,0.097,"a",0,208.0116],[120,0.094,"a",0,209.0095],[121,0.35,"a",0,210.0094],[122,0.213,"a",0,211.0077],[123,0.895,"a",0,212.0078],[124,0.738,"a",0,213.0066],[125,8.2,"a",0,214.0069],[126,0.171,"a",0,215.0065],[127,0.00044,"a",0,216.0087],[128,6.9e-08,"a",0,217.0093],[129,1e-06,"a",0,218.0116],[130,9.4e-06,"a",0,219.0124],[131,0.0264,"a",0,220.0148],[132,0.052,"a",0,221.0156],[133,5.0,"a",0,222.0178],[134,126.0,"a",0,223.0191],[135,10000.0,"b+",0,224.0217],[136,857000.0,"a",0,225.0232],[137,106000.0,"b-",0,226.0261],[138,687000000.0,"b-",0,227.0278],[139,22100.0,"b-",0,228.031],[140,3760.0,"b-",0,229.0329],[141,122.0,"b-",0,230.0363],[142,450.0,"b-",0,231.0384],[143,119.0,"b-",0,232.042],[144,143.0,"b-",0,233.0443],[145,45.0,"b-",0,234.0481],[146,62.0,"b-",0,235.0508],[147,270.0,"b-",0,236.055],[148,-1,"",0,237.058]],
+"90":[[118,0.0024,"a",0,208.0179],[119,-1,"",0,209.0176],[120,0.016,"a",0,210.0151],[121,0.048,"a",0,211.0149],[122,0.0317,"a",0,212.013],[123,0.144,"a",0,213.013],[124,0.087,"a",0,214.0115],[125,1.35,"a",0,215.0117],[126,0.0263,"a",0,216.0111],[127,0.000248,"a",0,217.0131],[128,1.22e-07,"a",0,218.0133],[129,1.02e-06,"a",0,219.0155],[130,1.02e-05,"a",0,220.0158],[131,0.00175,"a",0,221.0182],[132,0.00224,"a",0,222.0185],[133,0.6,"a",0,223.0208],[134,1.04,"a",0,224.0215],[135,525.0,"a",0,225.024],[136,1840.0,"a",0,226.0249],[137,1620000.0,"a",0,227.0277],[138,60400000.0,"a",0,228.0287],[139,250000000000.0,"a",0,229.0318],[140,2380000000000.0,"a",0.02,230.0331],[141,91900.0,"b-",0,231.0363],[142,4.42e+17,"a",99.98,232.0381],[143,1310.0,"b-",0,233.0416],[144,2080000.0,"b-",0,234.0436],[145,432.0,"b-",0,235.0473],[146,2240.0,"b-",0,236.0497],[147,288.0,"b-",0,237.0536],[148,564.0,"b-",0,238.0564],[149,-1,"",0,239.0607]],
+"91":[[120,0.006,"a",0,211.0237],[121,0.0058,"a",0,212.0232],[122,0.0074,"a",0,213.0211],[123,0.017,"a",0,214.0209],[124,0.014,"a",0,215.0191],[125,0.105,"a",0,216.0191],[126,0.0038,"a",0,217.0183],[127,0.000108,"a",0,218.02],[128,5.6e-08,"a",0,219.0199],[129,8.5e-07,"a",0,220.0218],[130,5.9e-06,"a",0,221.0219],[131,0.0038,"a",0,222.0237],[132,0.0053,"a",0,223.024],[133,0.844,"a",0,224.0256],[134,1.71,"a",0,225.0261],[135,108.0,"a",0,226.0279],[136,2300.0,"a",0,227.0288],[137,79200.0,"b+",0,228.0311],[138,134000.0,"ec",0,229.0321],[139,1500000.0,"b+",0,230.0345],[140,1030000000000.0,"a",100.0,231.0359],[141,114000.0,"b-",0,232.0386],[142,2330000.0,"b-",0,233.0402],[143,24100.0,"b-",0,234.0433],[144,1460.0,"b-",0,235.0454],[145,546.0,"b-",0,236.0487],[146,522.0,"b-",0,237.051],[147,137.0,"b-",0,238.0546],[148,6480.0,"b-",0,239.0573],[149,-1,"",0,240.0612],[150,-1,"",0,241.0641]],
+"92":[[123,0.0014,"a",0,215.0267],[124,0.0069,"a",0,216.0248],[125,0.00085,"a",0,217.0247],[126,0.000354,"a",0,218.0235],[127,6e-05,"a",0,219.025],[128,-1,"",0,220.0247],[129,6.6e-07,"a",0,221.0263],[130,4.7e-06,"a",0,222.0261],[131,6.5e-05,"a",0,223.028],[132,0.000396,"a",0,224.0276],[133,0.062,"a",0,225.0294],[134,0.269,"a",0,226.0293],[135,66.0,"a",0,227.0312],[136,546.0,"a",0,228.0314],[137,3470.0,"b+",0,229.0335],[138,1750000.0,"a",0,230.0339],[139,363000.0,"ec",0,231.0363],[140,2170000000.0,"a",0,232.0372],[141,5020000000000.0,"a",0,233.0396],[142,7750000000000.0,"a",0.0054,234.041],[143,2.22e+16,"a",0.7204,235.0439],[144,739000000000000.0,"a",0,236.0456],[145,583000.0,"b-",0,237.0487],[146,1.41e+17,"a",99.2742,238.0508],[147,1410.0,"b-",0,239.0543],[148,50800.0,"b-",0,240.0566],[149,-1,"",0,241.0603],[150,1010.0,"b-",0,242.0629],[151,-1,"",0,243.0671]],
+"93":[[126,0.00057,"a",0,219.0316],[127,2.9e-08,"a",0,220.0327],[128,-1,"",0,221.0321],[129,4.8e-07,"a",0,222.0336],[130,2.5e-06,"a",0,223.0329],[131,4.8e-05,"a",0,224.0344],[132,0.0065,"a",0,225.0339],[133,0.035,"a",0,226.0352],[134,0.51,"a",0,227.035],[135,61.4,"ec",0,228.0363],[136,240.0,"a",0,229.0363],[137,276.0,"b+",0,230.0378],[138,2930.0,"b+",0,231.0382],[139,882.0,"b+",0,232.0401],[140,2170.0,"b+",0,233.0407],[141,380000.0,"b+",0,234.0429],[142,34200000.0,"ec",0,235.0441],[143,4830000000000.0,"ec",0,236.0466],[144,67700000000000.0,"a",0,237.0482],[145,181000.0,"b-",0,238.0509],[146,204000.0,"b-",0,239.0529],[147,3710.0,"b-",0,240.0562],[148,834.0,"b-",0,241.0583],[149,132.0,"b-",0,242.0616],[150,111.0,"b-",0,243.0642],[151,137.0,"b-",0,244.0679],[152,-1,"",0,245.0707]],
+"94":[[127,-1,"",0,221.0386],[128,-1,"",0,222.0376],[129,-1,"",0,223.0388],[130,-1,"",0,224.0379],[131,-1,"",0,225.039],[132,-1,"",0,226.0383],[133,-1,"",0,227.0395],[134,2.1,"a",0,228.0388],[135,91.0,"a",0,229.0401],[136,105.0,"a",0,230.0396],[137,516.0,"a",0,231.0411],[138,2020.0,"a",0,232.0412],[139,1250.0,"b+",0,233.043],[140,31700.0,"ec",0,234.0433],[141,1520.0,"b+",0,235.0453],[142,90200000.0,"a",0,236.0461],[143,3940000.0,"ec",0,237.0484],[144,2770000000.0,"a",0,238.0496],[145,761000000000.0,"a",0,239.0522],[146,207000000000.0,"a",0,240.0538],[147,452000000.0,"b-",0,241.0568],[148,11800000000000.0,"a",0,242.0587],[149,17800.0,"b-",0,243.062],[150,2570000000000000.0,"a",0,244.0642],[151,37800.0,"b-",0,245.0678],[152,937000.0,"b-",0,246.0702],[153,196000.0,"b-",0,247.0743]],
+"95":[[128,0.01,"a",0,223.0458],[129,-1,"",0,224.0464],[130,-1,"",0,225.0455],[131,-1,"",0,226.0461],[132,-1,"",0,227.0453],[133,-1,"",0,228.046],[134,1.8,"a",0,229.0453],[135,40.0,"b+",0,230.046],[136,-1,"",0,231.0455],[137,78.6,"b+",0,232.0466],[138,192.0,"a",0,233.0465],[139,139.0,"b+",0,234.0477],[140,618.0,"b+",0,235.0479],[141,216.0,"b+",0,236.0494],[142,4420.0,"b+",0,237.05],[143,5880.0,"b+",0,238.052],[144,42800.0,"ec",0,239.053],[145,183000.0,"b+",0,240.0553],[146,13700000000.0,"a",0,241.0568],[147,57700.0,"b-",0,242.0595],[148,232000000000.0,"a",0,243.0614],[149,36000.0,"b-",0,244.0643],[150,7380.0,"b-",0,245.0665],[151,2340.0,"b-",0,246.0698],[152,1380.0,"b-",0,247.0721],[153,-1,"",0,248.0758],[154,-1,"",0,249.0785]],
+"96":[[135,-1,"",0,231.0507],[136,-1,"",0,232.0497],[137,27.0,"b+",0,233.0508],[138,52.0,"b+",0,234.0502],[139,420.0,"a",0,235.0515],[140,408.0,"b+",0,236.0514],[141,-1,"a",0,237.0529],[142,7920.0,"a",0,238.0531],[143,9000.0,"b+",0,239.0549],[144,2630000.0,"a",0,240.0555],[145,2830000.0,"ec",0,241.0577],[146,14100000.0,"a",0,242.0588],[147,918000000.0,"a",0,243.0614],[148,572000000.0,"a",0,244.0628],[149,260000000000.0,"a",0,245.0655],[150,149000000000.0,"a",0,246.0672],[151,492000000000000.0,"a",0,247.0704],[152,11000000000000.0,"a",0,248.0723],[153,3850.0,"b-",0,249.076],[154,-1,"sf",0,250.0784],[155,1010.0,"b-",0,251.0823],[156,-1,"",0,252.0849]],
+"97":[[136,40.0,"a",0,233.0567],[137,20.0,"a",0,234.0573],[138,-1,"",0,235.0567],[139,26.0,"b+",0,236.0575],[140,-1,"",0,237.0571],[141,144.0,"b+",0,238.0582],[142,-1,"b+",0,239.0582],[143,288.0,"other",0,240.0598],[144,276.0,"b+",0,241.0601],[145,420.0,"b+",0,242.062],[146,16600.0,"b+",0,243.063],[147,18100.0,"a",0,244.0652],[148,428000.0,"ec",0,245.0664],[149,156000.0,"b+",0,246.0687],[150,43500000000.0,"a",0,247.0703],[151,-1,"",0,248.0731],[152,28300000.0,"b-",0,249.075],[153,11600.0,"b-",0,250.0783],[154,3340.0,"b-",0,251.0808],[155,108.0,"b-",0,252.0843],[156,-1,"",0,253.0869],[157,-1,"",0,254.0906]],
+"98":[[139,0.8,"a",0,237.0622],[140,0.0211,"sf",0,238.0615],[141,28.0,"a",0,239.0625],[142,40.3,"a",0,240.0623],[143,141.0,"a",0,241.0637],[144,209.0,"a",0,242.0638],[145,648.0,"b+",0,243.0655],[146,1170.0,"a",0,244.066],[147,2700.0,"b+",0,245.068],[148,129000.0,"a",0,246.0688],[149,11200.0,"ec",0,247.071],[150,28800000.0,"a",0,248.0722],[151,11100000000.0,"a",0,249.0749],[152,413000000.0,"a",0,250.0764],[153,28300000000.0,"a",0,251.0796],[154,83500000.0,"a",0,252.0816],[155,1540000.0,"b-",0,253.0851],[156,5230000.0,"sf",0,254.0873],[157,5100.0,"b-",0,255.091],[158,738.0,"sf",0,256.0934]],
+"99":[[140,-1,"",0,239.0683],[141,6.0,"a",0,240.0689],[142,5.1,"a",0,241.0686],[143,17.8,"a",0,242.0696],[144,22.1,"a",0,243.0695],[145,37.0,"b+",0,244.0709],[146,66.6,"b+",0,245.0712],[147,450.0,"b+",0,246.0728],[148,273.0,"b+",0,247.0736],[149,1440.0,"b+",0,248.0755],[150,6130.0,"b+",0,249.0764],[151,31000.0,"b+",0,250.0786],[152,119000.0,"ec",0,251.08],[153,40800000.0,"a",0,252.083],[154,1770000.0,"a",0,253.0848],[155,23800000.0,"a",0,254.088],[156,3440000.0,"b-",0,255.0903],[157,27400.0,"b-",0,256.0936],[158,665000.0,"b-",0,257.096],[159,-1,"",0,258.0995]],
+"100":[[141,0.00073,"a",0,241.0743],[142,0.0008,"sf",0,242.0734],[143,0.231,"a",0,243.0744],[144,0.00312,"sf",0,244.074],[145,4.2,"a",0,245.0754],[146,1.54,"a",0,246.0754],[147,31.0,"a",0,247.0769],[148,34.5,"a",0,248.0772],[149,96.0,"a",0,249.0789],[150,1860.0,"a",0,250.0795],[151,19100.0,"b+",0,251.0815],[152,91400.0,"a",0,252.0825],[153,259000.0,"ec",0,253.0852],[154,11700.0,"a",0,254.0869],[155,72300.0,"a",0,255.09],[156,9430.0,"sf",0,256.0918],[157,8680000.0,"a",0,257.0951],[158,0.00037,"sf",0,258.0971],[159,1.5,"sf",0,259.1006],[160,-1,"",0,260.1028]],
+"101":[[143,0.36,"a",0,244.0812],[144,0.38,"a",0,245.0809],[145,0.92,"a",0,246.0817],[146,1.19,"a",0,247.0815],[147,7.0,"b+",0,248.0826],[148,25.6,"a",0,249.0829],[149,54.0,"b+",0,250.0842],[150,253.0,"a",0,251.0848],[151,138.0,"b+",0,252.0864],[152,720.0,"b+",0,253.0871],[153,600.0,"b+",0,254.0896],[154,1620.0,"b+",0,255.0911],[155,4660.0,"b+",0,256.0939],[156,19900.0,"ec",0,257.0955],[157,4460000.0,"a",0,258.0984],[158,5760.0,"sf",0,259.1004],[159,2400000.0,"sf",0,260.1037],[160,-1,"",0,261.1058],[161,-1,"",0,262.1091]],
+"102":[[146,-2,"",0,248.0866],[147,5.7e-05,"",0,249.0878],[148,5.08e-06,"sf",0,250.0876],[149,0.8,"a",0,251.0889],[150,2.47,"a",0,252.089],[151,94.2,"a",0,253.0906],[152,51.2,"a",0,254.091],[153,211.0,"b+",0,255.0932],[154,2.91,"a",0,256.0943],[155,24.5,"a",0,257.0969],[156,0.00123,"sf",0,258.0982],[157,3480.0,"a",0,259.101],[158,0.106,"sf",0,260.1026],[159,-1,"",0,261.1057],[160,-1,"sf",0,262.1075],[161,-1,"",0,263.1107],[162,-1,"",0,264.1127]],
+"103":[[148,-1,"",0,251.0943],[149,0.369,"a",0,252.095],[150,0.632,"a",0,253.095],[151,12.0,"a",0,254.0962],[152,31.1,"a",0,255.0966],[153,27.9,"a",0,256.0985],[154,6.0,"a",0,257.0995],[155,3.92,"a",0,258.1018],[156,6.2,"a",0,259.1029],[157,180.0,"a",0,260.1055],[158,2340.0,"sf",0,261.1069],[159,-1,"sf",0,262.1096],[160,-1,"",0,263.1113],[161,-1,"",0,264.1142],[162,-1,"",0,265.1162],[163,79200.0,"sf",0,266.1199]],
+"104":[[149,0.013,"sf",0,253.1005],[150,2.29e-05,"sf",0,254.1001],[151,1.63,"a",0,255.1013],[152,0.0066,"sf",0,256.1012],[153,5.0,"a",0,257.1029],[154,0.0125,"sf",0,258.1034],[155,2.63,"a",0,259.1056],[156,0.021,"sf",0,260.1064],[157,2.1,"sf",0,261.1088],[158,0.25,"sf",0,262.1099],[159,660.0,"sf",0,263.1125],[160,-1,"",0,264.1139],[161,96.0,"sf",0,265.1167],[162,-1,"",0,266.1182],[163,9000.0,"sf",0,267.1218],[164,-1,"",0,268.124]],
+"105":[[150,0.054,"sf",0,255.1069],[151,1.7,"a",0,256.1077],[152,2.3,"a",0,257.1075],[153,2.17,"a",0,258.109],[154,0.51,"a",0,259.1095],[155,1.52,"a",0,260.1113],[156,4.7,"sf",0,261.112],[157,34.0,"sf",0,262.1141],[158,29.0,"sf",0,263.115],[159,-1,"",0,264.1173],[160,-1,"",0,265.1185],[161,4800.0,"sf",0,266.121],[162,7200.0,"sf",0,267.1224],[163,104000.0,"sf",0,268.1257],[164,-1,"",0,269.1279],[165,6120.0,"sf",0,270.1314]],
+"106":[[152,0.0027,"sf",0,258.113],[153,0.402,"a",0,259.1144],[154,0.00495,"sf",0,260.1144],[155,0.183,"a",0,261.1159],[156,0.0103,"sf",0,262.1163],[157,0.94,"a",0,263.1183],[158,0.078,"sf",0,264.1189],[159,9.2,"a",0,265.1211],[160,0.39,"sf",0,266.122],[161,108.0,"sf",0,267.1243],[162,-1,"",0,268.1254],[163,300.0,"a",0,269.1285],[164,-1,"",0,270.1304],[165,132.0,"sf",0,271.1338],[166,-1,"",0,272.1358],[167,-1,"",0,273.1395]],
+"107":[[153,0.041,"a",0,260.1214],[154,0.0128,"a",0,261.1214],[155,0.084,"a",0,262.1227],[156,-1,"",0,263.1229],[157,1.07,"a",0,264.1245],[158,1.19,"a",0,265.125],[159,10.6,"a",0,266.1268],[160,22.0,"a",0,267.1275],[161,-1,"",0,268.1296],[162,-1,"",0,269.1304],[163,228.0,"a",0,270.1334],[164,2.9,"a",0,271.1351],[165,11.3,"a",0,272.1383],[166,-1,"",0,273.1403],[167,57.0,"a",0,274.1436],[168,-1,"",0,275.1458],[169,-1,"",0,276.1492],[170,-1,"",0,277.1515],[171,-1,"sf",0,278.155]],
+"108":[[155,0.0009,"a",0,263.1285],[156,0.7,"a",0,264.1284],[157,0.00196,"a",0,265.1298],[158,0.003,"a",0,266.13],[159,0.055,"a",0,267.1317],[160,1.4,"a",0,268.132],[161,15.0,"a",0,269.1336],[162,9.0,"a",0,270.1343],[163,-1,"",0,271.1371],[164,-1,"",0,272.1385],[165,1.06,"a",0,273.1415],[166,-1,"",0,274.1432],[167,0.28,"a",0,275.1465],[168,-1,"",0,276.1483],[169,0.012,"sf",0,277.1518],[170,-1,"sf",0,278.1538],[171,-1,"",0,279.1573],[172,-1,"",0,280.1593]],
+"109":[[156,-1,"",0,265.1359],[157,0.002,"a",0,266.1371],[158,-1,"",0,267.1372],[159,0.023,"a",0,268.1386],[160,-1,"",0,269.1388],[161,0.8,"a",0,270.1403],[162,-1,"",0,271.1407],[163,-1,"",0,272.1433],[164,-1,"",0,273.1447],[165,0.85,"a",0,274.1473],[166,0.031,"a",0,275.149],[167,0.7,"a",0,276.1517],[168,9.0,"sf",0,277.1535],[169,6.0,"a",0,278.1565],[170,-1,"",0,279.1584],[171,-1,"",0,280.1616],[172,-1,"",0,281.1636],[173,-1,"a",0,282.1669]],
+"110":[[157,1e-05,"a",0,267.1437],[158,-1,"",0,268.1435],[159,0.00023,"a",0,269.1448],[160,0.000205,"a",0,270.1446],[161,0.144,"sf",0,271.146],[162,-1,"",0,272.1461],[163,0.00024,"a",0,273.1485],[164,-1,"",0,274.1494],[165,-1,"",0,275.1521],[166,-1,"",0,276.153],[167,0.006,"a",0,277.1558],[168,-1,"",0,278.157],[169,0.21,"sf",0,279.16],[170,0.025,"sf",0,280.1614],[171,14.0,"sf",0,281.1645],[172,252.0,"a",0,282.1662],[173,-1,"",0,283.1694],[174,-1,"",0,284.1712]],
+"111":[[161,0.0042,"a",0,272.1533],[162,-1,"",0,273.1534],[163,0.02,"a",0,274.1552],[164,-1,"",0,275.1561],[165,-1,"",0,276.1582],[166,-1,"",0,277.1593],[167,0.008,"a",0,278.1616],[168,0.17,"a",0,279.1629],[169,4.3,"a",0,280.1652],[170,19.0,"sf",0,281.1668],[171,130.0,"a",0,282.1693],[172,-1,"",0,283.1711],[173,-1,"",0,284.1739],[174,-1,"",0,285.1758],[175,-1,"a",0,286.1788]],
+"112":[[164,-1,"",0,276.1614],[165,0.00079,"a",0,277.1635],[166,-1,"",0,278.1641],[167,-1,"",0,279.1664],[168,-1,"",0,280.1671],[169,0.18,"a",0,281.1696],[170,0.0011,"sf",0,282.1705],[171,4.7,"a",0,283.1732],[172,0.102,"sf",0,284.1744],[173,30.0,"a",0,285.1772],[174,30.0,"a",0,286.1787],[175,-1,"",0,287.1818],[176,-1,"",0,288.1835]],
+"113":[[165,0.0023,"a",0,278.1707],[166,-1,"",0,279.1712],[167,-1,"",0,280.1731],[168,-1,"",0,281.1737],[169,0.14,"a",0,282.1758],[170,0.14,"a",0,283.1767],[171,0.97,"a",0,284.1788],[172,4.6,"a",0,285.1801],[173,12.0,"a",0,286.1825],[174,-1,"",0,287.1841],[175,-1,"",0,288.1868],[176,-1,"",0,289.1885],[177,8.0,"a",0,290.1914]],
+"114":[[170,0.0031,"sf",0,284.1812],[171,0.21,"a",0,285.1835],[172,0.13,"a",0,286.1842],[173,0.51,"a",0,287.1867],[174,0.653,"a",0,288.1878],[175,2.1,"a",0,289.1905],[176,80.0,"a",0,290.1919],[177,-1,"",0,291.1948]],
+"115":[[172,0.06,"a",0,287.1908],[173,0.177,"a",0,288.1929],[174,0.41,"a",0,289.194],[175,0.84,"a",0,290.1962],[176,-1,"",0,291.1977],[177,-1,"",0,292.2003]],
+"116":[[173,-1,"",0,289.198],[174,0.009,"a",0,290.1986],[175,0.026,"a",0,291.201],[176,0.016,"a",0,292.202],[177,0.07,"a",0,293.2046]],
+"117":[[174,-1,"",0,291.2057],[175,-1,"",0,292.2079],[176,0.025,"a",0,293.2087],[177,0.07,"a",0,294.2108]],
+"118":[[175,-1,"",0,293.2134],[176,0.0007,"a",0,294.214],[177,0.68,"a",0,295.2162]]
+},
+ser: ["Nonmetals", "Noble gases", "Alkali metals", "Alkaline earth metals", "Metalloids", "Halogens", "Poor metals", "Transition metals", "Lanthanides", "Actinides"]
+};
+// 300 ready-made positions for the protons and neutrons, packed in a ball (distance 1 = touching)
+const SLOTS = [
+[0.0,0.0,0.0],
+[-0.78,0.16,0.61],
+[0.43,0.24,0.87],
+[-0.62,-0.61,-0.5],
+[0.15,-0.13,-0.98],
+[0.24,0.97,0.03],
+[0.71,-0.62,0.35],
+[0.95,0.19,-0.26],
+[-0.3,-0.85,0.44],
+[-0.74,0.53,-0.44],
+[0.36,-1.22,-0.37],
+[-0.02,0.9,-1.04],
+[-0.54,1.13,0.63],
+[-0.04,-0.5,1.37],
+[-1.39,-0.57,0.15],
+[1.14,-0.6,-0.87],
+[1.14,0.87,0.56],
+[-0.77,0.27,-1.41],
+[1.43,-0.08,0.81],
+[0.94,1.09,-0.83],
+[-1.52,-0.08,-0.71],
+[-0.23,0.52,1.58],
+[0.38,-1.37,0.98],
+[0.05,-1.04,-1.38],
+[-1.46,0.99,0.11],
+[-0.71,-1.59,-0.31],
+[1.02,0.3,-1.45],
+[-0.79,1.53,-0.48],
+[-1.04,-0.61,1.35],
+[0.33,1.59,0.85],
+[-1.03,-0.7,-1.47],
+[-1.33,0.8,1.16],
+[0.75,-0.03,1.79],
+[0.3,1.88,-0.41],
+[1.09,-1.6,0.3],
+[-0.99,-1.49,0.78],
+[1.89,-0.52,-0.21],
+[0.31,-0.25,-1.97],
+[1.88,0.42,-0.6],
+[0.87,0.98,1.52],
+[0.08,-2.01,0.17],
+[1.47,-1.09,1.07],
+[-1.35,1.08,-1.23],
+[1.24,1.79,0.13],
+[-0.04,0.8,-2.03],
+[1.21,-1.61,-0.89],
+[-0.58,2.1,0.32],
+[-0.38,-1.39,1.69],
+[0.05,-2.02,-0.91],
+[-1.99,-0.34,0.92],
+[-1.78,-1.28,-0.46],
+[2.1,0.58,0.49],
+[0.74,-1.03,1.93],
+[-0.19,1.82,-1.41],
+[-0.62,1.68,1.48],
+[-0.91,-1.69,-1.33],
+[-0.1,-0.12,2.34],
+[-2.36,0.11,-0.18],
+[2.0,-0.22,-1.37],
+[-1.53,1.76,0.77],
+[0.79,-1.19,-2.04],
+[-2.27,0.71,0.81],
+[1.66,1.57,1.1],
+[-2.2,0.54,-1.12],
+[2.32,-0.6,0.84],
+[-1.42,-0.07,2.11],
+[-1.92,-0.28,-1.69],
+[1.15,2.14,-0.89],
+[1.57,1.09,-1.71],
+[-0.54,-2.39,0.87],
+[-1.93,1.63,-0.63],
+[1.68,0.54,1.94],
+[-1.0,1.06,-2.18],
+[-2.41,-0.99,0.26],
+[1.4,-0.24,-2.2],
+[-0.3,-0.87,-2.47],
+[-0.33,1.18,2.35],
+[0.59,2.52,0.57],
+[2.23,-1.45,-0.4],
+[-1.51,-2.22,0.33],
+[0.98,-2.34,0.97],
+[2.42,1.26,-0.18],
+[-0.79,-0.89,2.46],
+[-1.2,-0.44,-2.43],
+[-1.38,-1.66,1.7],
+[1.03,-2.56,-0.01],
+[-1.23,2.39,-0.75],
+[0.56,-2.04,1.83],
+[0.83,0.9,-2.52],
+[-0.19,-2.06,-1.93],
+[-2.18,-1.36,1.19],
+[0.74,1.79,2.09],
+[-0.49,-2.79,-0.1],
+[-0.48,0.3,-2.79],
+[0.93,0.42,2.67],
+[-0.23,2.56,1.24],
+[-2.66,1.06,-0.06],
+[2.21,-0.39,1.82],
+[-2.04,0.78,1.88],
+[2.23,-1.67,0.76],
+[1.79,-1.16,-1.96],
+[1.37,-0.52,2.53],
+[0.46,2.85,-0.62],
+[-1.34,2.03,-1.68],
+[2.74,-0.72,-0.85],
+[-1.59,-2.3,-0.93],
+[2.96,0.08,0.4],
+[2.65,0.43,1.31],
+[-0.9,0.49,2.82],
+[0.55,-0.17,-2.95],
+[2.86,0.56,-0.77],
+[-2.28,-1.47,-1.32],
+[-2.37,-0.41,1.85],
+[-0.42,1.88,-2.39],
+[-1.34,2.77,0.36],
+[2.1,-1.44,1.77],
+[-0.62,-2.39,1.87],
+[1.75,-2.44,-0.8],
+[-1.47,-1.4,-2.35],
+[2.11,2.24,0.49],
+[-1.85,1.83,1.72],
+[2.2,2.15,-0.61],
+[-3.03,-0.43,-0.71],
+[-2.99,-0.43,0.85],
+[2.33,0.53,-2.05],
+[-1.23,2.55,1.42],
+[3.0,-1.04,0.23],
+[-1.82,-1.08,2.38],
+[0.5,-1.47,2.8],
+[0.87,-2.97,-0.91],
+[0.37,-0.38,3.19],
+[1.07,2.61,1.6],
+[-0.06,1.18,-3.02],
+[1.85,2.13,-1.62],
+[-2.37,1.14,-1.91],
+[1.6,-2.25,-1.76],
+[-2.24,2.4,0.1],
+[-1.56,0.55,-2.84],
+[-2.72,-1.85,-0.18],
+[-2.65,1.62,1.15],
+[2.29,1.33,1.99],
+[-1.69,-2.55,1.34],
+[-1.29,-2.41,-1.91],
+[1.53,-2.28,1.91],
+[1.86,-2.74,0.51],
+[-0.61,3.11,-1.08],
+[-0.5,-1.79,2.81],
+[0.6,1.28,3.06],
+[0.06,2.51,2.26],
+[0.42,-3.16,1.1],
+[-3.15,0.94,-0.93],
+[2.7,-0.75,-1.94],
+[1.57,3.01,-0.6],
+[-2.92,-0.78,-1.65],
+[-3.18,0.58,1.23],
+[-1.25,2.04,2.5],
+[0.44,-2.85,-1.93],
+[1.09,-1.92,-2.69],
+[2.0,2.26,1.75],
+[1.88,0.22,-2.94],
+[-2.34,-0.45,-2.6],
+[0.85,3.43,0.2],
+[-0.62,3.45,0.44],
+[0.09,-1.0,-3.4],
+[1.54,1.73,2.69],
+[-2.21,2.54,1.11],
+[-1.98,-0.1,2.94],
+[3.34,0.93,0.78],
+[1.64,1.41,-2.84],
+[3.26,-0.85,1.18],
+[-2.18,2.48,-1.36],
+[0.43,2.05,-2.92],
+[-1.56,-3.23,0.24],
+[-0.69,-2.17,-2.79],
+[-0.75,-3.31,1.21],
+[-1.56,1.88,-2.65],
+[2.72,-2.33,-0.5],
+[3.05,1.73,-0.93],
+[-0.29,2.86,-2.22],
+[-0.39,1.82,3.14],
+[0.76,0.72,-3.51],
+[1.54,3.19,0.93],
+[3.07,1.94,0.5],
+[-2.91,0.34,2.23],
+[2.01,-0.77,-3.0],
+[2.24,-0.22,2.94],
+[-1.2,-0.95,3.39],
+[3.64,0.76,-0.16],
+[-1.84,3.18,-0.6],
+[-3.43,-1.42,0.37],
+[-0.1,-3.7,0.43],
+[-2.97,-1.32,1.81],
+[1.6,0.89,3.25],
+[1.11,-3.52,0.46],
+[-3.71,0.17,-0.29],
+[0.33,-2.8,2.45],
+[-3.36,-1.42,-0.82],
+[-0.14,-1.21,3.55],
+[3.14,-0.05,2.06],
+[-1.64,-0.6,-3.31],
+[-3.15,2.0,0.23],
+[-2.5,-2.48,-1.32],
+[-1.88,-2.27,2.32],
+[-0.26,0.16,3.75],
+[1.11,-0.8,-3.51],
+[2.58,-2.08,-1.78],
+[-3.17,0.54,-1.98],
+[3.34,0.02,-1.79],
+[-0.6,3.23,1.88],
+[0.43,-3.74,-0.41],
+[-0.95,0.46,-3.66],
+[-2.62,-2.75,0.26],
+[2.7,-2.37,1.33],
+[3.0,-1.11,2.12],
+[1.21,-2.23,2.87],
+[-2.48,-1.45,-2.56],
+[-2.64,1.6,2.31],
+[-3.22,1.95,-0.89],
+[1.48,-0.25,3.59],
+[-0.82,-3.31,-1.93],
+[0.94,3.67,-1.02],
+[3.76,-1.04,-0.41],
+[1.42,-3.39,1.41],
+[-0.69,1.86,-3.41],
+[0.09,3.58,-1.63],
+[3.9,-0.25,0.45],
+[-1.5,0.51,3.62],
+[2.26,3.25,0.24],
+[-1.6,-3.57,-0.71],
+[2.47,-1.6,-2.7],
+[2.56,0.83,2.95],
+[2.97,2.26,1.45],
+[3.74,0.83,-1.2],
+[-2.55,2.04,-2.32],
+[2.84,2.2,-1.79],
+[-3.78,1.36,-0.27],
+[-2.69,-2.61,1.47],
+[2.63,1.27,-2.78],
+[-1.63,-1.67,-3.3],
+[-1.83,2.78,-2.3],
+[0.73,3.51,1.87],
+[-1.09,3.4,-1.91],
+[1.06,2.56,2.97],
+[-1.67,3.61,0.79],
+[-0.93,-2.92,2.67],
+[0.59,0.84,3.96],
+[-3.7,-0.63,1.7],
+[-3.65,1.56,1.11],
+[2.32,-3.24,-1.05],
+[0.09,-3.77,-1.7],
+[2.9,2.84,-0.81],
+[0.12,-2.49,-3.3],
+[3.1,0.1,-2.75],
+[3.79,-1.63,0.4],
+[-4.0,-0.57,-0.94],
+[-1.69,3.2,2.03],
+[1.86,3.46,-1.45],
+[-4.15,-0.32,0.47],
+[2.33,-3.5,0.05],
+[-2.4,-1.42,3.14],
+[-2.68,3.21,0.53],
+[0.66,-1.93,3.68],
+[3.89,0.39,1.57],
+[-1.7,-3.66,1.23],
+[-0.58,1.32,3.98],
+[1.15,-3.89,-1.2],
+[0.49,-0.49,4.18],
+[2.44,3.13,1.5],
+[1.65,-0.05,-3.91],
+[-0.74,-4.2,-0.16],
+[3.59,-1.22,-1.97],
+[-1.95,-2.82,-2.54],
+[-2.77,0.52,3.21],
+[3.77,1.97,-0.28],
+[2.08,-2.94,-2.31],
+[-4.06,0.62,-1.22],
+[-3.41,-2.45,-0.89],
+[-3.25,-2.09,-1.87],
+[-0.79,4.02,1.25],
+[1.03,1.9,-3.7],
+[-2.04,0.71,-3.71],
+[2.17,-2.99,2.2],
+[-0.18,-3.93,1.77],
+[2.98,1.74,2.59],
+[0.96,4.1,0.93],
+[-3.18,1.31,-2.63],
+[-0.07,2.85,-3.29],
+[0.71,-4.13,1.15],
+[-3.42,-0.59,2.66],
+[-0.49,-1.44,-4.09],
+[-0.52,-2.22,3.73],
+[0.08,3.25,2.93],
+[-0.42,1.26,-4.17],
+[-1.67,1.77,-3.65],
+[2.98,-2.04,2.5],
+[-3.65,-1.99,1.48],
+[-3.29,-0.48,-2.89],
+[-1.84,2.73,2.95],
+[1.4,-2.12,-3.62],
+[0.61,4.37,-0.38]
+];
+
+// ================================================================================================
+//  ATOM BUILDER
+//  Add or remove protons, neutrons and electrons. The protons decide WHICH element it is, the
+//  neutrons decide whether the nucleus is STABLE, and the electrons decide the CHARGE and how it
+//  behaves in chemistry. The data for 3,557 known nuclei (half-lives, decay modes, masses) is in
+//  DATA at the top of this script. The nucleus and the orbits are drawn with three.js.
+// ================================================================================================
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const MAXP = 118, MAXN = 180, MAXE = 130;
+const ELS = DATA.els, NUC = DATA.nuc, SERIES = DATA.ser;
+const MAGIC = [2, 8, 20, 28, 50, 82, 126];
+const NOBLE = [2, 10, 18, 36, 54, 86, 118];
+const SHELL_NAMES = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+const YEAR = 365.25*86400;
+
+// ---------- data helpers ----------
+const rowMap = {};   // rowMap[z][n] = [n, halfLifeSeconds, mode, abundance, mass]
+for(const z in NUC){ rowMap[z] = {}; NUC[z].forEach(r => rowMap[z][r[0]] = r); }
+const elName = z => z > 0 ? ELS[z - 1][1].toUpperCase() : 'NEUTRON';
+const elSym = z => z > 0 ? ELS[z - 1][0] : 'n';
+const isoName = (z, a) => z > 0 ? elName(z) + '-' + a : 'NEUTRONS';
+function stableNs(z){ return NUC[z] ? NUC[z].filter(r => r[1] === 0).map(r => r[0]) : []; }
+function bestStableN(z){ const l = NUC[z] ? NUC[z].filter(r => r[1] === 0) : []; if(!l.length) return -1; l.sort((a, b) => b[3] - a[3]); return l[0][0]; }
+
+// ---------- electron shells ----------
+const MADELUNG = [[1,'s',2],[2,'s',2],[2,'p',6],[3,'s',2],[3,'p',6],[4,'s',2],[3,'d',10],[4,'p',6],[5,'s',2],[4,'d',10],[5,'p',6],[6,'s',2],[4,'f',14],[5,'d',10],[6,'p',6],[7,'s',2],[5,'f',14],[6,'d',10],[7,'p',6]];
+function fillShells(e){ const sh = []; let left = e; for(const [n,,cap] of MADELUNG){ if(left <= 0) break; const k = Math.min(cap, left); sh[n - 1] = (sh[n - 1] || 0) + k; left -= k; } for(let i = 0; i < sh.length; i++) sh[i] = sh[i] || 0; return sh; }
+function shellsFor(z, e){
+  if(e <= 0) return [];
+  if(z > 0 && e === z) return ELS[z - 1][6].slice();
+  if(z > 0 && e < z){ const sh = ELS[z - 1][6].slice(); let rm = z - e; for(let i = sh.length - 1; i >= 0 && rm > 0; i--){ const k = Math.min(sh[i], rm); sh[i] -= k; rm -= k; } while(sh.length && sh[sh.length - 1] === 0) sh.pop(); return sh; }
+  return fillShells(e);
+}
+
+// ---------- reading a half-life ----------
+function hlText(s){
+  const u = [[1e24*YEAR/1e24*1e24, ''], ];
+  if(s >= YEAR*1e9) return (s/YEAR/1e9 >= 1e3 ? (s/YEAR/1e9).toExponential(1).replace('e+', ' × 10^') + ' billion' : fmtN(s/YEAR/1e9)) + ' billion years';
+  if(s >= YEAR*1e6) return fmtN(s/YEAR/1e6) + ' million years';
+  if(s >= YEAR*1e3) return fmtN(s/YEAR/1e3) + ' thousand years';
+  if(s >= YEAR*2) return fmtN(s/YEAR) + ' years';
+  if(s >= 86400*2) return fmtN(s/86400) + ' days';
+  if(s >= 3600*2) return fmtN(s/3600) + ' hours';
+  if(s >= 120) return fmtN(s/60) + ' minutes';
+  if(s >= 1) return fmtN(s) + ' seconds';
+  if(s >= 1e-3) return fmtN(s*1e3) + ' milliseconds';
+  if(s >= 1e-6) return fmtN(s*1e6) + ' microseconds';
+  if(s >= 1e-9) return fmtN(s*1e9) + ' nanoseconds';
+  if(s >= 1e-12) return fmtN(s*1e12) + ' picoseconds';
+  return s.toExponential(1).replace('e-', ' × 10^−') + ' seconds';
+}
+function fmtN(x){ return x >= 100 ? Math.round(x).toLocaleString('en-US') : x >= 10 ? x.toFixed(1).replace(/\.0$/, '') : x.toFixed(2).replace(/0$/, '').replace(/\.0$/, ''); }
+// how "alive" a nucleus feels, 0 (calm) to 1 (frantic): used for the shaking and the glow
+function hlEnergy(s){ if(s <= 0) return 0; const l = Math.log10(s); return clamp(1 - (l + 6)/20, 0.15, 1); }
+
+// ---------- decay modes ----------
+// a, b: change in protons and neutrons after the decay
+const MODES = {
+  'b-':  {dp: +1, dn: -1, name: 'BETA-MINUS', text: 'A neutron turns into a proton and fires out an electron. The nucleus becomes the next element up.'},
+  'b+':  {dp: -1, dn: +1, name: 'BETA-PLUS', text: 'A proton turns into a neutron and fires out a positron (an anti-electron). The nucleus becomes the element below.'},
+  'ec':  {dp: -1, dn: +1, name: 'ELECTRON CAPTURE', text: 'The nucleus swallows one of its own inner electrons, and a proton turns into a neutron. It becomes the element below.'},
+  'a':   {dp: -2, dn: -2, name: 'ALPHA DECAY', text: 'It throws out a helium nucleus (2 protons and 2 neutrons). The element drops by two places.'},
+  'p':   {dp: -1, dn: 0,  name: 'PROTON EMISSION', text: 'The nucleus spits out a single proton.'},
+  'n':   {dp: 0,  dn: -1, name: 'NEUTRON EMISSION', text: 'The nucleus spits out a single neutron.'},
+  '2n':  {dp: 0,  dn: -2, name: 'TWO-NEUTRON EMISSION', text: 'The nucleus spits out two neutrons.'},
+  '2p':  {dp: -2, dn: 0,  name: 'TWO-PROTON EMISSION', text: 'The nucleus spits out two protons.'},
+  'b-n': {dp: +1, dn: -2, name: 'BETA-MINUS, THEN A NEUTRON', text: 'A neutron turns into a proton and an electron flies out, then the nucleus spits out a neutron as well.'},
+  'b+p': {dp: -2, dn: +1, name: 'BETA-PLUS, THEN A PROTON', text: 'A proton turns into a neutron and a positron flies out, then the nucleus spits out a proton as well.'},
+  '2b-': {dp: +2, dn: -2, name: 'DOUBLE BETA-MINUS', text: 'Two neutrons turn into protons at the same moment. Very rare.'},
+  '2b+': {dp: -2, dn: +2, name: 'DOUBLE BETA-PLUS', text: 'Two protons turn into neutrons at the same moment. Very rare.'},
+  'b+a': {dp: -3, dn: -1, name: 'BETA-PLUS, THEN ALPHA', text: 'A proton turns into a neutron, then a helium nucleus is thrown out.'},
+  'b-a': {dp: -1, dn: -3, name: 'BETA-MINUS, THEN ALPHA', text: 'A neutron turns into a proton, then a helium nucleus is thrown out.'},
+  'sf':  {dp: 0,  dn: 0,  name: 'SPLITS IN TWO', text: 'The nucleus breaks into two smaller nuclei and a few loose neutrons, releasing a lot of energy. This is nuclear fission.'},
+  'other': {dp: 0, dn: 0, name: 'RARE DECAY', text: 'It decays in an unusual way, for example by throwing out a larger lump such as a carbon nucleus.'}
+};
+
+// ---------- the current atom ----------
+const S = {p: 6, n: 6, e: 6, spin: true, chain: false};
+let info = null;   // result of analyse(), rebuilt when the counts change
+
+function analyse(){
+  const p = S.p, n = S.n, e = S.e, A = p + n, net = p - e, r = {p, n, e, A, net};
+  r.shells = shellsFor(p, e);
+  r.row = p > 0 ? (rowMap[p] || {})[n] : null;
+  r.stN = stableNs(p);
+  r.magicP = MAGIC.indexOf(p) >= 0; r.magicN = MAGIC.indexOf(n) >= 0;
+  if(p === 0){
+    r.kind = n === 0 ? 'none' : n === 1 ? 'radio' : 'unbound'; r.hl = n === 1 ? 879.4 : 0; r.mode = 'b-';
+    r.title = n === 0 ? 'NO ATOM YET' : n === 1 ? 'A FREE NEUTRON' : 'NEUTRONS ONLY';
+  } else if(r.row && r.row[1] === 0){ r.kind = 'stable'; r.hl = 0; r.mode = ''; }
+  else if(r.row && r.row[1] > 0){ r.kind = 'radio'; r.hl = r.row[1]; r.mode = r.row[2]; }
+  else if(r.row && r.row[1] === -1){ r.kind = 'radio'; r.hl = -1; r.mode = r.row[2]; }
+  else { r.kind = 'unbound'; r.hl = 0; r.mode = ''; }
+  r.energy = r.kind === 'stable' || r.kind === 'none' ? 0.0 : r.kind === 'unbound' ? 1 : (r.hl > 0 ? hlEnergy(r.hl) : 0.5);
+  r.isoName = isoName(p, A);
+  return r;
+}
+function whyText(r){
+  const {p, n} = r;
+  if(p === 0) return r.kind === 'none' ? 'Add a proton to make the first element, hydrogen.' : r.kind === 'radio' ? 'On its own a neutron is not stable. After about 15 minutes it turns into a proton, an electron and a tiny neutrino. Inside a nucleus, held by its neighbours, it can last forever.' : 'A lump of neutrons with no protons does not hold together as an atom. Only the pull of gravity inside a neutron star can do that.';
+  const lines = [];
+  if(r.kind === 'stable'){
+    lines.push('Protons push each other apart, and neutrons act as the glue between them. Here the mix is right, with ' + fmtN(n/p) + ' neutron' + (Math.abs(n/p - 1) < 0.005 ? '' : 's') + ' for every proton, so this nucleus stays as it is.');
+  } else {
+    const st = r.stN;
+    if(st.length){
+      const lo = Math.min(...st), hi = Math.max(...st);
+      if(n < lo) lines.push('TOO FEW NEUTRONS. The stable ones for ' + elName(p).toLowerCase() + ' have ' + (lo === hi ? lo : lo + ' to ' + hi) + '. With only ' + n + ', there is not enough glue to hold the protons together.');
+      else if(n > hi) lines.push('TOO MANY NEUTRONS. The stable ones for ' + elName(p).toLowerCase() + ' have ' + (lo === hi ? lo : lo + ' to ' + hi) + '. The extra neutrons make the nucleus unbalanced.');
+      else if(p % 2 && n % 2) lines.push('Both the protons and the neutrons are odd in number. Nuclei like this are usually unstable, because both kinds of particle prefer to sit in pairs.');
+      else lines.push('This count is inside the stable range for ' + elName(p).toLowerCase() + ', but this exact mix is not stable.');
+    } else if(p >= 84) lines.push('Past lead, every nucleus is radioactive. With so many protons pushing apart, no number of neutrons is enough to hold it together forever.');
+    else lines.push(elName(p) + ' is one of the few light elements with no stable version at all. Every mix of its neutrons and protons falls apart sooner or later.');
+  }
+  if(r.magicP || r.magicN) lines.push('MAGIC NUMBER. ' + (r.magicP && r.magicN ? p + ' protons and ' + n + ' neutrons are both' : r.magicP ? p + ' protons is' : n + ' neutrons is') + ' a "magic number": a full shell inside the nucleus, which makes it unusually tightly bound.');
+  return lines.join(' ');
+}
+function chemText(r){
+  const {p, e, net, shells} = r;
+  if(p === 0) return e ? 'Free electrons with no nucleus to hold them.' : '';
+  if(e === 0) return 'A bare nucleus with no electrons at all. It would grab one from anywhere it could.';
+  const outer = shells[shells.length - 1] || 0, noble = NOBLE.indexOf(e) >= 0;
+  let t = '';
+  if(noble) t = 'The outer shell is full: the same electron count as a noble gas (' + elName(NOBLE.indexOf(e) === 0 ? 2 : [10, 18, 36, 54, 86, 118][NOBLE.indexOf(e) - 1]).toLowerCase() + '). This arrangement is very stable and hardly reacts.';
+  else if(outer === 8 || (shells.length === 1 && outer === 2)) t = 'The outer shell is full, which is a very stable arrangement.';
+  else if(outer <= 3) t = 'Only ' + outer + ' electron' + (outer === 1 ? '' : 's') + ' in the outer shell. Atoms like this tend to give ' + (outer === 1 ? 'it' : 'them') + ' away easily.';
+  else if(outer >= 5 && shells.length <= 4) t = 'The outer shell has ' + outer + ' of the 8 places filled. Atoms like this tend to grab ' + (8 - outer) + ' more electron' + (8 - outer === 1 ? '' : 's') + '.';
+  else t = 'The outer shell is half full, so atoms like this tend to share electrons with their neighbours.';
+  return t;
+}
+function chargeText(r){
+  const net = r.net;
+  if(r.p === 0) return r.e ? 'ELECTRONS ONLY' : '—';
+  if(net === 0) return 'NEUTRAL';
+  return (net > 0 ? 'POSITIVE ION (CATION), +' : 'NEGATIVE ION (ANION), −') + Math.abs(net);
+}
+const SUP = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function chargeSup(net){ if(!net) return ''; const m = Math.abs(net); return (m === 1 ? '' : String(m).split('').map(c => SUP[c]).join('')) + (net > 0 ? '⁺' : '⁻'); }
+
+// ---------- three.js scene ----------
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setClearColor(0x07080b, 1);
+const scene = new THREE.Scene();
+const FOV = 38;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 2000);
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const key = new THREE.DirectionalLight(0xffffff, 0.85); key.position.set(-1.2, 1.6, 2); scene.add(key);
+const rimL = new THREE.DirectionalLight(0x7fa8ff, 0.3); rimL.position.set(2, -1, -1.5); scene.add(rimL);
+const root = new THREE.Group(); scene.add(root);
+const START_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, -0.5, 0));
+root.quaternion.copy(START_Q);
+const nucGroup = new THREE.Group(); root.add(nucGroup);
+const orbitGroup = new THREE.Group(); root.add(orbitGroup);
+const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+
+function glowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+const GLOW = glowTexture();
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: GLOW, color: 0x44ff99, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false}));
+nucGroup.add(halo);
+
+// the nucleus: 300 spheres that are always ready, the first A of them are shown
+const SPH = new THREE.SphereGeometry(0.5, 20, 14);
+const matP = new THREE.MeshPhongMaterial({color: 0xff3b3b, shininess: 70, specular: 0x553333, emissive: 0x330606});
+const matN = new THREE.MeshPhongMaterial({color: 0x9fb0c8, shininess: 60, specular: 0x334455, emissive: 0x0a1018});
+const slots = [], slotPos = SLOTS.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+for(let i = 0; i < slotPos.length; i++){
+  const m = new THREE.Mesh(SPH, matN); m.position.copy(slotPos[i]); m.scale.setScalar(0.001); m.visible = false; nucGroup.add(m);
+  slots.push({mesh: m, s: 0, target: 0, seed: Math.random()*100});
+}
+// electrons
+const EL_GEO = new THREE.SphereGeometry(0.26, 14, 10), EL_MAT = new THREE.MeshBasicMaterial({color: 0x7fe9ff});
+const elec = [];
+for(let i = 0; i < MAXE; i++){
+  const m = new THREE.Mesh(EL_GEO, EL_MAT); const g = new THREE.Sprite(new THREE.SpriteMaterial({map: GLOW, color: 0x3fd0ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false})); g.scale.setScalar(1.6); m.add(g);
+  m.visible = false; orbitGroup.add(m); elec.push({mesh: m, shell: 0, idx: 0, cnt: 1, s: 0, target: 0});
+}
+const rings = [];   // one per shell
+for(let i = 0; i < 7; i++){
+  const pts = []; for(let k = 0; k <= 128; k++){ const a = k/128*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
+  const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x4fd8ff, transparent: true, opacity: 0.3}));
+  l.visible = false; orbitGroup.add(l); rings.push({line: l, radius: 1, tilt: new THREE.Quaternion(), phase: i*1.7, speed: 1.2/Math.pow(i + 1, 0.75)});
+  const ty = (i % 2 ? 1 : -1)*0.32*i, tx = 0.28*((i*2) % 3);
+  rings[i].tilt.setFromEuler(new THREE.Euler(tx, ty, i*0.5));
+  l.quaternion.copy(rings[i].tilt);
+}
+let nucR = 1, ringR = [], fitR = 5, nucCentre = new THREE.Vector3();
+
+function typeOfSlot(i, p, A){ return Math.floor((i + 1)*p/A) > Math.floor(i*p/A) ? 'p' : 'n'; }
+function refreshScene(){
+  const p = S.p, n = S.n, A = p + n;
+  for(let i = 0; i < slots.length; i++){
+    const sl = slots[i]; sl.target = i < A ? 1 : 0;
+    if(i < A){ sl.mesh.material = typeOfSlot(i, p, A) === 'p' ? matP : matN; }
+  }
+  // centre of the shown part, so the ball sits in the middle
+  nucCentre.set(0, 0, 0); for(let i = 0; i < A; i++) nucCentre.add(slotPos[i]); if(A) nucCentre.multiplyScalar(1/A);
+  let mr = 0; for(let i = 0; i < A; i++) mr = Math.max(mr, slotPos[i].distanceTo(nucCentre)); nucR = A ? mr + 0.5 : 0.5;
+  // electrons
+  const sh = info.shells; ringR = [];
+  let k = 0;
+  for(let s = 0; s < 7; s++){
+    const c = sh[s] || 0, rg = rings[s];
+    if(c > 0){ rg.radius = Math.max(nucR, 1.6) + 2.4 + s*2.3; ringR[s] = rg.radius; rg.line.visible = $('t-orbits').classList.contains('on'); rg.line.scale.setScalar(rg.radius); }
+    else rg.line.visible = false;
+    for(let j = 0; j < c && k < MAXE; j++, k++){ const el = elec[k]; el.shell = s; el.idx = j; el.cnt = c; el.target = 1; el.mesh.visible = true; }
+  }
+  for(; k < MAXE; k++) elec[k].target = 0;
+  const last = sh.length ? ringR[sh.length - 1] : 0; fitR = Math.max(nucR + 3.5, last + 1.4);
+  // halo
+  const col = info.kind === 'stable' ? 0x44ff99 : info.kind === 'radio' ? (info.energy > 0.6 ? 0xff4a3a : 0xffb02e) : info.kind === 'unbound' ? 0xff3a3a : 0x335566;
+  halo.material.color.setHex(col); halo.scale.setScalar(nucR*4.2 + 3); halo.material.opacity = info.kind === 'none' ? 0 : 0.2 + info.energy*0.25;
+  syncLabels();
+}
+
+// ---------- camera, input ----------
+let W = innerWidth, H = innerHeight, D = 30, Dt = 30, D0 = 30, w = {x: 0, y: 0}, dragging = false, goalQ = null, hudHidden = false;
+function fitDistance(){
+  const tv = Math.tan(FOV*Math.PI/360), wide = W >= 900 ? Math.max(W - 660, W*0.35) : W, th = tv*(wide/H);
+  return (fitR*1.12)/Math.min(tv, th) + fitR*0.3;
+}
+function setDist(keep){ D0 = fitDistance(); if(!keep) Dt = D0; }
+const ptrs = new Map(); let down = null, lastMove = 0;
+function rotate(dx, dy){ const q = new THREE.Quaternion().setFromAxisAngle(Y, dx); root.quaternion.premultiply(q); q.setFromAxisAngle(X, dy); root.quaternion.premultiply(q); root.quaternion.normalize(); }
+function panBy(dx, dy){ const s = 2*D*Math.tan(FOV*Math.PI/360)/H; root.position.x += dx*s; root.position.y -= dy*s; const L = root.position.length(), mx = fitR*1.4; if(L > mx) root.position.multiplyScalar(mx/L); }
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if(ptrs.size === 1){ down = {pan: e.button === 2 || e.shiftKey}; dragging = true; goalQ = null; w.x = w.y = 0; canvas.classList.add('dragging'); } else down = null;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if(!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if(ptrs.size === 1 && down){
+    if(down.pan) panBy(dx, dy);
+    else { const k = 0.0087, now = performance.now(), dt = Math.max(1, now - lastMove)/1000; rotate(dx*k, dy*k); w.x = w.x*0.5 + (dx*k/dt)*0.5; w.y = w.y*0.5 + (dy*k/dt)*0.5; lastMove = now; }
+  } else if(ptrs.size === 2){
+    const pts = [...ptrs.values()], d1 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), other = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1];
+    const d0 = Math.hypot((p.x - dx) - other.x, (p.y - dy) - other.y); if(d0 > 0) Dt = clamp(Dt*d0/d1, 6, D0*2.5); panBy(dx/2, dy/2);
+  }
+});
+function endPtr(e){ if(!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); if(ptrs.size === 0){ dragging = false; canvas.classList.remove('dragging'); if(performance.now() - lastMove > 90) w.x = w.y = 0; down = null; } }
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { e.preventDefault(); const k = e.deltaMode === 1 ? 33 : 1; Dt = clamp(Dt*Math.exp(e.deltaY*k*0.0013), 6, D0*2.5); }, {passive: false});
+
+// ---------- changing the atom ----------
+function setCounts(p, n, e, quiet){
+  S.p = clamp(Math.round(p), 0, MAXP); S.n = clamp(Math.round(n), 0, MAXN); S.e = clamp(Math.round(e), 0, MAXE);
+  info = analyse(); refreshScene(); updateUI(); writeHash(); setDist(true); if(!quiet) kick = 1;
+}
+function change(kind, d){
+  if(kind === 'p') setCounts(S.p + d, S.n, S.e);
+  else if(kind === 'n') setCounts(S.p, S.n + d, S.e);
+  else setCounts(S.p, S.n, S.e + d);
+}
+let kick = 0;   // a short shiver when you change something
+
+// ---------- decay ----------
+const flyers = [];
+function emitParticle(mode){
+  const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+  const mk = (color, size, off) => { const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({color, transparent: true})); m.position.copy(dir).multiplyScalar(nucR*0.6).add(off || new THREE.Vector3()); root.add(m); return m; };
+  const g = new THREE.Group(); root.add(g); g.position.copy(dir).multiplyScalar(nucR*0.6);
+  const add = (color, size, off) => { const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({color, transparent: true})); if(off) m.position.copy(off); g.add(m); };
+  const m = mode;
+  if(m === 'a' || m === 'b+a' || m === 'b-a'){ add(0xff5050, 0.45, new THREE.Vector3(0.3, 0.3, 0)); add(0xff5050, 0.45, new THREE.Vector3(-0.3, -0.3, 0)); add(0xaab4c8, 0.45, new THREE.Vector3(0.3, -0.3, 0.2)); add(0xaab4c8, 0.45, new THREE.Vector3(-0.3, 0.3, -0.2)); }
+  else if(m === 'sf'){ add(0xaab4c8, 1.4, new THREE.Vector3(1.0, 0, 0)); add(0xff5050, 1.3, new THREE.Vector3(-1.0, 0, 0)); }
+  else if(m === 'b+' || m === 'ec' || m === '2b+' || m === 'b+p') add(0xff4fd8, 0.35);
+  else if(m === 'p' || m === '2p') add(0xff5050, 0.5);
+  else if(m === 'n' || m === '2n') add(0xaab4c8, 0.5);
+  else add(0x7fe9ff, 0.35);
+  flyers.push({g, v: dir.multiplyScalar(14), life: 1.6});
+}
+function nextOf(r){
+  if(r.kind === 'none' || r.p === 0){ return r.p === 0 && r.n === 1 ? {p: 1, n: 0, mode: 'b-', e: r.e} : null; }
+  if(r.kind !== 'radio' || !r.mode) return null;
+  const md = MODES[r.mode] || MODES.other;
+  let p = r.p, n = r.n;
+  if(r.mode === 'sf'){ const A = r.A; p = Math.round(r.p/2); n = Math.max(0, Math.round(A*0.96/2) - p); }
+  else if(md === MODES.other) return null;
+  else { p += md.dp; n += md.dn; }
+  if(p < 1 || n < 0) return null;
+  return {p, n, mode: r.mode};
+}
+function doDecay(){
+  const r = info, nx = nextOf(r); if(!nx){ showToast(r.kind === 'stable' ? 'STABLE: IT WILL NOT DECAY' : 'THIS ONE HAS NO DECAY STEP TO SHOW'); return false; }
+  const wasNeutral = r.net === 0, before = r.isoName; emitParticle(nx.mode); kick = 2.5;
+  setCounts(nx.p, nx.n, wasNeutral ? nx.p : S.e, true);
+  showToast(before + ' → ' + info.isoName + ' · ' + (MODES[nx.mode] || MODES.other).name);
+  return true;
+}
+let chainT = 0;
+function setChain(on){ S.chain = on; $('btn-chain').classList.toggle('active', on); $('btn-chain').textContent = on ? 'STOP' : 'RUN THE DECAY CHAIN'; chainT = 0; }
+
+// ---------- readout ----------
+function verdict(r){
+  if(r.kind === 'none') return ['none', 'NOTHING HERE YET', ''];
+  if(r.kind === 'stable') return ['ok', 'STABLE', 'This nucleus will never change by itself.'];
+  if(r.kind === 'radio'){
+    const mode = MODES[r.mode] || null;
+    const hl = r.hl > 0 ? 'HALF-LIFE ' + hlText(r.hl).toUpperCase() : 'HALF-LIFE NOT MEASURED';
+    return [r.energy > 0.55 ? 'bad' : 'warn', 'RADIOACTIVE', hl];
+  }
+  return ['bad', 'FALLS APART AT ONCE', r.p === 0 ? '' : 'Never seen as a lasting nucleus.'];
+}
+function updateUI(){
+  const r = info, [cls, vt, vs] = verdict(r);
+  // particle rows
+  $('v-p').textContent = r.p; $('v-n').textContent = r.n; $('v-e').textContent = r.e;
+  // title block
+  const sym = r.p > 0 ? elSym(r.p) : (r.n ? 'n' : '–');
+  $('sym-c').textContent = sym + chargeSup(r.net) ; $('sym-z').textContent = r.p > 0 ? r.p : ''; $('sym-a').textContent = r.A || '';
+  $('ro-title').textContent = r.p > 0 ? elName(r.p) : r.title;
+  $('ro-sub').textContent = r.p > 0 ? r.isoName + ' · ' + (r.net === 0 ? 'NEUTRAL' : r.net > 0 ? 'POSITIVE ION' : 'NEGATIVE ION') : (r.e ? r.e + ' FREE ELECTRON' + (r.e === 1 ? '' : 'S') : '');
+  const vb = $('verdict'); vb.className = 'verdict ' + cls; vb.innerHTML = '<b>' + vt + '</b>' + (vs ? '<span>' + esc(vs) + '</span>' : '');
+  $('ro-why').textContent = whyText(r);
+  // decay line
+  let dh = '';
+  if(r.kind === 'radio' && r.mode){
+    const md = MODES[r.mode] || MODES.other, nx = nextOf(r);
+    dh = '<div class="k">HOW IT DECAYS</div><div><b>' + md.name + '</b>. ' + esc(md.text) + (nx ? '<br>BECOMES <b>' + isoName(nx.p, nx.p + nx.n) + '</b>' : '') + '</div>';
+  } else if(r.kind === 'radio' && r.p === 0){ dh = '<div class="k">HOW IT DECAYS</div><div><b>BETA-MINUS</b>. It turns into a proton, an electron and an antineutrino.<br>BECOMES <b>HYDROGEN-1</b></div>'; }
+  $('ro-decay').innerHTML = dh;
+  // numbers
+  $('ro-z').textContent = r.p; $('ro-nn').textContent = r.n; $('ro-a').textContent = r.A;
+  $('ro-charge').textContent = chargeText(r);
+  const mass = r.row && r.row[4] ? fmtN2(r.row[4]) + ' u' : (r.A ? '≈ ' + r.A + ' u' : '—');
+  $('ro-mass').textContent = mass;
+  $('ro-ab').textContent = r.row && r.row[3] ? r.row[3] + '%' : (r.kind === 'stable' ? 'trace' : '—');
+  $('ro-cat').textContent = r.p > 0 ? SERIES[ELS[r.p - 1][5]].toUpperCase() : '—';
+  $('ro-gp').textContent = r.p > 0 ? (ELS[r.p - 1][3] ? 'GROUP ' + ELS[r.p - 1][3] + ' · ' : '') + 'PERIOD ' + ELS[r.p - 1][4] : '—';
+  $('ro-shells').textContent = r.shells.length ? r.shells.join(' · ') : '—';
+  $('ro-valence').textContent = r.shells.length ? r.shells[r.shells.length - 1] + (r.shells.length === 1 && r.shells[0] === 2 || r.shells[r.shells.length - 1] === 8 ? ' (FULL)' : '') : '—';
+  $('ro-chem').textContent = chemText(r);
+  $('stat').innerHTML = (r.p > 0 ? esc(r.isoName) + esc(chargeSup(r.net) ? ' ' + elSym(r.p) + chargeSup(r.net) : '') : esc(r.title)) + ' · <b style="color:#fff;font-weight:400">' + (r.kind === 'stable' ? 'STABLE' : r.kind === 'radio' ? 'RADIOACTIVE' : r.kind === 'none' ? '—' : 'UNSTABLE') + '</b>';
+  $('btn-decay').disabled = !nextOf(r);
+  $('btn-chain').disabled = !nextOf(r) && !S.chain;
+  $('btn-stable').disabled = bestStableN(r.p) < 0;
+  drawChart();
+  [...document.querySelectorAll('#presets .chip')].forEach(c => c.classList.toggle('on', +c.dataset.p === S.p && +c.dataset.n === S.n && +c.dataset.e === S.e));
+}
+function fmtN2(x){ return x >= 100 ? x.toFixed(3) : x.toFixed(4); }
+
+// ---------- nuclide chart ----------
+const CH = {w: 300, h: 200, pad: 14}; let chartBase = null;
+function hlColor(hl){ if(hl === 0) return '#46ff8a'; if(hl === -1) return '#6b7686'; if(hl === -2) return '#3b4350'; if(hl >= YEAR) return '#ffb02e'; if(hl >= 86400) return '#ff7a2e'; if(hl >= 1) return '#ff3b30'; return '#a32bff'; }
+function chartGeom(){ const sx = (CH.w - 2*CH.pad)/(MAXN + 2), sy = (CH.h - 2*CH.pad)/(MAXP + 2); return {sx, sy, x: n => CH.pad + n*sx, y: z => CH.h - CH.pad - (z + 1)*sy}; }
+function buildChart(){
+  const cv = $('chart'), dpr = Math.min(devicePixelRatio || 1, 2); cv.width = CH.w*dpr; cv.height = CH.h*dpr;
+  chartBase = document.createElement('canvas'); chartBase.width = cv.width; chartBase.height = cv.height; const g = chartBase.getContext('2d'); g.scale(dpr, dpr);
+  const G = chartGeom();
+  g.fillStyle = '#05070a'; g.fillRect(0, 0, CH.w, CH.h);
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
+  MAGIC.forEach(m => { if(m <= MAXN){ g.beginPath(); g.moveTo(G.x(m) + G.sx/2, CH.pad - 6); g.lineTo(G.x(m) + G.sx/2, CH.h - CH.pad); g.stroke(); } if(m <= MAXP){ g.beginPath(); g.moveTo(CH.pad, G.y(m) + G.sy/2); g.lineTo(CH.w - CH.pad + 6, G.y(m) + G.sy/2); g.stroke(); } });
+  const dw = Math.max(1.1, G.sx*0.92), dh = Math.max(1.1, G.sy*0.92);
+  for(const z in NUC) NUC[z].forEach(r => { g.fillStyle = hlColor(r[1]); g.fillRect(G.x(r[0]), G.y(+z), dw, dh); });
+  g.fillStyle = '#7a8494'; g.font = '8px "Space Mono", monospace'; g.textAlign = 'right'; g.fillText('NEUTRONS →', CH.w - 4, CH.h - 3); g.textAlign = 'left'; g.fillText('PROTONS ↑', 4, 9);
+}
+function drawChart(){
+  if(!chartBase) buildChart(); const cv = $('chart'), g = cv.getContext('2d'), dpr = cv.width/CH.w;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(chartBase, 0, 0); g.scale(dpr, dpr);
+  const G = chartGeom(), cx = G.x(S.n) + G.sx/2, cy = G.y(S.p) + G.sy/2;
+  g.strokeStyle = 'rgba(79,216,255,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx, CH.pad - 6); g.lineTo(cx, CH.h - CH.pad); g.moveTo(CH.pad, cy); g.lineTo(CH.w - CH.pad + 6, cy); g.stroke();
+  g.strokeStyle = '#4fd8ff'; g.lineWidth = 1.6; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI*2); g.stroke();
+}
+function chartPick(e){
+  // the dots are only about 1.5 pixels across, so snap to the nearest known nucleus
+  const cv = $('chart'), b = cv.getBoundingClientRect(), x = (e.clientX - b.left)/b.width*CH.w, y = (e.clientY - b.top)/b.height*CH.h, G = chartGeom();
+  const nf = (x - G.sx/2 - CH.pad)/G.sx, zf = (CH.h - CH.pad - y - G.sy/2)/G.sy;
+  let best = null, bd = 1e9;
+  for(let z = Math.max(1, Math.round(zf) - 3); z <= Math.min(MAXP, Math.round(zf) + 3); z++){
+    (NUC[z] || []).forEach(r => { if(r[1] === -2) return; const d = Math.hypot((r[0] - nf)*G.sx, (z - zf)*G.sy); if(d < bd){ bd = d; best = [z, r[0]]; } });
+  }
+  if(best && bd < 9) setCounts(best[0], best[1], best[0]);
+  else setCounts(clamp(Math.round(zf), 1, MAXP), clamp(Math.round(nf), 0, MAXN), clamp(Math.round(zf), 1, MAXP));
+}
+
+// ---------- labels on the shells ----------
+const lblEls = [];
+function syncLabels(){
+  const lay = $('labels'); lay.innerHTML = ''; lblEls.length = 0;
+  for(let s = 0; s < info.shells.length; s++){ if(!info.shells[s]) continue; const d = document.createElement('div'); d.className = 'rl'; d.textContent = SHELL_NAMES[s] + ' ' + info.shells[s]; lay.appendChild(d); lblEls[s] = d; }
+}
+const tmpV = new THREE.Vector3();
+function updateLabels(){
+  const on = $('t-labels').classList.contains('on');
+  root.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+  lblEls.forEach((el, s) => {
+    if(!el) return; if(!on || !rings[s].line.visible){ el.style.display = 'none'; return; }
+    tmpV.set(0, -1, 0).multiplyScalar(rings[s].radius).applyQuaternion(rings[s].tilt).applyMatrix4(root.matrixWorld).project(camera);
+    el.style.display = 'block'; el.style.left = ((tmpV.x*0.5 + 0.5)*W).toFixed(1) + 'px'; el.style.top = ((-tmpV.y*0.5 + 0.5)*H + 10).toFixed(1) + 'px';
+  });
+}
+
+// ---------- UI ----------
+function showToast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on){ $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud(){ hudHidden = document.body.classList.toggle('hud-hidden'); if(hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); }
+const PRESETS = [
+  ['COMMON', [['Hydrogen', 1, 0, 1], ['Helium', 2, 2, 2], ['Carbon', 6, 6, 6], ['Oxygen', 8, 8, 8], ['Neon', 10, 10, 10], ['Iron', 26, 30, 26], ['Gold', 79, 118, 79], ['Lead', 82, 126, 82]]],
+  ['IONS', [['Na⁺', 11, 12, 10], ['Cl⁻', 17, 18, 18], ['Ca²⁺', 20, 20, 18], ['O²⁻', 8, 8, 10]]],
+  ['RADIOACTIVE', [['Tritium', 1, 2, 1], ['Carbon-14', 6, 8, 6], ['Potassium-40', 19, 21, 19], ['Technetium-99', 43, 56, 43], ['Radon-222', 86, 136, 86], ['Uranium-235', 92, 143, 92], ['Uranium-238', 92, 146, 92], ['Plutonium-239', 94, 145, 94]]],
+  ['TRY BREAKING IT', [['Helium-5', 2, 3, 2], ['Beryllium-8', 4, 4, 4], ['Two protons', 2, 0, 2], ['Oganesson-294', 118, 176, 118]]]
+];
+function holdButton(btn, fn){
+  let t = null, iv = null; const stop = () => { clearTimeout(t); clearInterval(iv); };
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); fn(); t = setTimeout(() => { iv = setInterval(fn, 70); }, 380); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+}
+function buildUI(){
+  [['p', 'PROTONS', '+', '#ff3b3b'], ['n', 'NEUTRONS', '', '#9fb0c8'], ['e', 'ELECTRONS', '−', '#7fe9ff']].forEach(([k, nm, sg, col]) => {
+    const row = document.createElement('div'); row.className = 'prow';
+    row.innerHTML = '<i class="dot" style="background:' + col + ';box-shadow:0 0 8px ' + col + '"></i><span class="nm">' + nm + '</span><button class="btn sm pb" data-d="-10" title="Remove 10">−10</button><button class="btn sm pb" data-d="-1">−</button><span class="val" id="v-' + k + '">0</span><button class="btn sm pb" data-d="1">+</button><button class="btn sm pb" data-d="10" title="Add 10">+10</button>';
+    $('parts').appendChild(row);
+    row.querySelectorAll('.pb').forEach(b => { const d = +b.dataset.d; if(Math.abs(d) === 10) b.addEventListener('click', () => change(k, d)); else holdButton(b, () => change(k, d)); });
+  });
+  PRESETS.forEach(([g, list]) => {
+    const h = document.createElement('div'); h.className = 'gh'; h.textContent = g; $('presets').appendChild(h);
+    const c = document.createElement('div'); c.className = 'chips'; $('presets').appendChild(c);
+    list.forEach(([nm, p, n, e]) => { const b = document.createElement('button'); b.className = 'chip'; b.dataset.p = p; b.dataset.n = n; b.dataset.e = e; b.innerHTML = esc(nm); b.addEventListener('click', () => { setChain(false); setCounts(p, n, e); }); c.appendChild(b); });
+  });
+  $('btn-neutral').addEventListener('click', () => setCounts(S.p, S.n, S.p));
+  $('btn-stable').addEventListener('click', () => { const bn = bestStableN(S.p); if(bn >= 0){ setCounts(S.p, bn, S.e); showToast('NEUTRONS SET TO ' + bn + ' · THE COMMONEST STABLE ' + elName(S.p) + ' IN NATURE'); } });
+  $('btn-clear').addEventListener('click', () => { setChain(false); setCounts(0, 0, 0); });
+  $('btn-decay').addEventListener('click', () => { setChain(false); doDecay(); });
+  $('btn-chain').addEventListener('click', () => { if(S.chain){ setChain(false); } else if(nextOf(info)){ setChain(true); } });
+  ['t-orbits', 't-labels'].forEach(id => $(id).addEventListener('click', () => { $(id).classList.toggle('on'); refreshScene(); }));
+  $('chart').addEventListener('click', e => { setChain(false); chartPick(e); });
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-in').addEventListener('click', () => { Dt = clamp(Dt*0.8, 6, D0*2.5); });
+  $('btn-out').addEventListener('click', () => { Dt = clamp(Dt*1.25, 6, D0*2.5); });
+  $('btn-spin').addEventListener('click', () => { S.spin = !S.spin; $('btn-spin').textContent = 'SPIN: ' + (S.spin ? 'ON' : 'OFF'); $('btn-spin').classList.toggle('active', S.spin); });
+  $('btn-home').addEventListener('click', () => { goalQ = START_Q.clone(); root.position.set(0, 0, 0); Dt = D0; w.x = w.y = 0; });
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
+  $('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show')); $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if(e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key;
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if($('ctl').classList.contains('show')) setCtl(false); }
+    else if(k === 'p') change('p', 1); else if(k === 'P') change('p', -1); else if(k === 'n') change('n', 1); else if(k === 'N') change('n', -1); else if(k === 'e') change('e', 1); else if(k === 'E') change('e', -1);
+    else if(k === 'd' || k === 'D') $('btn-decay').click(); else if(k === 'b' || k === 'B') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
+    else if(k === 'a' || k === 'A' || k === ' '){ e.preventDefault(); $('btn-spin').click(); } else if(k === 'r' || k === 'R') $('btn-home').click();
+    else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
+  });
+}
+
+// ---------- share links ----------
+function writeHash(){ try{ history.replaceState(null, '', '#p=' + S.p + '&n=' + S.n + '&e=' + S.e); }catch(e){} }
+function readHash(){
+  if(!location.hash) return; const q = new URLSearchParams(location.hash.slice(1)), num = (k, d) => (q.get(k) != null && isFinite(+q.get(k))) ? Math.round(+q.get(k)) : d;
+  const p = clamp(num('p', S.p), 0, MAXP); S.p = p; S.n = clamp(num('n', S.n), 0, MAXN); S.e = clamp(num('e', p), 0, MAXE);
+}
+
+// ---------- save image ----------
+function saveImage(){
+  showToast('SAVING…'); renderer.render(scene, camera);
+  const c = document.createElement('canvas'), src = renderer.domElement; c.width = src.width; c.height = src.height; const x = c.getContext('2d'), k = c.width/W;
+  x.drawImage(src, 0, 0); x.fillStyle = '#e8edf3'; x.font = '700 ' + Math.round(15*k) + 'px "Space Mono", monospace'; x.textAlign = 'left';
+  const r = info; x.fillText((r.p > 0 ? r.isoName : r.title) + ' · ' + r.p + ' P  ' + r.n + ' N  ' + r.e + ' E', 22*k, c.height - 40*k);
+  x.fillStyle = r.kind === 'stable' ? '#4cff9a' : r.kind === 'none' ? '#8b94a3' : '#ffb02e'; x.font = '700 ' + Math.round(12*k) + 'px "Space Mono", monospace'; x.fillText(r.kind === 'stable' ? 'STABLE' : r.kind === 'radio' ? 'RADIOACTIVE' : r.kind === 'none' ? '' : 'UNSTABLE', 22*k, c.height - 20*k);
+  x.textAlign = 'right'; x.fillStyle = '#8b94a3'; x.font = Math.round(11*k) + 'px "Space Mono", monospace'; x.fillText('rameshverse.com', c.width - 22*k, c.height - 22*k);
+  c.toBlob(b => {
+    if(!b){ showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'atom-' + (r.p > 0 ? r.isoName.toLowerCase() : 'empty') + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('SAVED ' + c.width + ' × ' + c.height);
+  }, 'image/png');
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['WELCOME', 'Every atom is built from just three kinds of particle. Protons (red) and neutrons (grey) clump together in the middle to make the nucleus. Electrons (blue) whizz around it in shells. Use the + and − buttons to add or remove them.'],
+  ['PROTONS DECIDE THE ELEMENT', 'The number of protons is the atomic number, and it is what makes an atom hydrogen, carbon or gold. Add one proton and the element changes. Try it: start from carbon and press + on protons.'],
+  ['NEUTRONS DECIDE STABILITY', 'Neutrons are the glue that keeps the protons from pushing each other apart. Too few or too many and the nucleus is radioactive. Watch the verdict change as you add neutrons, and press MAKE STABLE to find the mix nature uses.'],
+  ['ELECTRONS DECIDE THE CHARGE', 'Match the electrons to the protons and the atom is neutral. Remove one and it becomes a positive ion. Add one and it becomes a negative ion. A full outer shell is a very stable arrangement.'],
+  ['WATCH IT DECAY', 'Pick a radioactive atom such as uranium-238 and press RUN THE DECAY CHAIN. It throws out particles and turns into other elements until it ends as lead. The chart shows every known nucleus. Click it to jump anywhere.']
+];
+function openTour(i){
+  const s = TOUR[i];
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + esc(s[1]) + '</p><div class="btns"><button class="btn" id="tour-skip">' + (i === TOUR.length - 1 ? 'CLOSE' : 'SKIP') + '</button><span style="display:flex;gap:8px">' + (i > 0 ? '<button class="btn" id="tour-prev">BACK</button>' : '') + (i < TOUR.length - 1 ? '<button class="btn" id="tour-next">NEXT</button>' : '') + '</span></div>';
+  $('tour').classList.add('show'); $('tour-skip').onclick = closeTour; if($('tour-next')) $('tour-next').onclick = () => openTour(i + 1); if($('tour-prev')) $('tour-prev').onclick = () => openTour(i - 1);
+}
+function closeTour(){ $('tour').classList.remove('show'); }
+
+// ================================================================================================
+//  FRAME LOOP
+// ================================================================================================
+function resize(){ W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; camera.aspect = W/H; camera.updateProjectionMatrix(); const f = Dt/D0; setDist(true); Dt = D0*f; }
+addEventListener('resize', resize);
+let prevT = performance.now(), T = 0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - prevT)/1000); prevT = now; T += dt;
+  if(goalQ){ root.quaternion.slerp(goalQ, 1 - Math.exp(-dt*7)); if(root.quaternion.angleTo(goalQ) < 0.002){ root.quaternion.copy(goalQ); goalQ = null; } }
+  if(!dragging){ if(Math.abs(w.x) + Math.abs(w.y) > 0.02){ rotate(w.x*dt, w.y*dt); const f = Math.exp(-dt*3.2); w.x *= f; w.y *= f; } else if(S.spin && !goalQ) rotate(dt*0.22, 0); }
+  D += (Dt - D)*(1 - Math.exp(-dt*8)); camera.position.set(0, 0, D);
+  // nucleus: grow or shrink the spheres, and shake them a little. A shaky nucleus is an unstable one.
+  kick = Math.max(0, kick - dt*1.6);
+  const amp = 0.012 + info.energy*0.07 + kick*0.05, ease = 1 - Math.exp(-dt*9);
+  nucGroup.position.copy(nucCentre).multiplyScalar(-1);
+  for(let i = 0; i < slots.length; i++){
+    const sl = slots[i]; if(sl.s === 0 && sl.target === 0) continue;
+    sl.s += (sl.target - sl.s)*ease; if(Math.abs(sl.target - sl.s) < 0.002) sl.s = sl.target;
+    const m = sl.mesh; m.visible = sl.s > 0.01; m.scale.setScalar(Math.max(0.001, sl.s*(1 + 0.12*Math.sin(T*3 + sl.seed)*(info.energy > 0.5 ? 1 : 0))));
+    m.position.set(slotPos[i].x + Math.sin(T*(9 + sl.seed % 5) + sl.seed)*amp, slotPos[i].y + Math.sin(T*(8 + sl.seed % 4) + sl.seed*2)*amp, slotPos[i].z + Math.cos(T*(10 + sl.seed % 3) + sl.seed*3)*amp);
+  }
+  halo.scale.setScalar((nucR*4.2 + 3)*(1 + 0.06*Math.sin(T*(2 + info.energy*6))));
+  // electrons
+  for(let k = 0; k < elec.length; k++){
+    const el = elec[k]; if(el.s === 0 && el.target === 0) continue; el.s += (el.target - el.s)*ease; if(Math.abs(el.target - el.s) < 0.002) el.s = el.target;
+    const m = el.mesh; if(el.s < 0.01){ m.visible = false; continue; } m.visible = true; m.scale.setScalar(el.s);
+    const rg = rings[el.shell], ang = rg.phase + T*rg.speed + el.idx/el.cnt*Math.PI*2, rr = rg.radius || 1;
+    m.position.set(Math.cos(ang)*rr, Math.sin(ang)*rr, 0).applyQuaternion(rg.tilt);
+  }
+  // particles flying out of a decay
+  for(let i = flyers.length - 1; i >= 0; i--){ const f = flyers[i]; f.life -= dt; f.g.position.addScaledVector(f.v, dt); const a = clamp(f.life/1.2, 0, 1); f.g.children.forEach(c => c.material.opacity = a); if(f.life <= 0){ root.remove(f.g); f.g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); flyers.splice(i, 1); } }
+  // the decay chain
+  if(S.chain){ chainT += dt; if(chainT > 1.5){ chainT = 0; const nx = nextOf(info); if(!nx){ setChain(false); showToast(info.kind === 'stable' ? 'REACHED A STABLE NUCLEUS: ' + info.isoName : 'THE CHAIN ENDS HERE'); } else doDecay(); } }
+  renderer.render(scene, camera); updateLabels();
+}
+
+// ---------- start ----------
+readHash(); resize();
+info = analyse(); buildUI(); buildChart(); setCounts(S.p, S.n, S.e, true);
+slots.forEach((sl, i) => { if(sl.target){ sl.s = 0; } });
+D = Dt = D0*1.5; camera.position.set(0, 0, D); Dt = D0;
+if(innerWidth >= 900) setCtl(true);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
+
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/related-modules.js"></script>
+<script src="/libraries/watermark-position.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

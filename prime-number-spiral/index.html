@@ -499,7 +499,7 @@ function rebuild(){
   dirty = true; updateReadout();
 }
 function upload(set, pos, col, ns){
-  set.n = ns.length; set.ns = ns;
+  set.n = ns.length; set.ns = ns; set.pos = pos;
   gl.bindBuffer(gl.ARRAY_BUFFER, set.pb); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, set.cb); gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
 }
@@ -532,6 +532,23 @@ function drawOverlay(){
         const sx = (x - S.cx)*S.sc + W/2, sy = H/2 - (y - S.cy)*S.sc, pr = isPrime(n);
         ox.font = (pr ? '700 ' : '400 ') + fs + 'px "Space Mono", monospace'; ox.fillStyle = pr ? '#0a0b0f' : 'rgba(190,200,215,.6)'; ox.fillText(String(n), sx, sy + 1);
       }
+    }
+  }
+  if(!cell && S.show >= hi()){
+    // dot views: write the number inside each dot once the dots are big enough to hold the text
+    const diam = Math.max(dotWorld()*S.pt*S.sc, 1.7);
+    if(diam >= 15){
+      const hw = W/2/S.sc + 1, hh = H/2/S.sc + 1; let drawn = 0;
+      ox.textAlign = 'center'; ox.textBaseline = 'middle';
+      [CO, PR].forEach((set, si) => {
+        const pos = set.pos; if(!pos || !set.n) return; const pr = si === 1;
+        for(let i = 0; i < set.n && drawn < 1500; i++){
+          const x = pos[2*i], y = pos[2*i + 1]; if(Math.abs(x - S.cx) > hw || Math.abs(y - S.cy) > hh) continue;
+          const n = set.ns[i], fs = Math.min(diam*0.78/(String(n).length*0.62), 26); if(fs < 7) continue;
+          ox.font = (pr ? '700 ' : '400 ') + fs + 'px "Space Mono", monospace'; ox.fillStyle = pr ? '#0a0b0f' : 'rgba(190,200,215,.75)';
+          ox.fillText(String(n), (x - S.cx)*S.sc + W/2, H/2 - (y - S.cy)*S.sc + 1); drawn++;
+        }
+      });
     }
   }
   if(hover){ ox.lineWidth = 1.6; ox.strokeStyle = '#4fd8ff'; ox.beginPath(); const r = Math.max(7, MODES[S.mode].cell ? S.sc*0.5 : 7); if(MODES[S.mode].cell) ox.rect(hover.sx - r, hover.sy - r, 2*r, 2*r); else ox.arc(hover.sx, hover.sy, r, 0, TAU); ox.stroke(); }
@@ -569,7 +586,7 @@ function updateReadout(){
   $('ro-hover').innerHTML = hv === null ? '—' : '<span class="hv">' + fmt(hv) + '</span>' + (isPrime(hv) ? ' · PRIME' : hv < 2 ? '' : ' · COMPOSITE');
   $('ro-fact').innerHTML = hv === null ? '—' : isPrime(hv) ? 'none, it is prime' : factorize(hv);
   $('stat').innerHTML = M.n + ' · <b style="color:#fff;font-weight:400">' + fmt(S.N) + '</b> NUMBERS';
-  $('scale-note').textContent = S.sc >= 24 && M.cell ? 'ZOOMED IN: NUMBERS SHOWN' : S.sc.toFixed(S.sc < 10 ? 2 : 0) + ' PX PER UNIT';
+  $('scale-note').textContent = (M.cell ? S.sc >= 24 : Math.max(dotWorld()*S.pt*S.sc, 1.7) >= 15) && S.show >= h ? 'ZOOMED IN: NUMBERS SHOWN' : S.sc.toFixed(S.sc < 10 ? 2 : 0) + ' PX PER UNIT';
 }
 
 // ================================================================================================
