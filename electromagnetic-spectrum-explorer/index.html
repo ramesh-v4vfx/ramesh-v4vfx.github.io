@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<!--
+Electromagnetic Spectrum Explorer - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Electromagnetic Spectrum Explorer: slide along the whole spectrum from radio waves to gamma rays, and see the wavelength, frequency and photon energy at every point, what it is used for, how the atmosphere treats it, and how it compares in size to everyday things.">
+
+<title>Electromagnetic Spectrum Explorer – Radio Waves to Gamma Rays | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/electromagnetic-spectrum-explorer">
+<meta property="og:title" content="Electromagnetic Spectrum Explorer | RameshVerse">
+<meta property="og:description" content="Radio, microwaves, infrared, visible light, ultraviolet, X-rays and gamma rays on one scale: wavelength, frequency, photon energy, uses and size comparisons.">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --red:#ff2b2b;
+    --bg:#030407;
+    --panel:rgba(8,10,15,.88);
+    --line:#2b1518;
+    --text:#d8dde3;
+    --dim:#7b8091;
+    --mono:'Space Mono',ui-monospace,Menlo,Consolas,monospace;
+    --dockh:100px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:12px;line-height:1.5;overflow:hidden}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  canvas#c.drag{cursor:grabbing}
+  canvas#c.hot{cursor:pointer}
+  button,input,select{font:inherit;color:inherit}
+  a{color:#7fb0ff}
+
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);text-align:center;padding:0 20px}
+  #loading .bar{width:160px;height:2px;background:#1a1d26;overflow:hidden;position:relative}
+  #loading .bar:after{content:"";position:absolute;inset:0;width:40%;background:var(--red);animation:ld 1.1s infinite}
+  @keyframes ld{0%{left:-40%}100%{left:100%}}
+
+  .hud{position:fixed;z-index:20}
+  body.nohud .hud{display:none !important}
+  .br{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(3px)}
+  .br:before,.br:after{content:"";position:absolute;width:9px;height:9px;border:2px solid var(--red);pointer-events:none}
+  .br:before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+  .br:after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+
+  #title{left:14px;top:12px;max-width:min(560px,62vw);pointer-events:none;text-shadow:0 0 10px #000}
+  #title .k{font-size:10px;letter-spacing:3px;color:var(--red)}
+  #title h1{margin:2px 0 2px;font-size:clamp(15px,2.6vw,22px);letter-spacing:.06em;color:#fff}
+  #title .s{color:#c3c8d2;font-size:11px}
+  #title .s2{color:var(--dim);font-size:10px;letter-spacing:.08em;margin-top:2px}
+
+  #panel{left:14px;top:112px;bottom:calc(var(--dockh) + 58px);width:296px;overflow:auto;padding:10px 12px}
+  #panel::-webkit-scrollbar,#info::-webkit-scrollbar{width:6px}#panel::-webkit-scrollbar-thumb,#info::-webkit-scrollbar-thumb{background:#2a2d38}
+  #panel .sec{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-size:10px;letter-spacing:.2em;color:var(--red)}
+  #panel .sec:first-child{margin-top:0}
+  #panel .sec:after{content:"";flex:1;height:1px;background:var(--line)}
+  .row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+  .row label{font-size:10px;letter-spacing:.1em;color:var(--dim);flex:none;width:34px}
+  .in{flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:5px 6px;outline:0;color:#fff}
+  .in:focus{border-color:var(--red)}
+  select.in{background:#0b0d14}
+  input[type=number]{-moz-appearance:textfield}
+  .btn{background:rgba(255,255,255,.04);border:1px solid var(--line);padding:6px 9px;cursor:pointer;letter-spacing:.08em;font-size:10px;color:var(--text);white-space:nowrap}
+  .btn:hover{border-color:var(--red);color:#fff}
+  .btn.reset{background:rgba(255,45,45,.2);border-color:#ff3b3b;color:#fff;font-weight:700}
+  .btn.reset:hover{background:rgba(255,45,45,.4)}
+  .btn.on{border-color:var(--red);color:var(--red)}
+  .btn.sm{padding:5px 6px;flex:1}
+  select.btn{background:#0b0d14;outline:0;padding:5px 6px}
+  #note{margin-top:8px;color:#e3b968;font-size:10px;line-height:1.5;display:none}
+
+  #info{right:14px;top:48px;bottom:calc(var(--dockh) + 58px);width:330px;overflow:auto;padding:12px 14px;display:none}
+  body.hasinfo #info{display:block}
+  #info h2{margin:0;font-size:20px;color:#fff;letter-spacing:.05em;padding-right:26px}
+  #info .tag{font-size:10px;letter-spacing:.18em;color:var(--red);margin-bottom:2px}
+  #info .place{color:#c3c8d2;margin:2px 0 4px;line-height:1.45}
+  #info .sec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:10px;letter-spacing:.2em;color:var(--red)}
+  #info .sec:after{content:"";flex:1;height:1px;background:var(--line)}
+  #info .r{display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-bottom:1px dotted rgba(255,255,255,.06)}
+  #info .r span:first-child{color:var(--dim);flex:none}
+  #info .r span:last-child{text-align:right;color:#fff}
+  #info .brief{margin-top:10px;color:#b9bfca;line-height:1.6}
+  #infox{position:absolute;right:8px;top:6px;background:none;border:1px solid var(--line);color:var(--dim);padding:0 7px;cursor:pointer;z-index:2}
+  #infox:hover{color:var(--red);border-color:var(--red)}
+
+  #dock{left:50%;transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom));width:max-content;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:8px 12px;max-width:calc(100vw - 20px)}
+  .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}
+  #watermark{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dockh) + 36px + env(safe-area-inset-bottom));z-index:19;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.35);pointer-events:none}
+  body.nohud #watermark{display:none}
+  #readout{position:fixed;right:14px;bottom:calc(var(--dockh) + 36px + env(safe-area-inset-bottom));z-index:19;font-size:10px;letter-spacing:.1em;color:rgba(255,255,255,.55);pointer-events:none;text-align:right}
+  body.hasinfo #readout{display:none}
+  #hover{position:fixed;z-index:30;pointer-events:none;display:none;background:rgba(5,6,9,.92);border:1px solid var(--red);padding:5px 9px;font-size:11px;white-space:nowrap}
+
+  .box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;display:none;width:min(600px,92vw);max-height:82vh;overflow:auto;padding:16px 22px;background:rgba(6,8,12,.96);border:1px solid rgba(255,70,70,.55)}
+  .box h4{margin:0 0 8px;letter-spacing:.2em;color:var(--red);font-size:12px}
+  .box p{margin:8px 0;line-height:1.65;color:#c3c8d2}
+  .box kbd{border:1px solid var(--dim);padding:0 5px;font-size:10px;color:#fff}
+  .box .x{position:absolute;right:8px;top:6px;background:none;border:1px solid var(--line);color:var(--dim);padding:0 8px;cursor:pointer}
+  #toast{position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:80;background:rgba(5,6,8,.92);border:1px solid var(--red);padding:8px 14px;font-size:11px;letter-spacing:.08em;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+  #b-hud{position:fixed;right:14px;top:10px;z-index:26;background:rgba(8,10,15,.88)}
+  #paneltoggle{display:none}
+
+  @media (max-width: 900px){
+    #panel{width:min(320px,90vw);top:104px;bottom:calc(var(--dockh) + 54px);display:none;z-index:40}
+    body.showpanel #panel{display:block}
+    #paneltoggle{display:inline-block;position:fixed;left:10px;bottom:calc(var(--dockh) + 34px + env(safe-area-inset-bottom));z-index:41;background:rgba(8,10,15,.88)}
+    #readout{display:none}
+    #watermark{left:auto;right:12px;transform:none}
+    #dock{left:8px;right:8px;transform:none;bottom:calc(26px + env(safe-area-inset-bottom));flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;max-width:none;gap:14px;padding:8px}
+    #dock .grp{flex:none;flex-wrap:nowrap}
+    #info{right:0;left:0;top:auto;bottom:calc(var(--dockh) + 54px + env(safe-area-inset-bottom));width:auto;max-height:42vh;margin:0 8px;z-index:35}
+  }
+  @media (min-width: 901px){ body:not(.showpanel) #panel{display:block} }
+
+  #info .chip{display:inline-block;border:1px solid var(--red);color:var(--red);font-size:10px;letter-spacing:.14em;padding:0 6px;margin:2px 4px 2px 0}
+  #info .chip.warn{border-color:#e3b968;color:#e3b968}
+  #info .sw{display:inline-block;width:34px;height:10px;vertical-align:middle;margin-left:6px;border:1px solid #444}
+  #info ul{margin:4px 0 0;padding-left:16px;color:#b9bfca;line-height:1.55}
+  #info .big{font-size:15px;color:#fff;margin:2px 0}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">TUNING IN</div><div class="bar"></div></div>
+
+<canvas id="c"></canvas>
+<div id="hover"></div>
+
+<div id="title" class="hud">
+  <div class="k">RV·SPECTRUM</div>
+  <h1>ELECTROMAGNETIC SPECTRUM EXPLORER</h1>
+  <div class="s" id="sub">…</div>
+  <div class="s2" id="sub2"></div>
+</div>
+
+<div id="panel" class="hud br">
+  <div class="sec">JUMP TO A BAND</div>
+  <div class="row"><button class="btn sm" data-band="radio" type="button">RADIO</button><button class="btn sm" data-band="micro" type="button">MICROWAVE</button></div>
+  <div class="row"><button class="btn sm" data-band="ir" type="button">INFRARED</button><button class="btn sm" data-band="vis" type="button">VISIBLE</button></div>
+  <div class="row"><button class="btn sm" data-band="uv" type="button">ULTRAVIOLET</button><button class="btn sm" data-band="xray" type="button">X-RAYS</button></div>
+  <div class="row"><button class="btn sm" data-band="gamma" type="button">GAMMA RAYS</button><button class="btn sm" data-band="all" type="button">WHOLE SPECTRUM</button></div>
+
+  <div class="sec">LANDMARKS</div>
+  <div class="row"><select id="lm" class="in"><option value="">Jump to a landmark…</option></select></div>
+
+  <div class="sec">TYPE A VALUE</div>
+  <div class="row"><label>λ</label><input id="i-l" class="in" inputmode="decimal" autocomplete="off" spellcheck="false"><select id="u-l" class="in" style="flex:none;width:68px"></select></div>
+  <div class="row"><label>f</label><input id="i-f" class="in" inputmode="decimal" autocomplete="off" spellcheck="false"><select id="u-f" class="in" style="flex:none;width:68px"></select></div>
+  <div class="row"><label>E</label><input id="i-e" class="in" inputmode="decimal" autocomplete="off" spellcheck="false"><select id="u-e" class="in" style="flex:none;width:68px"></select></div>
+  <div style="color:var(--dim);font-size:10px;line-height:1.5;margin-bottom:4px">Wavelength, frequency and photon energy are the same thing in three units. Change one and press Enter.</div>
+
+  <div class="sec">THINGS THAT GLOW</div>
+  <div class="row"><button class="btn sm" data-bb="2.725" type="button">UNIVERSE 2.7 K</button><button class="btn sm" data-bb="310" type="button">YOU 310 K</button></div>
+  <div class="row"><button class="btn sm" data-bb="2700" type="button">BULB 2,700 K</button><button class="btn sm" data-bb="5772" type="button">SUN 5,772 K</button></div>
+  <div class="row"><button class="btn sm" data-bb="9940" type="button">SIRIUS 9,940 K</button><button class="btn sm" data-bb="1e6" type="button">CORONA 1 MK</button></div>
+  <div class="row"><input id="bbT" type="range" min="0" max="1000" value="500" style="flex:1;accent-color:#ff2b2b"><span id="bbTv" style="width:78px;text-align:right;color:#fff;font-size:10px"></span></div>
+
+  <div class="sec">HOW TO READ IT</div>
+  <div style="color:#b9bfca;line-height:1.6;font-size:11px">Drag along the bar to move the marker. Scroll or pinch to zoom into the bar. Drag the numbers row to slide it. Every step to the right is ten times shorter in wavelength, so the bar covers 23 steps, from a planet-sized wave to smaller than a proton.</div>
+</div>
+
+<div id="info" class="hud br"><button id="infox" type="button" aria-label="Close">×</button><div id="infobody"></div></div>
+<div id="readout"></div>
+
+<div id="dock" class="hud br">
+  <div class="grp">
+    <button class="btn on" id="t-wave" type="button" title="The wave (W)">WAVE</button>
+    <button class="btn on" id="t-land" type="button" title="Landmarks (L)">LANDMARKS</button>
+    <button class="btn on" id="t-atm" type="button" title="What the atmosphere lets through (A)">ATMOSPHERE</button>
+    <button class="btn" id="t-bb" type="button" title="Glow of a hot object (B)">GLOW CURVE</button>
+  </div>
+  <div class="grp">
+    <button class="btn" id="b-det" type="button">DETAILS</button>
+    <button class="btn reset" id="b-reset" type="button" title="Back to the first view (R)">RESET</button>
+    <button class="btn" id="b-save" type="button" title="Save a picture">SAVE IMAGE</button>
+    <button class="btn" id="b-help" type="button">HELP</button>
+    <button class="btn" id="b-credits" type="button">CREDITS</button>
+  </div>
+</div>
+<button class="btn" id="paneltoggle" type="button">BANDS &amp; VALUES</button>
+<button class="btn" id="b-hud" type="button" title="Hide or show the panels and buttons (H)">HIDE HUD</button>
+<div id="watermark">rameshverse.com</div>
+<div id="toast"></div>
+
+<div id="helpbox" class="box"><button class="x" data-close="helpbox" type="button">×</button>
+<h4>HOW TO USE</h4>
+<p>Light, radio waves, X-rays and the rest are all the same thing: waves of electric and magnetic fields. They differ only in <b>wavelength</b> (the length of one wave), <b>frequency</b> (how many waves pass each second) and <b>photon energy</b>. This bar puts all of them on one line, with long waves on the left and short, energetic ones on the right.</p>
+<p><b>Drag</b> along the bar (or anywhere on the picture) to move the white marker. The panel on the right shows its wavelength, frequency, energy, a size to compare it with, and what lives there. <b>Scroll or pinch</b> to zoom into the bar, and drag the row of numbers to slide it sideways. The buttons on the left jump to a band or a landmark, or you can type a value.</p>
+<p>The bar is <b>logarithmic</b>: each tick is ten times the one before. That is the only way to fit a planet-sized wave and a wave smaller than a proton on one screen. The wave at the top is drawn on a squeezed scale too, so its shapes are right but its sizes are not.</p>
+<p><b>LANDMARKS</b> marks familiar things. <b>ATMOSPHERE</b> shows roughly which waves reach the ground. <b>GLOW CURVE</b> shows the light a hot object gives off, and where it is strongest.</p>
+<p><kbd>←</kbd> <kbd>→</kbd> move the marker <kbd>+</kbd> <kbd>-</kbd> zoom <kbd>0</kbd> whole spectrum <kbd>1</kbd>–<kbd>7</kbd> bands <kbd>W</kbd> wave <kbd>L</kbd> landmarks <kbd>A</kbd> atmosphere <kbd>B</kbd> glow curve <kbd>H</kbd> hide panels <kbd>R</kbd> reset</p>
+</div>
+<div id="creditsbox" class="box"><button class="x" data-close="creditsbox" type="button">×</button>
+<h4>DATA AND METHOD</h4>
+<p><b>BANDS</b> The edges between bands follow the table in Wikipedia’s “Electromagnetic spectrum” article (radio above 1 m, microwaves 1 m to 1 mm, infrared 1 mm to 750 nm, ultraviolet 10 to about 380 nm, X-rays 10 nm to 10 pm, gamma rays below 10 pm). These are conventions, not physical walls, and sources differ: the visible range is quoted anywhere from 380–400 nm to 700–780 nm. Here it is 380 to 750 nm.</p>
+<p><b>NAMES INSIDE BANDS</b> Radio and microwave names (ELF to EHF) are the ITU band names. Near, mid and far infrared follow Wikipedia. The ultraviolet names UVA, UVB and UVC use the commonly used limits (315, 280 and 100 nm).</p>
+<p><b>PHYSICS</b> Wavelength, frequency and energy are linked by the speed of light, c = 299,792,458 m/s, and Planck’s constant, h = 4.135667696 × 10⁻¹⁵ eV·s. The glow curve is Planck’s law for a perfect glowing object, and its peak follows Wien’s law with b = 2.897771955 × 10⁻³ m·K. Colours for visible wavelengths are an approximation that screens can show.</p>
+<p><b>ATMOSPHERE</b> The strip is a schematic of the main windows and walls, not a measurement. The real picture changes with height, weather and water vapour.</p>
+<p><b>LANDMARKS AND SIZES</b> Frequencies of common devices and lines, and the sizes of everyday things, are rounded typical values. A hair, a virus or a football pitch really vary a lot.</p>
+</div>
+
+<script>
+/*!
+ * Electromagnetic Spectrum Explorer - RameshVerse. (c) 2026 Ramesh. All rights reserved.
+ * Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+ */
+// ---------- constants ----------
+const C = 299792458, HEV = 4.135667696e-15, WIEN = 2.897771955e-3, KB_EV = 8.617333262e-5;
+const U_MAX = 8, U_MIN = -15;              // log10 of wavelength in metres: 100,000 km down to 1 femtometre
+const TWO_PI = Math.PI*2;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const esc = s => String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const log10 = Math.log10;
+
+// ---------- number formatting ----------
+const SUP = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sup(n){ return String(n).split('').map(c=>SUP[c]||c).join(''); }
+function num(x, sig){
+  sig = sig || 3;
+  if(!isFinite(x)) return '–';
+  if(x === 0) return '0';
+  const a = Math.abs(x);
+  if(a >= 1e-3 && a < 1e6){ let s = x.toPrecision(sig); if(s.indexOf('e') >= 0) s = String(+s); if(s.indexOf('.') >= 0) s = s.replace(/0+$/,'').replace(/\.$/,''); return s; }
+  const e = Math.floor(log10(a)), m = x/Math.pow(10,e);
+  return (+m.toPrecision(sig)) + ' × 10' + sup(e);
+}
+const PRE = [[-18,'a'],[-15,'f'],[-12,'p'],[-9,'n'],[-6,'µ'],[-3,'m'],[0,''],[3,'k'],[6,'M'],[9,'G'],[12,'T'],[15,'P'],[18,'E'],[21,'Z'],[24,'Y']];
+function si(x, unit, sig){
+  if(!isFinite(x) || x <= 0) return '–';
+  if(unit === 'm' && x >= 0.01 && x < 1) return num(x*100, sig||3)+' cm';
+  let e = Math.floor(log10(x)/3)*3; e = clamp(e, -18, 24);
+  const p = PRE.find(q=>q[0]===e);
+  return num(x/Math.pow(10,e), sig||3)+' '+p[1]+unit;
+}
+// frequency, wavelength, energy from the log-wavelength u
+const lamOf = u => Math.pow(10,u);
+const freqOf = u => C/Math.pow(10,u);
+const enOf = u => HEV*C/Math.pow(10,u);             // eV
+const uFromLam = l => log10(l), uFromFreq = f => log10(C/f), uFromEn = e => log10(HEV*C/e);
+
+// ---------- colours of visible light ----------
+function nmRGB(w){
+  let r=0,g=0,b=0;
+  if(w>=380 && w<440){ r = -(w-440)/60; b = 1; }
+  else if(w<490){ g = (w-440)/50; b = 1; }
+  else if(w<510){ g = 1; b = -(w-510)/20; }
+  else if(w<580){ r = (w-510)/70; g = 1; }
+  else if(w<645){ r = 1; g = -(w-645)/65; }
+  else if(w<=750){ r = 1; }
+  else return null;
+  let f = 1;
+  if(w < 420) f = 0.3+0.7*(w-380)/40; else if(w > 700) f = 0.3+0.7*(750-w)/50;
+  const q = v => Math.round(255*Math.pow(clamp(v*f,0,1),0.8));
+  return [q(r),q(g),q(b)];
+}
+
+// ---------- the bands ----------
+const LV = log10(380e-9), LR = log10(750e-9);
+const BANDS = [
+  {id:'radio', name:'RADIO WAVES', lo:0, hi:8, col:[79,157,255], range:'longer than 1 m', key:'1',
+   sources:['Lightning, Jupiter, the Sun, pulsars and radio galaxies','Everything with moving electric charge, such as the wires in a power line or a transmitter'],
+   uses:['AM and FM radio, television, mobile phones, aircraft and ship radio','Radio astronomy and talking to submarines (very long waves)'],
+   seen:'Metal antennas, which turn the wave into a tiny electric current.',
+   disc:'Heinrich Hertz made and detected radio waves in 1887.',
+   brief:'The longest waves. Some are as long as a planet; the power in a wall socket, at 50 or 60 cycles a second, has a wavelength of thousands of kilometres. Radio waves pass through walls, clouds and fog, which is why they carry so much of our communication.',
+   air:'The ionosphere reflects the longest radio waves back (below roughly 10 MHz), so ground radio can bounce around the world. Above that a wide radio window lets waves through to space.'},
+  {id:'micro', name:'MICROWAVES', lo:-3, hi:0, col:[47,209,165], range:'1 mm to 1 m', key:'2',
+   sources:['The cosmic microwave background, the afterglow of the Big Bang','Hydrogen gas between the stars (the 21 cm line)'],
+   uses:['Wi-Fi, Bluetooth, mobile phones and satellite links','Radar, GPS, microwave ovens'],
+   seen:'Dish antennas and receivers; the cosmic background is mapped by satellites such as Planck.',
+   disc:'Microwaves belong to the same family Hertz studied in the 1880s; radar and the microwave oven came out of the 1940s.',
+   brief:'In a microwave oven, 2.45 GHz waves make water molecules rock back and forth, and that jostling is heat. Wi-Fi sits in the same range but at a power thousands of times lower.',
+   air:'Mostly clear up to about 30 GHz. Water vapour and oxygen start to absorb in the millimetre part.'},
+  {id:'ir', name:'INFRARED', lo:LR, hi:-3, col:[255,90,60], range:'750 nm to 1 mm', key:'3',
+   sources:['Everything warm: people, animals, engines, the ground, the Sun','Dust clouds, young stars and planets'],
+   uses:['Remote controls, thermal cameras and night vision','Fibre-optic internet (light at 1,310 and 1,550 nm)','Telescopes that look through dust, such as JWST'],
+   seen:'Thermal cameras, special film and sensors; your skin feels it as heat.',
+   disc:'William Herschel found it in 1800 when a thermometer just past red light warmed up.',
+   brief:'You give off infrared all the time. At body temperature the glow is strongest near 9 to 10 micrometres, far beyond what eyes can see, which is why a thermal camera can see you in the dark.',
+   air:'Water vapour and carbon dioxide block most of it, but a few windows (around 1 to 2.5, 3.5 to 4 and 8 to 13 µm) let heat through.'},
+  {id:'vis', name:'VISIBLE LIGHT', lo:LV, hi:LR, col:[120,255,150], range:'380 to 750 nm', key:'4',
+   sources:['The Sun and other stars, flames, lamps, LEDs and lasers','Fireflies, screens and many chemical reactions'],
+   uses:['Sight, photography and photosynthesis','Optical fibre, displays and lasers'],
+   seen:'Your eyes, which use three kinds of cone cells tuned to roughly blue, green and red, and cameras.',
+   disc:'Isaac Newton split sunlight with a prism in the 1660s.',
+   brief:'A sliver. Visible light spans a bit less than a factor of two in wavelength, one tiny slice of 23 steps of ten on this bar. The Sun puts out its brightest light close to the middle of it, which is not a coincidence: eyes evolved to use what the Sun gives most.',
+   air:'The atmosphere is clear here, which is why we can see the sky and the stars.'},
+  {id:'uv', name:'ULTRAVIOLET', lo:-8, hi:LV, col:[164,93,255], range:'10 to 380 nm', key:'5',
+   sources:['The Sun, hot young stars, welding arcs, mercury lamps','Lightning and sparks'],
+   uses:['Killing germs (254 nm), forensics and “black lights”','Chip making with extreme ultraviolet (13.5 nm)','Making vitamin D in skin'],
+   seen:'Special sensors and film; many insects and birds see near ultraviolet that humans cannot.',
+   disc:'Johann Wilhelm Ritter found it in 1801 from the way silver chloride darkened beyond violet.',
+   brief:'The border where waves start to knock electrons off atoms. Ultraviolet near the visible edge tans and burns skin; shorter ultraviolet is more damaging still, and the shortest is stopped by a thin layer of air.',
+   air:'The ozone layer and the air absorb nearly all of the UVC and most UVB. A good part of UVA gets through.'},
+  {id:'xray', name:'X-RAYS', lo:-11, hi:-8, col:[214,230,255], range:'10 pm to 10 nm', key:'6',
+   sources:['Hot gas around black holes, neutron stars and in galaxy clusters','Electrons slowing down or jumping between inner shells, as in an X-ray tube'],
+   uses:['Medical and dental images, airport scanners','Finding the structure of crystals and proteins','X-ray space telescopes such as Chandra'],
+   seen:'Film, digital detectors and special telescopes that bounce X-rays at a shallow angle off mirrors.',
+   disc:'Wilhelm Röntgen found them in 1895 and took the first X-ray picture of his wife’s hand.',
+   brief:'X-rays pass through soft tissue but are stopped by bone, which is why they make pictures of the inside of the body. X-rays and gamma rays overlap in energy: the usual split is by where they come from (electrons for X-rays, atomic nuclei for gamma rays) as well as by wavelength.',
+   air:'Blocked by the atmosphere, so X-ray astronomy has to be done from space.'},
+  {id:'gamma', name:'GAMMA RAYS', lo:-15, hi:-11, col:[255,79,216], range:'shorter than 10 pm', key:'7',
+   sources:['Radioactive atoms, nuclear reactions, matter and antimatter meeting','Pulsars, black-hole jets and gamma-ray bursts, the biggest explosions since the Big Bang'],
+   uses:['Cancer treatment, sterilising medical tools and food','PET scans, which detect pairs of 511 keV photons','Scanning cargo, and studying the most violent places in the universe'],
+   seen:'Dense crystals and detectors that count single photons; from the ground, telescopes catch the flash of light made when a gamma ray hits the air.',
+   disc:'Paul Villard noticed them in 1900 in radiation from radium.',
+   brief:'The shortest waves are smaller than an atomic nucleus. There is no set lower limit: the most energetic photons seen so far have wavelengths of roughly a billionth of a billionth of a metre or less, on the far edge of this bar.',
+   air:'Absorbed high up. Space telescopes see them directly; ground telescopes see the shower of particles they create.'}
+];
+const bandOf = u => { for(const b of BANDS){ if(u >= b.lo && u < b.hi) return b; } return u >= 8 ? BANDS[0] : BANDS[BANDS.length-1]; };
+const bandById = id => BANDS.find(b=>b.id===id);
+
+function subBand(u){
+  const f = freqOf(u), l = lamOf(u);
+  const b = bandOf(u).id;
+  if(b === 'radio'){
+    const t = [[3,'BELOW ELF (UNDER 3 Hz)'],[30,'ELF · EXTREMELY LOW FREQUENCY'],[300,'SLF · SUPER LOW FREQUENCY'],[3e3,'ULF · ULTRA LOW FREQUENCY'],[3e4,'VLF · VERY LOW FREQUENCY'],[3e5,'LF · LOW FREQUENCY'],[3e6,'MF · MEDIUM FREQUENCY'],[3e7,'HF · SHORTWAVE'],[3e8,'VHF · VERY HIGH FREQUENCY']];
+    for(const q of t){ if(f < q[0]) return q[1]; } return 'VHF · VERY HIGH FREQUENCY';
+  }
+  if(b === 'micro'){ return f < 3e9 ? 'UHF · ULTRA HIGH FREQUENCY' : f < 3e10 ? 'SHF · SUPER HIGH FREQUENCY' : 'EHF · EXTREMELY HIGH FREQUENCY'; }
+  if(b === 'ir'){ return l < 2.5e-6 ? 'NEAR INFRARED' : l < 1e-5 ? 'MID INFRARED' : 'FAR INFRARED'; }
+  if(b === 'vis'){ const n = l*1e9; return n < 450 ? 'VIOLET' : n < 485 ? 'BLUE' : n < 500 ? 'CYAN' : n < 565 ? 'GREEN' : n < 590 ? 'YELLOW' : n < 625 ? 'ORANGE' : 'RED'; }
+  if(b === 'uv'){ const n = l*1e9; return n >= 315 ? 'UVA' : n >= 280 ? 'UVB' : n >= 121 ? 'UVC' : 'EUV · EXTREME ULTRAVIOLET (UVC)'; }
+  if(b === 'xray'){ return l > 1e-10 ? 'SOFT X-RAYS' : 'HARD X-RAYS'; }
+  return 'GAMMA RAYS';
+}
+
+// ---------- landmarks: [name, kind, value, priority, note] ----------
+const LM_RAW = [
+  ['Mains power (50 or 60 Hz)','f',50,2,'The electricity in a wall socket alternates at 50 or 60 cycles a second, so one wave is about 5,000 to 6,000 km long.'],
+  ['Submarine radio (~20 kHz)','f',2e4,3,'Very low frequency radio can reach shallow submarines because it penetrates seawater a little.'],
+  ['AM radio (~1 MHz)','f',1e6,2,'AM broadcasting uses roughly 0.5 to 1.7 MHz, varying by region.'],
+  ['FM radio (~100 MHz)','f',1e8,1,'FM broadcasting is about 88 to 108 MHz in most countries.'],
+  ['Hydrogen 21 cm line','f',1420.405751e6,1,'Hydrogen atoms in space give off radio waves at 1420.4 MHz. It is how we map the gas in the Milky Way.'],
+  ['GPS L1 (1.575 GHz)','f',1575.42e6,3,'The civil GPS signal most phones use.'],
+  ['Microwave oven, Wi-Fi 2.4 GHz','f',2.45e9,1,'The oven heats food at 2.45 GHz; Wi-Fi and Bluetooth share the neighbouring band at far lower power.'],
+  ['Wi-Fi 5 GHz band','f',5.5e9,3,'The 5 GHz Wi-Fi channels run from about 5.15 to 5.85 GHz.'],
+  ['5G millimetre wave (~28 GHz)','f',28e9,3,'Some 5G bands lie between roughly 24 and 47 GHz.'],
+  ['Cosmic microwave background','l',WIEN/2.725,1,'The afterglow of the Big Bang is a 2.725 K glow. Its wavelength peak is at about 1.06 mm; counted per unit of frequency, the peak is near 160 GHz.'],
+  ['Human body heat (310 K)','l',WIEN/310,1,'A body at 310 K glows brightest at about 9.4 µm.'],
+  ['CO₂ laser (10.6 µm)','l',10.6e-6,3,'An industrial laser used to cut and engrave.'],
+  ['Fibre-optic internet (1,550 nm)','l',1550e-9,2,'Long-distance fibre uses 1,550 nm (and 1,310 nm), where glass absorbs the least.'],
+  ['TV remote (940 nm)','l',940e-9,3,'Many remotes use infrared LEDs near 940 nm.'],
+  ['Red laser pointer (650 nm)','l',650e-9,3,'Red laser pointers are around 635 to 670 nm.'],
+  ['Hydrogen-alpha (656 nm)','l',656.28e-9,3,'The red glow of hydrogen gas, the colour of many nebulae.'],
+  ['Green laser pointer (532 nm)','l',532e-9,2,'The green pointer looks much brighter than a red one of the same power because the eye is most sensitive to green.'],
+  ['Sun’s brightest light (~502 nm)','l',WIEN/5772,1,'A 5,772 K glowing object, like the Sun, peaks near 502 nm.'],
+  ['Blu-ray laser (405 nm)','l',405e-9,3,'Blu-ray uses violet light, whose short wavelength allows smaller pits on the disc.'],
+  ['Black light (365 nm)','l',365e-9,3,'UVA lamps that make fluorescent colours glow.'],
+  ['Germicidal UV-C (254 nm)','l',254e-9,2,'Low-pressure mercury lamps give off 254 nm light, which damages the DNA of germs.'],
+  ['Hydrogen ionisation (13.6 eV)','e',13.6057,2,'The energy needed to strip the electron from a hydrogen atom, a wavelength of 91 nm.'],
+  ['Lyman-alpha (121.6 nm)','l',121.567e-9,3,'The strongest ultraviolet line of hydrogen.'],
+  ['Chip-making EUV (13.5 nm)','l',13.5e-9,2,'The light that today’s most advanced chip factories use to print circuits.'],
+  ['Copper Kα X-ray (8.05 keV)','e',8047.8,2,'The classic X-ray of crystallography labs, a wavelength of 0.154 nm, about the spacing between atoms.'],
+  ['Medical X-ray (~60 keV)','e',6e4,2,'Diagnostic X-ray photons are typically tens of keV, up to about 150 keV.'],
+  ['Positron annihilation (511 keV)','e',511e3,2,'When an electron meets its antiparticle, both vanish and give two 511 keV photons, the signal used in PET scans.'],
+  ['Caesium-137 gamma (662 keV)','e',661.657e3,3,'A common radioactive source for calibrating detectors.'],
+  ['Cobalt-60 gamma (1.33 MeV)','e',1.3325e6,3,'The gamma ray used in radiation therapy and sterilisation.'],
+  ['A 1 GeV gamma ray','e',1e9,2,'At 1 GeV, a wavelength of about 1.2 fm, the photon is smaller than a proton. Space telescopes such as Fermi see far higher energies than this.']
+];
+const LM = LM_RAW.map(r=>{ const u = r[1]==='f' ? uFromFreq(r[2]) : r[1]==='l' ? uFromLam(r[2]) : uFromEn(r[2]); return {n:r[0], u, pri:r[3], note:r[4]}; }).sort((a,b)=>b.u-a.u);
+
+// ---------- size comparisons ----------
+const SIZES = [
+  ['the Earth’s diameter',1.2742e7],['Mount Everest’s height',8849],['a football pitch',105],['a blue whale',25],['a bus',12],['a person',1.7],['a cat',0.46],['a smartphone',0.15],
+  ['a coin',0.02],['a grain of rice',0.007],['a grain of sand',0.0005],['the width of a hair',7e-5],['a red blood cell',7e-6],['a bacterium',2e-6],['a coronavirus particle',1e-7],['the width of DNA',2e-9],
+  ['a hydrogen atom',1.06e-10],['a uranium nucleus',1.5e-14],['a proton',1.68e-15]
+];
+function sizeText(l){
+  let best = null, bd = 1e9;
+  for(const s of SIZES){ const d = Math.abs(log10(l/s[1])); if(d < bd){ bd = d; best = s; } }
+  const r = l/best[1];
+  if(r > 0.8 && r < 1.25) return 'about the size of '+best[0];
+  if(r >= 1.25) return 'about '+(r < 10 ? num(r,2) : num(Math.round(r),2))+' times '+best[0];
+  const k = 1/r; return 'about '+(k < 10 ? num(k,2) : num(Math.round(k),2))+' times smaller than '+best[0];
+}
+
+// ---------- what one photon can do ----------
+function photonDoes(e){
+  if(e < 1e-6) return 'Too little energy to do anything to a single molecule. It only shakes the charges in an antenna, in huge numbers at once.';
+  if(e < 1e-3) return 'Too weak to change an atom or molecule. Its power adds up from many photons, which can drive currents in antennas.';
+  if(e < 0.1) return 'Enough to make whole molecules rotate. In a microwave oven this is what heats the water.';
+  if(e < 1.65) return 'Enough to make molecules vibrate, which you feel as warmth.';
+  if(e < 3.3) return 'Enough to move an electron inside a molecule. This is how vision and photosynthesis start.';
+  if(e < 10) return 'Enough to break many chemical bonds (a carbon–carbon bond is about 3.6 eV). This is how ultraviolet burns skin and damages DNA.';
+  if(e < 1e3) return 'Enough to knock an electron out of an atom (hydrogen needs 13.6 eV). This is ionising radiation.';
+  if(e < 1e5) return 'Knocks out even the inner electrons of atoms. It passes through soft tissue but is stopped by bone and metal.';
+  if(e < 1.022e6) return 'Passes through a body and can reach inside atoms. Its energy is of the same order as the mass of an electron (511 keV).';
+  return 'More than twice the electron’s mass energy (1.022 MeV), so it can turn into an electron and a positron. Higher still, it can disturb the nucleus itself.';
+}
+
+// ---------- atmosphere (a schematic of the main windows) ----------
+const ATM = [[8,0],[1.6,0],[1.2,0.8],[-2,0.95],[-2.4,0.6],[-2.7,0.15],[-3,0.1],[-3.5,0.02],[-4.2,0],[-4.5,0.05],[-4.9,0.45],[-5.0,0.65],[-5.15,0.45],[-5.2,0.1],[-5.5,0.25],[-5.7,0.55],[-5.85,0.8],[-6.0,0.9],[-6.2,0.95],[-6.4,0.85],[-6.5,0.5],[-6.52,0.15],[-6.55,0],[-15,0]];
+function atm(u){ for(let i=0;i<ATM.length-1;i++){ const a = ATM[i], b = ATM[i+1]; if(u <= a[0] && u >= b[0]){ const t = (u-a[0])/(b[0]-a[0] || 1); return a[1]+(b[1]-a[1])*t; } } return 0; }
+
+// ---------- state ----------
+const S = {wave:true, land:true, atm:true, bb:false};
+const V = {hi:U_MAX, lo:U_MIN, tHi:U_MAX, tLo:U_MIN};   // the visible slice of the bar
+let CUR = log10(550e-9);
+let BBT = 5772;
+const canvas = $('c'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, dirty = true, NOTEXT = false, CARD = false;
+const FONT = '"Space Mono", ui-monospace, Menlo, Consolas, monospace';
+
+function wide(){ return W >= 900; }
+function layout(){
+  const info = document.body.classList.contains('hasinfo');
+  const dock = $('dock'), dh = dock ? dock.offsetHeight : 60;
+  const L = {};
+  L.l = CARD ? 0 : wide() ? 324 : 12;
+  L.r = CARD ? W : (wide() && info) ? W-346 : W-14;
+  L.w = Math.max(100, L.r-L.l);
+  const bottom = H - (dh + 58) - (wide() ? 0 : 36);
+  let y = bottom;
+  L.atmH = S.atm ? 22 : 0; if(S.atm){ y -= L.atmH; L.yAtm = y; y -= 4; }
+  y -= 12; L.yCap = y;                        // caption row
+  y -= 16; L.yFL = y;                         // frequency labels
+  L.barH = CARD ? 170 : H < 560 ? 34 : 44; y -= L.barH; L.yBar = y;
+  y -= 16; L.yLL = y;                         // wavelength labels
+  y -= 14; L.yBN = y;                         // names of very narrow bands
+  L.curveH = S.bb ? (H < 600 ? 44 : 66) : 0; if(S.bb){ y -= L.curveH; L.yCurve = y; y -= 4; }
+  L.rows = S.land ? 3 : 0; L.rowH = 15; if(S.land){ y -= L.rows*L.rowH + 8; L.yFlags = y; }
+  L.waveTop = CARD ? 20 : wide() ? 104 : 132; L.waveBot = y - 10;
+  L.stackTop = y;
+  return L;
+}
+let LY = null;
+const xOf = (u, L) => L.l + (V.hi-u)/(V.hi-V.lo)*L.w;
+const uOf = (x, L) => V.hi - (x-L.l)/L.w*(V.hi-V.lo);
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+  const d = $('dock'); if(d && d.offsetHeight) document.documentElement.style.setProperty('--dockh', d.offsetHeight+'px');
+  dirty = true;
+}
+addEventListener('resize', resize);
+
+// ---------- drawing ----------
+function tickStep(L){
+  const span = V.hi-V.lo, pxPerDec = L.w/span;
+  const need = 64; let s = 1; while(s*pxPerDec < need) s++; return s;
+}
+function lenLabel(u){ return si(Math.pow(10,u),'m',1).replace(/^1 /,'1 '); }
+function freqLabel(lf){ return si(Math.pow(10,lf),'Hz',1); }
+function bandColor(b, u){
+  if(b.id === 'vis'){ const c = nmRGB(Math.pow(10,u)*1e9); if(c) return c; }
+  return b.col;
+}
+function draw(now){
+  const L = LY = layout();
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+  const t = now/1000;
+  const u = CUR, band = bandOf(u), cx = xOf(u, L);
+
+  // faint grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 1;
+  const st = tickStep(L);
+  for(let k = Math.ceil(V.lo); k <= V.hi; k++){ const x = xOf(k, L); if(x < L.l-1 || x > L.r+1) continue; ctx.beginPath(); ctx.moveTo(x, L.stackTop); ctx.lineTo(x, L.yFL); ctx.stroke(); }
+
+  // ----- the wave -----
+  if(S.wave) drawWave(L, t, u, band);
+
+  // ----- bar -----
+  const bx0 = L.l, bx1 = L.r;
+  ctx.save(); ctx.beginPath(); ctx.rect(bx0, L.yBar, bx1-bx0, L.barH); ctx.clip();
+  for(let x = bx0; x <= bx1; x++){
+    const uu = uOf(x+0.5, L), b = bandOf(uu), c = bandColor(b, uu);
+    const k = 0.55 + 0.45*Math.sin(((uu-b.lo)/(b.hi-b.lo))*Math.PI*0.9+0.2)*0.4;
+    ctx.fillStyle = 'rgb('+Math.round(c[0]*k)+','+Math.round(c[1]*k)+','+Math.round(c[2]*k)+')';
+    ctx.fillRect(x, L.yBar, 1.2, L.barH);
+  }
+  // band separators
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 2;
+  for(const b of BANDS){ const x = xOf(b.hi, L); if(x > bx0 && x < bx1){ ctx.beginPath(); ctx.moveTo(x, L.yBar); ctx.lineTo(x, L.yBar+L.barH); ctx.stroke(); } }
+  ctx.restore();
+  ctx.strokeStyle = '#2b1518'; ctx.lineWidth = 1; ctx.strokeRect(bx0+0.5, L.yBar+0.5, bx1-bx0-1, L.barH-1);
+
+  if(!NOTEXT){
+    // band names: the longest name that fits; very narrow bands get a label in the row above the numbers
+    ctx.font = '700 10px '+FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    const SHORT = {radio:'RADIO', micro:'MICRO', ir:'IR', vis:'VIS', uv:'UV', xray:'X-RAY', gamma:'GAMMA'};
+    for(const b of BANDS){
+      const xa = clamp(xOf(b.hi,L), bx0, bx1), xb = clamp(xOf(b.lo,L), bx0, bx1), wpx = xb-xa; if(wpx < 2) continue;
+      const cand = [b.name, SHORT[b.id]]; let label = null;
+      for(const c of cand){ if(ctx.measureText(c).width+10 < wpx){ label = c; break; } }
+      if(label){ ctx.fillStyle = b.id==='xray' ? '#0a1020' : b.id==='vis' ? '#0b0b0b' : '#050608'; ctx.fillText(label, (xa+xb)/2, L.yBar+L.barH/2+1); }
+      else { const mx = clamp((xa+xb)/2, bx0+26, bx1-26); ctx.fillStyle = 'rgb('+b.col.join(',')+')'; ctx.fillText(SHORT[b.id]==='VIS' ? 'VISIBLE' : SHORT[b.id], mx, L.yBN+6);
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo((xa+xb)/2+0.5, L.yBN+12); ctx.lineTo((xa+xb)/2+0.5, L.yBar); ctx.stroke(); }
+    }
+    // numbers rows: decades, plus 2, 3, 5 ... when zoomed in
+    ctx.font = '10px '+FONT; ctx.textBaseline = 'alphabetic';
+    const span = V.hi-V.lo, pxDec = L.w/span;
+    const mant = pxDec > 600 ? [1,2,3,4,5,6,7,8,9] : pxDec > 260 ? [1,2,3,5] : pxDec > 130 ? [1,2,5] : [1];
+    const ticks = (kind) => {
+      const out = [];
+      const f0 = Math.floor(kind==='l' ? V.lo : log10(C)-V.hi)-1, f1 = Math.ceil(kind==='l' ? V.hi : log10(C)-V.lo)+1;
+      for(let k = f0; k <= f1; k++) for(const m of (pxDec > 130 ? mant : [1])){
+        const v = m*Math.pow(10,k), uu = kind==='l' ? log10(v) : log10(C/v);
+        const x = xOf(uu, L); if(x < L.l-2 || x > L.r+2) continue;
+        out.push({x, v, major: m===1 && (k % st === 0 || pxDec > 130), dec: m===1});
+      }
+      return out.sort((p,q)=>p.x-q.x);
+    };
+    for(const kind of ['l','f']){
+      const y0 = kind==='l' ? L.yBar : L.yBar+L.barH, dir = kind==='l' ? -1 : 1, yT = kind==='l' ? L.yLL+11 : L.yFL+11;
+      let lastLab = -1e9;
+      for(const t of ticks(kind)){
+        const big = t.major || (pxDec > 130 && lastLab < t.x-60);
+        ctx.strokeStyle = big ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.2)';
+        ctx.beginPath(); ctx.moveTo(t.x+0.5, y0); ctx.lineTo(t.x+0.5, y0+dir*(big?6:3)); ctx.stroke();
+        if(big && t.x-lastLab >= 56){ lastLab = t.x; ctx.fillStyle = kind==='l' ? '#c3c8d2' : '#9aa0b0'; ctx.textAlign = 'center'; ctx.fillText(kind==='l' ? si(t.v,'m',2) : si(t.v,'Hz',2), clamp(t.x, L.l+22, L.r-22), yT); }
+      }
+    }
+    ctx.fillStyle = '#7b8091'; ctx.textAlign = 'left'; ctx.font = '9px '+FONT;
+    ctx.fillText('WAVELENGTH', L.l, L.yBN+6); ctx.fillText('FREQUENCY', L.l, L.yCap+10);
+    ctx.textAlign = 'right'; ctx.fillText('LONGER, SLOWER, WEAKER  ←   →  SHORTER, FASTER, STRONGER', L.r, L.yCap+10);
+  }
+
+  // ----- atmosphere strip -----
+  if(S.atm){
+    for(let x = bx0; x <= bx1; x++){ const a = atm(uOf(x+0.5,L)); ctx.fillStyle = 'rgba('+Math.round(40+150*a)+','+Math.round(60+170*a)+','+Math.round(90+165*a)+','+(0.18+0.77*a)+')'; ctx.fillRect(x, L.yAtm, 1.2, L.atmH); }
+    ctx.strokeStyle = '#2b1518'; ctx.strokeRect(bx0+0.5, L.yAtm+0.5, bx1-bx0-1, L.atmH-1);
+    if(!NOTEXT){ ctx.font = '9px '+FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText('BRIGHT = REACHES THE GROUND · DARK = BLOCKED (SCHEMATIC)', L.l+6, L.yAtm+L.atmH/2+1); ctx.textBaseline = 'alphabetic'; }
+  }
+
+  // ----- glow curve -----
+  if(S.bb) drawPlanck(L);
+
+  // ----- landmarks -----
+  HITS.length = 0;
+  if(S.land && !NOTEXT) drawLandmarks(L);
+
+  // ----- marker -----
+  if(cx >= L.l-1 && cx <= L.r+1){
+    ctx.strokeStyle = CARD ? 'rgba(255,255,255,0.0)' : '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, (S.wave ? L.waveTop : L.stackTop)); ctx.lineTo(cx, (S.atm ? L.yAtm+L.atmH : L.yCap)); ctx.stroke();
+    ctx.fillStyle = '#ff2b2b'; ctx.beginPath(); ctx.moveTo(cx-7, L.yBar-1); ctx.lineTo(cx+7, L.yBar-1); ctx.lineTo(cx, L.yBar+8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx-7, L.yBar+L.barH+1); ctx.lineTo(cx+7, L.yBar+L.barH+1); ctx.lineTo(cx, L.yBar+L.barH-8); ctx.closePath(); ctx.fill();
+    if(!NOTEXT){
+      const tag = si(lamOf(u),'m',3)+' · '+si(freqOf(u),'Hz',3);
+      ctx.font = '700 11px '+FONT; const tw = ctx.measureText(tag).width+14; const tx = clamp(cx-tw/2, L.l, L.r-tw), ty = (S.wave ? L.waveTop-2 : L.stackTop-22);
+      ctx.fillStyle = 'rgba(5,6,9,0.92)'; ctx.fillRect(tx, ty, tw, 20); ctx.strokeStyle = '#ff2b2b'; ctx.lineWidth = 1; ctx.strokeRect(tx+0.5, ty+0.5, tw-1, 19);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, tx+tw/2, ty+10.5); ctx.textBaseline = 'alphabetic';
+    }
+  }
+}
+const HITS = [];
+
+function drawWave(L, t, u, band){
+  const top = L.waveTop+34, bot = L.waveBot; if(bot-top < 50) return;
+  const cy = (top+bot)/2, A = Math.min((bot-top)*0.3, CARD ? 150 : 90);
+  const P = clamp(60*Math.pow(10,(u+6.26)*0.1), 5, 1100)*(CARD ? 2.2 : 1);       // drawn wavelength in pixels (squeezed scale)
+  const col = bandColor(band, u), rgb = 'rgb('+col.join(',')+')';
+  const speed = 150, ph = (t*speed) % P;
+  const x0 = L.l, x1 = L.r;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, top-10, x1-x0, bot-top+20); ctx.clip();
+  // axis
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, cy+0.5); ctx.lineTo(x1, cy+0.5); ctx.stroke();
+  // magnetic field: drawn leaning, as if coming out of the screen
+  const kx = Math.min(A*0.5, P*0.11), ky = A*0.3;
+  ctx.strokeStyle = 'rgba(120,170,255,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for(let x = x0-20, i = 0; x <= x1+20; x += 2, i++){ const s = Math.sin(TWO_PI*(x-x0-ph)/P); const px = x + s*kx, py = cy + s*ky; if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+  ctx.stroke();
+  // sticks for the electric field
+  ctx.strokeStyle = rgb; ctx.globalAlpha = 0.22; ctx.lineWidth = 1;
+  const step = Math.max(6, Math.min(14, P/12));
+  ctx.beginPath(); for(let x = x0; x <= x1; x += step){ const s = Math.sin(TWO_PI*(x-x0-ph)/P); ctx.moveTo(x, cy); ctx.lineTo(x, cy - s*A); } ctx.stroke(); ctx.globalAlpha = 1;
+  // electric field
+  ctx.strokeStyle = rgb; ctx.lineWidth = 3; ctx.shadowColor = rgb; ctx.shadowBlur = 10; ctx.beginPath();
+  for(let x = x0, i = 0; x <= x1; x += 1.5, i++){ const y = cy - Math.sin(TWO_PI*(x-x0-ph)/P)*A; if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+  ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.restore();
+  if(!NOTEXT){
+    ctx.font = '9px '+FONT; ctx.textAlign = 'left'; ctx.fillStyle = '#7b8091'; ctx.fillText('THE WAVE · SHAPE IS RIGHT, SIZE IS SQUEEZED ON A LOG SCALE', L.l+2, top-8);
+    ctx.fillStyle = 'rgb('+col.join(',')+')'; ctx.fillText('ELECTRIC FIELD', L.l+2, bot+4);
+    ctx.fillStyle = 'rgba(120,170,255,0.9)'; ctx.fillText('MAGNETIC FIELD (AT RIGHT ANGLES)', L.l+110, bot+4);
+    if(P < (x1-x0)*0.8){ // one wavelength bracket
+      const a = x0+20, b = x0+20+P, yy = cy + A + 14;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a, yy-4); ctx.lineTo(a, yy+4); ctx.moveTo(b, yy-4); ctx.lineTo(b, yy+4); ctx.moveTo(a, yy); ctx.lineTo(b, yy); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = '10px '+FONT; ctx.fillText('ONE WAVELENGTH = '+si(lamOf(u),'m',3), a, yy+14);
+    }
+  }
+}
+
+function planck(l, T){ // relative B_lambda, normalised to its peak
+  const lp = WIEN/T;
+  const f = x => { const e = 1.438777e-2/(x*T); return e > 700 ? 0 : Math.pow(x,-5)/(Math.exp(e)-1); };
+  return f(l)/f(lp);
+}
+function drawPlanck(L){
+  const y1 = L.yCurve+L.curveH, h = L.curveH-4;
+  ctx.save(); ctx.beginPath(); ctx.rect(L.l, L.yCurve-2, L.w, L.curveH+2); ctx.clip();
+  const g = ctx.createLinearGradient(0, L.yCurve, 0, y1); g.addColorStop(0,'rgba(255,150,60,0.55)'); g.addColorStop(1,'rgba(255,120,40,0.05)');
+  ctx.fillStyle = g; ctx.strokeStyle = '#ffb060'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(L.l, y1);
+  for(let x = L.l; x <= L.r; x += 2){ const v = planck(lamOf(uOf(x,L)), BBT); ctx.lineTo(x, y1 - v*h); }
+  ctx.lineTo(L.r, y1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); for(let x = L.l, i = 0; x <= L.r; x += 2, i++){ const v = planck(lamOf(uOf(x,L)), BBT); if(i===0) ctx.moveTo(x, y1 - v*h); else ctx.lineTo(x, y1 - v*h); } ctx.stroke();
+  ctx.restore();
+  const px = xOf(log10(WIEN/BBT), L);
+  if(px > L.l && px < L.r){ ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, y1-h, 3.5, 0, TWO_PI); ctx.fill();
+    if(!NOTEXT){ ctx.font = '10px '+FONT; ctx.fillStyle = '#ffd9a8'; const tx = 'A '+num(BBT,4)+' K OBJECT GLOWS BRIGHTEST AT '+si(WIEN/BBT,'m',3), flip = px + 8 + ctx.measureText(tx).width > L.r; ctx.textAlign = flip ? 'right' : 'left'; ctx.fillText(tx, px + (flip ? -8 : 8), y1-h+4); } }
+  else if(!NOTEXT){ ctx.font = '10px '+FONT; ctx.fillStyle = '#ffd9a8'; ctx.textAlign = 'left'; ctx.fillText('A '+num(BBT,4)+' K OBJECT: BRIGHTEST AT '+si(WIEN/BBT,'m',3)+(px < L.l ? ' (OFF TO THE RIGHT)' : ' (OFF TO THE LEFT)'), L.l+6, L.yCurve+12); }
+}
+
+function drawLandmarks(L){
+  const span = V.hi-V.lo, maxPri = span > 14 ? 1 : span > 7 ? 2 : 3;
+  ctx.font = '9px '+FONT; ctx.textBaseline = 'middle';
+  const rowEnd = [-1e9,-1e9,-1e9];
+  const list = LM.filter(m=>m.pri <= maxPri).map(m=>({m, x:xOf(m.u,L)})).filter(o=>o.x > L.l+2 && o.x < L.r-2).sort((a,b)=>a.x-b.x);
+  for(const o of list){
+    const w = ctx.measureText(o.m.n).width+10, x = o.x;
+    let row = -1; for(let r = 0; r < L.rows; r++){ if(rowEnd[r] < x-2){ row = r; break; } }
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+    const yb = L.yBar;
+    ctx.beginPath(); ctx.moveTo(x+0.5, yb); ctx.lineTo(x+0.5, (row >= 0 ? L.yFlags + row*L.rowH + L.rowH/2 : yb-6)); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, yb+3); ctx.lineTo(x+3.5, yb); ctx.lineTo(x, yb-3); ctx.lineTo(x-3.5, yb); ctx.closePath(); ctx.fill();
+    HITS.push({x, y:yb, r:7, m:o.m, w:0});
+    if(row < 0) continue;
+    let fx = x+4; const fy = L.yFlags+row*L.rowH; if(fx+w > L.r) fx = L.r-w;
+    rowEnd[row] = fx+w;
+    const near = Math.abs(o.m.u-CUR) < 0.04;
+    ctx.fillStyle = near ? '#ff2b2b' : 'rgba(10,12,18,0.9)'; ctx.fillRect(fx, fy+1, w, L.rowH-2); ctx.strokeStyle = near ? '#ff2b2b' : '#3a2024'; ctx.strokeRect(fx+0.5, fy+1.5, w-1, L.rowH-3);
+    ctx.fillStyle = '#e8ebf0'; ctx.textAlign = 'left'; ctx.fillText(o.m.n, fx+5, fy+L.rowH/2+1);
+    HITS.push({x:fx+w/2, y:fy+L.rowH/2, rx:w/2, ry:L.rowH/2, m:o.m});
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ---------- info panel ----------
+function row(a,b){ return '<div class="r"><span>'+a+'</span><span>'+b+'</span></div>'; }
+let lastInfo = '';
+function updateInfo(force){
+  const u = CUR, key = Math.round(u*400)+'|'+Math.round(BBT)+(force?Math.random():'');
+  if(key === lastInfo) return; lastInfo = key;
+  const b = bandOf(u), l = lamOf(u), f = freqOf(u), e = enOf(u), T = WIEN/l;
+  let near = null, nd = 0.12; for(const m of LM){ const d = Math.abs(m.u-u); if(d < nd){ nd = d; near = m; } }
+  const col = bandColor(b, u), ionis = e >= 10;
+  const sw = b.id==='vis' ? '<span class="sw" style="background:rgb('+col.join(',')+')"></span>' : '';
+  let h = '<div class="tag">'+esc(b.range.toUpperCase())+'</div><h2>'+b.name+'</h2><div style="margin:4px 0 2px"><span class="chip">'+esc(subBand(u))+'</span>'+(ionis ? '<span class="chip warn">IONISING</span>' : '<span class="chip" style="color:#7b8091;border-color:#2b1518">NON-IONISING</span>')+sw+'</div>';
+  h += '<div class="sec">THIS POINT</div>'+row('WAVELENGTH', si(l,'m',3))+row('FREQUENCY', si(f,'Hz',3))+row('PHOTON ENERGY', si(e,'eV',3))+row('A GLOWING OBJECT PEAKS HERE AT', T < 1e-6 ? '≈ 0 K' : (T < 1e4 ? num(T,3) : num(T,3))+' K');
+  h += '<div class="r"><span>ABOUT THE SIZE OF</span><span>'+esc(sizeText(l))+'</span></div>';
+  if(near) h += '<div class="brief" style="margin-top:8px"><b style="color:#ff2b2b">'+esc(near.n)+'</b><br>'+esc(near.note)+'</div>';
+  h += '<div class="sec">ONE PHOTON HERE</div><div class="brief" style="margin-top:2px">'+esc(photonDoes(e))+'</div>';
+  h += '<div class="sec">THIS BAND</div><div class="brief" style="margin-top:2px">'+esc(b.brief)+'</div>';
+  h += '<div class="sec">WHERE IT COMES FROM</div><ul>'+b.sources.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
+  h += '<div class="sec">WHAT IT IS USED FOR</div><ul>'+b.uses.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>';
+  h += '<div class="sec">HOW WE DETECT IT</div><div class="brief" style="margin-top:2px">'+esc(b.seen)+'</div>';
+  const a = atm(u);
+  h += '<div class="sec">THE ATMOSPHERE</div>'+row('REACHES THE GROUND', a > 0.85 ? 'almost all' : a > 0.5 ? 'much of it' : a > 0.15 ? 'a little' : 'almost none')+'<div class="brief" style="margin-top:4px">'+esc(b.air)+'</div>';
+  h += '<div class="sec">DISCOVERY</div><div class="brief" style="margin-top:2px">'+esc(b.disc)+'</div>';
+  $('infobody').innerHTML = h;
+  $('sub').textContent = b.name+' · '+si(l,'m',3)+' · '+si(f,'Hz',3);
+  $('sub2').textContent = si(e,'eV',3)+' PER PHOTON';
+  syncInputs();
+}
+
+// ---------- the number boxes ----------
+const UL = [['km',1e3],['m',1],['cm',1e-2],['mm',1e-3],['µm',1e-6],['nm',1e-9],['pm',1e-12],['fm',1e-15]];
+const UF = [['Hz',1],['kHz',1e3],['MHz',1e6],['GHz',1e9],['THz',1e12],['PHz',1e15],['EHz',1e18],['ZHz',1e21]];
+const UE = [['feV',1e-15],['peV',1e-12],['neV',1e-9],['µeV',1e-6],['meV',1e-3],['eV',1],['keV',1e3],['MeV',1e6],['GeV',1e9]];
+function fillSel(id, arr){ $(id).innerHTML = arr.map(a=>'<option>'+a[0]+'</option>').join(''); }
+fillSel('u-l', UL); fillSel('u-f', UF); fillSel('u-e', UE);
+const unitVal = (arr, sym) => arr.find(a=>a[0]===sym)[1];
+function bestUnit(arr, x){ let best = null; for(const a of arr){ if(x/a[1] >= 1 && (!best || a[1] > best[1])) best = a; } if(!best){ best = arr[0]; for(const a of arr){ if(a[1] < best[1]) best = a; } } return best; }
+const userUnit = {l:false, f:false, e:false};
+function syncInputs(){
+  const u = CUR;
+  const set = (inp, sel, arr, x, key) => {
+    if(document.activeElement === $(inp)) return;
+    const un = userUnit[key] ? arr.find(a=>a[0]===$(sel).value) : bestUnit(arr, x);
+    if(!userUnit[key]) $(sel).value = un[0];
+    $(inp).value = +(x/un[1]).toPrecision(5);
+  };
+  set('i-l','u-l',UL, lamOf(u),'l'); set('i-f','u-f',UF, freqOf(u),'f'); set('i-e','u-e',UE, enOf(u),'e');
+}
+function fromBox(kind){
+  const v = parseFloat(($('i-'+kind).value||'').replace(',','.'));
+  if(!(v > 0)){ toast('Type a number above zero.'); return; }
+  let uu;
+  if(kind==='l') uu = uFromLam(v*unitVal(UL,$('u-l').value));
+  else if(kind==='f') uu = uFromFreq(v*unitVal(UF,$('u-f').value));
+  else uu = uFromEn(v*unitVal(UE,$('u-e').value));
+  if(uu > U_MAX){ toast('Longer than this bar goes (100,000 km).'); uu = U_MAX; }
+  if(uu < U_MIN){ toast('Shorter than this bar goes (1 fm, a 1.2 GeV photon).'); uu = U_MIN; }
+  setCur(uu, true);
+}
+['l','f','e'].forEach(k=>{
+  $('i-'+k).addEventListener('keydown', e=>{ if(e.key==='Enter'){ userUnit[k] = true; fromBox(k); $('i-'+k).blur(); } e.stopPropagation(); });
+  $('u-'+k).addEventListener('change', ()=>{ userUnit[k] = true; fromBox(k); });
+});
+
+// ---------- control logic ----------
+function toast(m){ const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(()=>t.style.opacity = 0, 2600); }
+function setCur(u, ensureVisible){
+  CUR = clamp(u, U_MIN, U_MAX); dirty = true;
+  if(ensureVisible && (CUR > V.tHi-0.15 || CUR < V.tLo+0.15)){ const sp = V.tHi-V.tLo; V.tHi = Math.min(U_MAX+0.3, CUR+sp/2); V.tLo = V.tHi-sp; if(V.tLo < U_MIN-0.3){ V.tLo = U_MIN-0.3; V.tHi = V.tLo+sp; } }
+  updateInfo();
+}
+function viewTo(lo, hi){ V.tLo = lo; V.tHi = hi; dirty = true; }
+function goBand(id){
+  if(id === 'all'){ viewTo(U_MIN-0.3, U_MAX+0.3); return; }
+  const b = bandById(id), pad = (b.hi-b.lo)*0.12+0.1;
+  viewTo(b.lo-pad, b.hi+pad);
+  setCur(id==='vis' ? log10(550e-9) : (b.lo+b.hi)/2);
+}
+document.querySelectorAll('[data-band]').forEach(el=>el.onclick = ()=>{ goBand(el.dataset.band); if(innerWidth<=900) document.body.classList.remove('showpanel'); });
+(function(){
+  const s = $('lm'); s.innerHTML += LM.map((m,i)=>'<option value="'+i+'">'+esc(m.n)+'</option>').join('');
+  s.onchange = ()=>{ if(s.value==='') return; const m = LM[+s.value]; setCur(m.u, true); const sp = V.tHi-V.tLo; if(sp > 16){ viewTo(m.u-5, m.u+5); } s.value = ''; if(innerWidth<=900) document.body.classList.remove('showpanel'); };
+})();
+function setBB(T){ BBT = clamp(T, 2, 1e8); S.bb = true; $('t-bb').classList.add('on'); $('bbT').value = Math.round((log10(BBT)-log10(2))/(8-log10(2))*1000); $('bbTv').textContent = num(BBT,4)+' K'; dirty = true; updateInfo(); }
+document.querySelectorAll('[data-bb]').forEach(el=>el.onclick = ()=>setBB(parseFloat(el.dataset.bb)));
+$('bbT').oninput = e=>{ setBB(Math.pow(10, log10(2)+(+e.target.value)/1000*(8-log10(2)))); };
+$('bbTv').textContent = num(BBT,4)+' K';
+
+const TOGS = {'t-wave':'wave','t-land':'land','t-atm':'atm','t-bb':'bb'};
+function syncToggles(){ for(const id in TOGS) $(id).classList.toggle('on', S[TOGS[id]]); dirty = true; }
+for(const id in TOGS) $(id).onclick = ()=>{ S[TOGS[id]] = !S[TOGS[id]]; syncToggles(); };
+$('infox').onclick = ()=>{ document.body.classList.remove('hasinfo'); dirty = true; };
+$('b-det').onclick = ()=>{ document.body.classList.toggle('hasinfo'); dirty = true; };
+$('b-hud').onclick = ()=>{ document.body.classList.toggle('nohud'); $('b-hud').textContent = document.body.classList.contains('nohud') ? 'SHOW HUD' : 'HIDE HUD'; dirty = true; };
+$('paneltoggle').onclick = ()=>document.body.classList.toggle('showpanel');
+function resetAll(){ viewTo(U_MIN-0.3, U_MAX+0.3); setCur(log10(550e-9)); BBT = 5772; setBB(5772); S.bb = false; $('t-bb').classList.remove('on'); S.wave = S.land = S.atm = true; syncToggles(); }
+$('b-reset').onclick = resetAll;
+function showBox(id){ ['helpbox','creditsbox'].forEach(x=>$(x).style.display = (x===id && $(x).style.display!=='block') ? 'block' : 'none'); }
+$('b-help').onclick = ()=>showBox('helpbox'); $('b-credits').onclick = ()=>showBox('creditsbox');
+document.querySelectorAll('[data-close]').forEach(el=>el.onclick = ()=>$(el.dataset.close).style.display = 'none');
+$('b-save').onclick = ()=>{
+  draw(performance.now());
+  const c2 = document.createElement('canvas'); c2.width = canvas.width; c2.height = canvas.height; const g = c2.getContext('2d');
+  g.fillStyle = '#030407'; g.fillRect(0,0,c2.width,c2.height); g.drawImage(canvas,0,0);
+  g.setTransform(DPR,0,0,DPR,0,0); g.font = '12px '+FONT; g.fillStyle = 'rgba(255,255,255,.75)'; g.textAlign = 'left'; g.fillText('Electromagnetic Spectrum Explorer · '+bandOf(CUR).name+' · '+si(lamOf(CUR),'m',3)+' · '+si(freqOf(CUR),'Hz',3)+' · '+si(enOf(CUR),'eV',3), 12, H-14);
+  g.textAlign = 'right'; g.fillText('rameshverse.com', W-12, H-14);
+  c2.toBlob(b=>{ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'electromagnetic-spectrum.png'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); });
+};
+
+// ---------- pointer ----------
+const ptrs = new Map(); let mode = null, pinch = null, pan0 = null;
+function evX(e){ return e.clientX; }
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+canvas.addEventListener('pointerdown', e=>{
+  canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  const L = LY;
+  if(ptrs.size === 2){ const [a,b] = [...ptrs.values()]; pinch = {d:Math.abs(a.x-b.x)||1, span:V.tHi-V.tLo, cx:(a.x+b.x)/2, u:uOf((a.x+b.x)/2, L)}; mode = 'pinch'; return; }
+  if(e.clientX < L.l-8 && wide()) return;
+  const onNums = e.clientY > L.yLL-2 && e.clientY < L.yLL+14 || e.clientY > L.yFL-2 && e.clientY < L.yFL+14;
+  if(onNums || e.button === 2 || e.shiftKey){ mode = 'pan'; pan0 = {x:e.clientX, hi:V.tHi}; canvas.classList.add('drag'); return; }
+  // landmark click?
+  const h = hitAt(e.clientX, e.clientY); if(h){ setCur(h.m.u, false); mode = null; return; }
+  mode = 'cur'; setCur(uOf(e.clientX, L), false);
+});
+canvas.addEventListener('pointermove', e=>{
+  const L = LY; if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(mode === 'pinch' && ptrs.size >= 2){ const [a,b] = [...ptrs.values()]; const d = Math.abs(a.x-b.x)||1; const sp = clamp(pinch.span*pinch.d/d, 0.4, U_MAX-U_MIN+0.6); const cxp = (a.x+b.x)/2; const f = (cxp-L.l)/L.w; V.tHi = V.hi = pinch.u + f*sp; V.tLo = V.lo = V.tHi-sp; dirty = true; return; }
+  if(mode === 'cur'){ setCur(uOf(e.clientX, L), false); return; }
+  if(mode === 'pan'){ const du = (e.clientX-pan0.x)/L.w*(V.hi-V.lo); const sp = V.tHi-V.tLo; V.tHi = V.hi = pan0.hi + du; V.tLo = V.lo = V.tHi-sp; limitView(); dirty = true; return; }
+  hover(e);
+});
+function endP(e){ ptrs.delete(e.pointerId); if(ptrs.size < 2 && mode === 'pinch') mode = null; if(ptrs.size === 0){ mode = null; canvas.classList.remove('drag'); } }
+canvas.addEventListener('pointerup', endP); canvas.addEventListener('pointercancel', endP);
+function limitView(){ const sp = V.tHi-V.tLo; if(V.tHi > U_MAX+0.4){ V.tHi = V.hi = U_MAX+0.4; V.tLo = V.lo = V.tHi-sp; } if(V.tLo < U_MIN-0.4){ V.tLo = V.lo = U_MIN-0.4; V.tHi = V.hi = V.tLo+sp; } }
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault(); const L = LY; const uu = uOf(e.clientX, L), f = (e.clientX-L.l)/L.w;
+  const dy = clamp(e.deltaY*(e.deltaMode===1?33:1), -150, 150);
+  const sp0 = V.tHi-V.tLo, sp = clamp(sp0*Math.exp(dy*0.0015), 0.4, U_MAX-U_MIN+0.6);
+  V.tHi = uu + f*sp; V.tLo = V.tHi-sp; limitView(); dirty = true;
+}, {passive:false});
+function hitAt(x,y){ for(let i = HITS.length-1; i >= 0; i--){ const h = HITS[i]; if(h.rx){ if(Math.abs(x-h.x) <= h.rx && Math.abs(y-h.y) <= h.ry) return h; } else if(Math.hypot(x-h.x, y-h.y) <= h.r+3) return h; } return null; }
+function hover(e){
+  const h = hitAt(e.clientX, e.clientY), tip = $('hover');
+  canvas.classList.toggle('hot', !!h);
+  if(!h){ tip.style.display = 'none'; return; }
+  tip.innerHTML = '<b>'+esc(h.m.n)+'</b><br><span style="color:#9aa0b0">'+si(lamOf(h.m.u),'m',3)+' · '+si(freqOf(h.m.u),'Hz',3)+'</span>'; tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX+14, W-230)+'px'; tip.style.top = (e.clientY-46)+'px';
+}
+canvas.addEventListener('pointerleave', ()=>{ $('hover').style.display = 'none'; });
+
+addEventListener('keydown', e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase(), big = e.shiftKey ? 1 : 0.1;
+  if(k==='arrowleft'){ setCur(CUR+big, true); e.preventDefault(); } else if(k==='arrowright'){ setCur(CUR-big, true); e.preventDefault(); }
+  else if(k==='+' || k==='='){ const c = (V.tHi+V.tLo)/2, sp = Math.max(0.4,(V.tHi-V.tLo)/1.4); viewTo(c-sp/2, c+sp/2); }
+  else if(k==='-'){ const c = (V.tHi+V.tLo)/2, sp = Math.min(U_MAX-U_MIN+0.6,(V.tHi-V.tLo)*1.4); viewTo(c-sp/2, c+sp/2); }
+  else if(k==='0') goBand('all');
+  else if(k>='1' && k<='7') goBand(BANDS[+k-1].id);
+  else if(k==='w'){ S.wave = !S.wave; syncToggles(); } else if(k==='l'){ S.land = !S.land; syncToggles(); } else if(k==='a'){ S.atm = !S.atm; syncToggles(); } else if(k==='b'){ S.bb = !S.bb; syncToggles(); }
+  else if(k==='h') $('b-hud').click(); else if(k==='r') resetAll();
+  else if(k==='escape'){ $('helpbox').style.display = $('creditsbox').style.display = 'none'; }
+});
+
+// ---------- loop ----------
+function tick(now){
+  requestAnimationFrame(tick);
+  const dh = V.tHi-V.hi, dl = V.tLo-V.lo;
+  if(Math.abs(dh) > 1e-4 || Math.abs(dl) > 1e-4){ const k = 0.2; V.hi += dh*k; V.lo += dl*k; dirty = true; } else { V.hi = V.tHi; V.lo = V.tLo; }
+  if(S.wave || dirty){ draw(now); dirty = false; }
+}
+
+// start: info open on wide screens, whole spectrum in view, the Sun's colour at the marker
+resize();
+if(innerWidth >= 900) document.body.classList.add('hasinfo');
+V.hi = V.tHi = U_MAX+0.3; V.lo = V.tLo = U_MIN-0.3;
+setBB(5772); S.bb = false; $('t-bb').classList.remove('on');
+updateInfo(true);
+requestAnimationFrame(tick);
+const ld = $('loading'); ld.style.opacity = 0; setTimeout(()=>ld.remove(), 700);
+window.__em = {S, V, setCur, goBand, setBB, viewTo, draw, get CUR(){ return CUR; }, BANDS, LM, atm, set notext(v){ NOTEXT = v; dirty = true; }, set card(v){ CARD = v; dirty = true; }, resize, updateInfo, nmRGB};
+
+</script>
+</body>
+</html>
