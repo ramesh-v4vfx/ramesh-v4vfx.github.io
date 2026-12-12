@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<!--
+Boids: Flocking Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Watch starlings, fish, bats and sheep flock by three simple rules. Add hawks and sharks, learn the rules, and play sheepdog.">
+
+<title>Boids Flocking Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/boids-flocking">
+<meta property="og:title" content="Boids: how birds and fish flock with no leader">
+<meta property="og:description" content="Three simple rules make a murmuration. Add a hawk and watch.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/boids-flocking">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/boids-flocking.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
+  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* colony pieces */
+  #ctl{background:rgba(14,4,7,.95);}
+  #run{display:flex;gap:6px;} #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #cv{cursor:crosshair;}
+  .rangewrap>span{flex:0 0 84px;white-space:nowrap;} #cv.dragging{cursor:grabbing;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:8px;}
+  .keys{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;}
+  #result{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(700px,calc(100vw - 670px));z-index:56;text-align:center;pointer-events:none;}
+  #result .stats{grid-template-columns:repeat(6,1fr);gap:5px;}
+  #result .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:5px 4px;}
+  #result .stat b{font-size:15px;white-space:nowrap;}
+  #result .stat span{display:block;line-height:1.35;}
+  #status{display:inline-block;margin-top:7px;padding:5px 22px 6px;color:var(--dim);background:rgba(3,4,8,.9);border:2px solid #7a849488;}
+  #status b{display:block;font-size:22px;letter-spacing:6px;line-height:1.3;}
+  #status em{display:block;font-style:normal;font-size:13px;letter-spacing:1px;color:#fff;margin-top:2px;}
+  #status i{display:block;font-style:normal;font-size:10px;color:#c8d1df;margin-bottom:3px;}
+  #status span{display:block;font-size:9.5px;letter-spacing:.6px;color:#c8d1df;}
+  #status.learning{color:#ff2b2b;border-color:#ff2b2b;background:rgba(60,4,4,.92);box-shadow:0 0 22px rgba(255,43,43,.45);}
+  #status.settled{color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.92);box-shadow:0 0 22px rgba(61,255,138,.45);}
+  body.hud-hidden #result{opacity:0;}
+  @media (max-width:1400px){ #result{width:min(700px,calc(100vw - 670px));} #result .stat b{font-size:13px;} }
+  @media (max-width:1180px){ #result .stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:900px){
+    #result{top:40px;width:calc(100vw - 20px);}
+    #result .stats{grid-template-columns:repeat(3,1fr);gap:4px;}
+    #result .stat{padding:3px;}
+    #result .stat span{font-size:7.5px;letter-spacing:.5px;}
+    #status{margin-top:4px;padding:1px 14px 2px;}
+    #status b{font-size:15px;letter-spacing:4px;}
+    #status span,#status i{display:none;}
+    #status em{font-size:9.5px;letter-spacing:.3px;margin:0;}
+    #ctl{max-height:40vh;}
+    @supports (height:100dvh){ #ctl{max-height:40dvh;} }
+  }
+  #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+  .sample{font:inherit;font-size:9px;letter-spacing:1px;color:var(--dim);background:rgba(0,0,0,.4);border:1px solid #ffffff22;padding:4px;cursor:pointer;}
+  .sample canvas{display:block;width:100%;height:46px;margin-bottom:3px;}
+  .sample:hover{color:#fff;border-color:var(--red-dim);}
+  .sample.on{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,43,43,.35);}
+  #views{display:flex;justify-content:center;gap:5px;margin-top:6px;}
+  #views[hidden]{display:none;}
+  #views .btn{pointer-events:auto;background:rgba(3,4,8,.92);white-space:nowrap;}
+  #views .btn.active{color:var(--red);border-color:var(--red);}
+  body.hud-hidden #views .btn{pointer-events:none;}
+  @media (max-width:900px){ #views{margin-top:3px;} #views .btn{padding:3px 8px;} }
+  @media (max-width:900px){ body.comparing #ctl{visibility:hidden;} }
+  .rangewrap.off{opacity:.3;filter:grayscale(1);cursor:not-allowed;}
+  .rangewrap.off input{pointer-events:none;}
+  #toast{top:auto;bottom:118px;}   /* keeps messages off the LEARNING sign */
+  #btn-go{pointer-events:auto;margin-top:7px;padding:9px 34px;font-size:15px;letter-spacing:4px;color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.95);box-shadow:0 0 18px rgba(61,255,138,.4);}
+  #btn-go[hidden]{display:none;}
+  body.hud-hidden #btn-go{pointer-events:none;}
+  @media (max-width:900px){ #btn-go{margin-top:3px;padding:4px 22px;font-size:12px;} }
+  #btn-fresh{order:1;color:#3dff8a;border:1px dashed #3dff8a;background:rgba(3,44,20,.6);}
+  #btn-fresh:hover{background:rgba(6,80,36,.8);color:#fff;}
+  #btn-fresh.on{border-style:solid;background:#3dff8a;color:#03140a;box-shadow:0 0 14px rgba(61,255,138,.45);}
+  /* flocking pieces */
+  #result .stats{grid-template-columns:repeat(5,1fr);}
+  #status{padding:3px 20px 4px;margin-top:6px;}
+  #status b{font-size:19px;letter-spacing:5px;}
+  #status span{max-width:min(560px,82vw);}
+  .gone{display:none !important;}
+  #scenes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;}
+  #scenes .chip{font-size:9px;letter-spacing:0;padding:8px 2px;}
+  #sceneNote{border:1px solid #ffb00066;color:#ffd27a;background:#ffb0000d;padding:7px 8px;margin-top:7px;}
+  #btn-lesson{width:100%;margin-top:8px;padding:9px 4px;font-size:10px;color:#3dff8a;border-color:#3dff8a;}
+  #btn-lesson.on{background:#3dff8a;color:#03140a;}
+  #steps{margin:8px 0 0;padding-left:22px;font-size:9.5px;line-height:1.45;color:#8a8f98;}
+  #steps li{margin-bottom:5px;opacity:.55;} #steps li b{display:block;letter-spacing:1px;}
+  #steps li.on{opacity:1;color:#fff;border-left:2px solid var(--red);padding-left:6px;}
+  @media (max-width:900px){
+    #ctl{max-height:36vh !important;}      /* phones: panel is open from the start, so keep it short */
+    #status b{font-size:14px;letter-spacing:3px;} #result .stat b{font-size:11px;} #result .stat span{font-size:6.5px;letter-spacing:0;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">WAKING THE BIRDS</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+
+<div id="result">
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><span id="l1">BIRDS</span></div>
+    <div class="stat"><b id="s2">0</b><span id="l2">FLOCKS</span></div>
+    <div class="stat"><b id="s3">0</b><span id="l3">IN BIGGEST</span></div>
+    <div class="stat"><b id="s4">0</b><span id="l4">SAME WAY</span></div>
+    <div class="stat"><b id="s5">0</b><span id="l5">CAUGHT</span></div>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Scatter and start again (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+
+    <h4>PICK A SCENE</h4>
+    <div id="scenes"></div>
+    <div class="note" id="sceneNote"></div>
+    <button class="btn" id="btn-lesson" title="Watch the rules switch on one at a time (L)">▶ TEACH ME THE 3 RULES</button>
+    <ol class="gone" id="steps"></ol>
+
+    <h4>YOUR MOUSE OR FINGER</h4>
+    <div class="chips" id="tools"></div>
+    <div class="note" id="toolNote"></div>
+
+    <div id="hunterBox">
+      <h4 id="hunterHead">HAWKS</h4>
+      <div class="chips" id="hunters"></div>
+    </div>
+
+    <h4>LOOK CLOSER</h4>
+    <div class="chips"><button class="chip" id="btn-watch" title="Show what one bird sees (F)">SHOW ONE BIRD'S VIEW</button></div>
+    <div class="keys gone" id="arrowKey"><span><i style="background:#ff4d4d"></i>KEEP APART</span><span><i style="background:#3dff8a"></i>SAME WAY</span><span><i style="background:#4fb6ff"></i>STAY CLOSE</span></div>
+
+    <h4>SLIDERS</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="1" max="10" step="1"><b id="speedV"></b></div>
+    <div class="rangewrap"><span id="nLabel">BIRDS</span><input id="n" type="range" min="20" max="3000" step="20"><b id="nV"></b></div>
+    <div class="rangewrap"><span>TOP SPEED</span><input id="top" type="range" min="10" max="70" step="1"><b id="topV"></b></div>
+    <div class="rangewrap rule"><span>KEEP APART</span><input id="sep" type="range" min="0" max="300" step="5"><b id="sepV"></b></div>
+    <div class="rangewrap rule"><span>SAME WAY</span><input id="ali" type="range" min="0" max="300" step="5"><b id="aliV"></b></div>
+    <div class="rangewrap rule"><span>STAY CLOSE</span><input id="coh" type="range" min="0" max="300" step="5"><b id="cohV"></b></div>
+    <div class="rangewrap rule"><span>SIGHT</span><input id="vision" type="range" min="20" max="140" step="2"><b id="visionV"></b></div>
+    <div class="rangewrap"><span>TRAILS</span><input id="trail" type="range" min="0" max="95" step="5"><b id="trailV"></b></div>
+    <div class="rangewrap"><span>WIND</span><input id="wind" type="range" min="-100" max="100" step="5"><b id="windV"></b></div>
+    <div class="note">Set any rule to 0 and watch what breaks.</div>
+
+    <h4>COLOURS</h4>
+    <div class="chips" id="colours"></div>
+
+    <h4>SAME WAY OVER TIME</h4>
+    <canvas class="chart" id="chart" width="560" height="140"></canvas>
+
+    <h4>WHAT IS THIS?</h4>
+    <div class="note">Craig Reynolds made "boids" in 1986. Each one looks only at its close neighbours and follows three rules: do not crash, fly the same way, stay together. There is no leader and no plan, yet the group turns, splits and joins like a real flock.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THIS MODEL</h3>
+  <p><b>BOIDS</b> Craig W. Reynolds, "Flocks, herds and schools: a distributed behavioral model", 1987.</p>
+  <p><b>SIZE OF THE IDEA</b> A version was used for the bats in the film Batman Returns (1992).</p>
+  <p>Real animals are more complicated. Speeds, sizes and numbers here are chosen to look good, not measured.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+(function () {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => Math.round(n).toLocaleString('en-US');
+const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a);
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
+
+// ------------------------------------------------------------------
+// Scenes. Rules are percentages; top speed is in tenths.
+// ------------------------------------------------------------------
+const SCENES = {
+  starlings: { label: 'STARLINGS', one: 'BIRD', hunter: 'HAWK', look: 'bird', sky: ['#1b1f4a', '#8a4a78', '#f59a5b', '#ffd28a'], ink: [22, 12, 30],
+    n: 1400, top: 38, sep: 130, ali: 120, coh: 90, vision: 56, trail: 20, hunters: 1, depth: 420,
+    note: 'Thousands of starlings twist over their roost at dusk. It is called a murmuration. A hawk finds it hard to pick one bird out of the moving cloud.' },
+  sardines: { label: 'SARDINES', one: 'FISH', hunter: 'SHARK', look: 'fish', sky: ['#1f86b8', '#0b4f7c', '#052a47', '#021220'], ink: [200, 232, 245],
+    n: 1100, top: 30, sep: 130, ali: 170, coh: 130, vision: 60, trail: 0, hunters: 1, depth: 380,
+    note: 'Sardines pack into a tight ball when a hunter arrives. Each fish tries not to be on the outside.' },
+  bats: { label: 'BATS', one: 'BAT', hunter: 'HAWK', look: 'bat', sky: ['#05081c', '#141a3a', '#2a2650', '#3a2e52'], ink: [3, 2, 8],
+    n: 700, top: 42, sep: 160, ali: 110, coh: 50, vision: 54, trail: 25, hunters: 0, depth: 340,
+    note: 'Bats pour out of a cave at night in a long stream to go hunting insects.' },
+  gnats: { label: 'GNATS', one: 'GNAT', hunter: 'HAWK', look: 'gnat', sky: ['#9fc6c0', '#c9d9a8', '#6f8c5a', '#2c4434'], ink: [28, 30, 20],
+    n: 420, top: 26, sep: 90, ali: 10, coh: 70, vision: 90, trail: 40, hunters: 0, depth: 260,
+    note: 'A swarm of gnats hangs over one spot. They like company but do not care which way the others fly.' },
+  sheep: { label: 'SHEEP', one: 'SHEEP', hunter: 'DOG', look: 'sheep', sky: ['#3f7a35', '#4b8a3c', '#4b8a3c', '#3a6e30'], ink: [240, 236, 224],
+    n: 50, top: 24, sep: 150, ali: 80, coh: 160, vision: 90, trail: 0, hunters: 0, depth: 0,
+    note: 'A game: you are the sheepdog. Move behind the sheep and drive all of them into the pen.' },
+  chaos: { label: 'NEON', one: 'BOID', hunter: 'HAWK', look: 'arrow', sky: ['#03060c', '#050a12', '#050a12', '#02040a'], ink: [0, 229, 255],
+    n: 700, top: 34, sep: 130, ali: 100, coh: 90, vision: 60, trail: 60, hunters: 0, depth: 0,
+    note: 'The plain computer version, coloured by the direction each boid is flying.' }
+};
+const LESSON = [
+  ['NO RULES', 6, { sep: 0, ali: 0, coh: 0 }, 'Every bird flies straight and ignores the others. They pass right through each other.'],
+  ['RULE 1 · KEEP APART', 8, { sep: 160, ali: 0, coh: 0 }, 'Too close? Steer away. The red arrow shows this push on the marked bird.'],
+  ['RULE 2 · SAME WAY', 10, { sep: 140, ali: 150, coh: 0 }, 'Turn to match your neighbours. The green arrow points where they are heading.'],
+  ['RULE 3 · STAY CLOSE', 12, { sep: 130, ali: 120, coh: 120 }, 'Drift towards the middle of your neighbours. The blue arrow points to it.'],
+  ['THAT IS A FLOCK', 0, { sep: 130, ali: 120, coh: 120 }, 'Three rules, no leader, no plan. Press the button again to leave the lesson.']
+];
+const TOOLS = [['scare', 'SCARE', 'They flee from the pointer.'], ['food', 'FOOD', 'They fly towards the pointer.'], ['add', 'ADD', 'Tap to add more.'], ['rock', 'ROCK', 'Tap to put a rock in the way. Tap a rock to remove it.']];
+const COLOURS = [['natural', 'NATURAL'], ['dir', 'DIRECTION'], ['crowd', 'CROWD']];
+const FIELDS = ['n', 'top', 'sep', 'ali', 'coh', 'vision', 'trail'];
+
+const S = { scene: 'starlings', speed: 5, wind: 0, tool: 'scare', colour: 'natural', playing: true, done: false, watch: false, lesson: false };
+const scene = () => SCENES[S.scene];
+
+// ------------------------------------------------------------------
+// The flock
+// ------------------------------------------------------------------
+const MAX = 3200, CAP = 24;
+const X = new Float32Array(MAX), Y = new Float32Array(MAX), Z = new Float32Array(MAX), VX = new Float32Array(MAX), VY = new Float32Array(MAX), VZ = new Float32Array(MAX);
+const PH = new Float32Array(MAX), near = new Uint8Array(MAX), penned = new Uint8Array(MAX), next = new Int32Array(MAX), root = new Int32Array(MAX), size = new Int32Array(MAX);
+let N = 0, AW = 800, AH = 500, depth = 0, unit = 1, head = new Int32Array(1), gw = 1, gh = 1, gd = 1, cell = 60;
+let hunters = [], rocks = [], tick = 0, clock = 0, caught = 0, flocks = 0, biggest = 0, order = 0, attack = 0, pennedCount = 0, lessonT = 0, watched = 0, feather = null;
+const pointer = { on: false, x: 0, y: 0 };
+const history_ = [];
+
+// the area left free by the panel and the bars: the flock lives exactly there
+const area = { x: 0, y: 0 };
+function freeArea() {
+  if (hudHidden) return { l: 0, r: W, t: 0, b: H };
+  const wide = W > 900, open = $('ctl').classList.contains('show');
+  const l = wide && open ? 336 : 6, r = W - 6, bar = $('result').offsetTop + $('result').offsetHeight + 6;
+  const t = !wide && open ? $('ctl').offsetTop + $('ctl').offsetHeight + 6 : bar, b = $('dock').offsetTop - 4;
+  return { l, r: Math.max(r, l + 120), t, b: Math.max(b, t + 120) };
+}
+function fitArea() {
+  const F = freeArea(), ow = AW, oh = AH;
+  area.x = F.l; area.y = F.t; AW = F.r - F.l; AH = F.b - F.t;
+  unit = clamp(Math.min(AW, AH) / 620, 0.55, 1.5);
+  depth = S.lesson ? 0 : scene().depth * unit;
+  if (ow !== AW || oh !== AH) for (let i = 0; i < N; i++) { X[i] *= AW / ow; Y[i] *= AH / oh; }
+  if (ow !== AW || oh !== AH) for (const r of rocks) { r.x *= AW / ow; r.y *= AH / oh; }
+}
+const pen = () => ({ x: AW * 0.7, y: AH * 0.28, w: AW * 0.28, h: AH * 0.44 });
+
+function place(i) {
+  const s = scene(), sheep = s.look === 'sheep';
+  X[i] = sheep ? rand(AW * 0.08, AW * 0.55) : rand(AW * 0.12, AW * 0.88);
+  Y[i] = sheep ? rand(AH * 0.1, AH * 0.9) : rand(AH * 0.12, AH * 0.88);
+  Z[i] = depth ? rand(-depth, depth) * 0.4 : 0;
+  const a = rand(0, TAU), v = S.top / 10 * unit * (sheep ? 0.2 : 0.8);
+  VX[i] = Math.cos(a) * v; VY[i] = Math.sin(a) * v; VZ[i] = depth ? rand(-1, 1) : 0;
+  PH[i] = rand(0, TAU); penned[i] = 0; near[i] = 0;
+}
+function setCount(n) {
+  n = Math.min(MAX, n);
+  while (N < n) place(N++);
+  N = n; if (watched >= N) watched = 0;
+}
+function makeHunters(k) {
+  hunters = [];
+  for (let i = 0; i < k; i++) hunters.push({ x: i % 2 ? AW * 0.96 : AW * 0.04, y: rand(AH * 0.1, AH * 0.9), z: 0, vx: i % 2 ? -3 : 3, vy: 0, vz: 0, t: 0, rest: 2.5 + i * 1.5, target: 0 });
+  S.hunters = k;
+}
+function restart() {
+  fitArea(); N = 0; setCount(S.n); makeHunters(S.lesson ? 0 : S.hunters);
+  S.done = false; S.playing = true; caught = 0; clock = 0; lessonT = 0; pennedCount = 0; feather = null; history_.length = 0; watched = 0; held.word = '';
+  wipe();
+}
+
+// ---------- one step ----------
+const OFF = [0, -1, 1];
+function buildGrid() {
+  cell = Math.max(24, S.vision * unit);
+  gw = Math.max(1, Math.ceil(AW / cell)); gh = Math.max(1, Math.ceil(AH / cell)); gd = depth ? Math.max(1, Math.ceil(depth * 2 / cell)) : 1;
+  if (head.length < gw * gh * gd) head = new Int32Array(gw * gh * gd);
+  head.fill(-1, 0, gw * gh * gd);
+  for (let i = 0; i < N; i++) {
+    const c = (clamp((Z[i] + depth) / cell | 0, 0, gd - 1) * gh + clamp(Y[i] / cell | 0, 0, gh - 1)) * gw + clamp(X[i] / cell | 0, 0, gw - 1);
+    next[i] = head[c]; head[c] = i;
+  }
+}
+const find = a => { while (root[a] !== a) { root[a] = root[root[a]]; a = root[a]; } return a; };
+function step() {
+  const s = scene(), sheep = s.look === 'sheep', top = S.top / 10 * unit, vis = S.vision * unit, vis2 = vis * vis, sepR = vis * (sheep ? 0.55 : 0.4), sepR2 = sepR * sepR;
+  const sep = S.sep / 100, ali = S.ali / 100, coh = S.coh / 100, wind = S.wind / 100 * 0.07 * unit;
+  const wrap = S.lesson || S.scene === 'chaos', bats = S.scene === 'bats', gnats = S.scene === 'gnats', counting = tick % 12 === 0;
+  tick++; clock += 1 / 60;
+  buildGrid();
+  if (counting) for (let i = 0; i < N; i++) root[i] = i;
+  // a point each scene gathers around, drifting slowly
+  const homeX = AW * (0.5 + 0.2 * Math.sin(clock * 0.19)), homeY = AH * (gnats ? 0.5 : 0.46 + 0.16 * Math.sin(clock * 0.31 + 1));
+  const margin = Math.min(AW, AH) * 0.14, fence = pen();
+  let sumX = 0, sumY = 0, sumZ = 0, frights = 0;
+  for (let i = 0; i < N; i++) {
+    const x = X[i], y = Y[i], z = Z[i];
+    let vx = VX[i], vy = VY[i], vz = VZ[i], count = 0, ax = 0, ay = 0, az = 0, cx = 0, cy = 0, cz = 0, px = 0, py = 0, pz = 0;
+    const gx = clamp(x / cell | 0, 0, gw - 1), gy = clamp(y / cell | 0, 0, gh - 1), gz = clamp((z + depth) / cell | 0, 0, gd - 1);
+    search: for (const dz of OFF) { const zz = gz + dz; if (zz < 0 || zz >= gd) continue;
+      for (const dy of OFF) { const yy = gy + dy; if (yy < 0 || yy >= gh) continue;
+        for (const dx of OFF) { const xx = gx + dx; if (xx < 0 || xx >= gw) continue;
+          for (let j = head[(zz * gh + yy) * gw + xx]; j >= 0; j = next[j]) {
+            if (j === i) continue;
+            const ex = X[j] - x, ey = Y[j] - y, ez = Z[j] - z, d2 = ex * ex + ey * ey + ez * ez;
+            if (d2 > vis2 || d2 === 0) continue;
+            ax += VX[j]; ay += VY[j]; az += VZ[j]; cx += ex; cy += ey; cz += ez;
+            if (d2 < sepR2) { const d = Math.sqrt(d2), w = (1 - d / sepR) / d; px -= ex * w; py -= ey * w; pz -= ez * w; }
+            if (counting) { const a = find(i), b = find(j); if (a !== b) root[a] = b; }
+            if (++count >= CAP) break search;
+          }
+        }
+      }
+    }
+    near[i] = count;
+    const k = sheep ? 0.18 : 0.36;
+    vx += px * k * sep * unit; vy += py * k * sep * unit; vz += pz * k * sep * unit;
+    if (count) {
+      const a = (sheep ? 0.03 : 0.06) * ali, c = (sheep ? 0.0012 : 0.0035) * coh;
+      vx += (ax / count - vx) * a + cx / count * c; vy += (ay / count - vy) * a + cy / count * c; vz += (az / count - vz) * a + cz / count * c;
+    }
+    let boost = 1;
+    // the pointer works on what you can see, so compare positions on screen
+    if (pointer.on && !S.lesson && !penned[i]) {
+      const p = depth ? 900 / (900 - z) : 1, ex = AW / 2 + (x - AW / 2) * p - pointer.x, ey = AH / 2 + (y - AH / 2) * p - pointer.y, d = Math.hypot(ex, ey);
+      if (S.tool === 'scare' || sheep) { const R = (sheep ? 140 : 130) * unit; if (d < R && d > 1) { const f = (1 - d / R) * (sheep ? 0.45 : 1.1) * unit; vx += ex / d * f; vy += ey / d * f; boost = sheep ? 1 : 1.4; } }
+      else if (S.tool === 'food' && d < 360 * unit && d > 1) { const f = (1 - d / (360 * unit)) * 0.28 * unit; vx -= ex / d * f; vy -= ey / d * f; }
+    }
+    for (const h of hunters) {
+      const ex = x - h.x, ey = y - h.y, ez = z - h.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez), R = 125 * unit;
+      if (d < R && d > 0.5) { const f = (1 - d / R) * 1.25 * unit; vx += ex / d * f; vy += ey / d * f; vz += ez / d * f; boost = 1.55; frights++; }
+    }
+    for (const r of rocks) {
+      const ex = x - r.x, ey = y - r.y, d = Math.hypot(ex, ey) || 1, R = r.r + 34 * unit;
+      if (d < R) { const f = (1 - (d - r.r) / (R - r.r)) * 0.7 * unit; vx += ex / d * f; vy += ey / d * f; if (d < r.r) { X[i] = r.x + ex / d * r.r; Y[i] = r.y + ey / d * r.r; } }
+    }
+    vx += wind;
+    if (sheep) {
+      vx = vx * 0.93 + rand(-0.05, 0.05); vy = vy * 0.93 + rand(-0.05, 0.05);
+    } else {
+      vx += rand(-0.07, 0.07) * unit; vy += rand(-0.07, 0.07) * unit; if (depth) vz += rand(-0.07, 0.07) * unit;
+      if (bats) { vx += 0.05 * unit; vy += (AH * (0.62 - 0.3 * clamp(x / AW, 0, 1)) - y) * 0.0005; }
+      else if (gnats) { vx += (homeX - x) * 0.0009; vy += (homeY - y) * 0.0009; }
+      else if (s.look !== 'arrow' && !S.lesson) { vx += (homeX - x) * 0.00012; vy += (homeY - y) * 0.00018; }
+    }
+    if (!wrap && !sheep) {                                    // turn back before the edge
+      const t = 0.22 * unit;
+      if (!bats) { if (x < margin) vx += t * (1 - x / margin); else if (x > AW - margin) vx -= t * (1 - (AW - x) / margin); }
+      if (y < margin) vy += t * (1 - y / margin); else if (y > AH - margin) vy -= t * (1 - (AH - y) / margin);
+    }
+    if (sheep && !penned[i]) {                                 // stay off the hedges, or the dog can never get behind them
+      const m = 45 * unit;
+      if (x < m) vx += 0.14 * (1 - x / m); else if (x > AW - m) vx -= 0.14 * (1 - (AW - x) / m);
+      if (y < m) vy += 0.14 * (1 - y / m); else if (y > AH - m) vy -= 0.14 * (1 - (AH - y) / m);
+    }
+    if (depth) { const edge = depth * 0.6; if (z > edge) vz -= (z - edge) * 0.002; else if (z < -edge) vz -= (z + edge) * 0.002; }
+    const v = Math.sqrt(vx * vx + vy * vy + vz * vz), max = top * boost, min = sheep ? 0 : top * 0.55;
+    if (v > max) { const m = max / v; vx *= m; vy *= m; vz *= m; } else if (v < min && v > 0) { const m = min / v; vx *= m; vy *= m; vz *= m; }
+    VX[i] = vx; VY[i] = vy; VZ[i] = vz;
+  }
+  let inPen = 0;
+  for (let i = 0; i < N; i++) {
+    let x = X[i] + VX[i], y = Y[i] + VY[i];
+    if (wrap) { x = (x + AW) % AW; y = (y + AH) % AH; }
+    else if (bats && x > AW + 8) { x = -8; y = AH * rand(0.56, 0.72); Z[i] = rand(-0.2, 0.2) * depth; }
+    else { if (!bats) x = clamp(x, 2, AW - 2); y = clamp(y, 2, AH - 2); }
+    if (sheep) {
+      if (penned[i]) { x = clamp(x, fence.x + 6, fence.x + fence.w - 6); y = clamp(y, fence.y + 6, fence.y + fence.h - 6); }
+      else if (x > fence.x && x < fence.x + fence.w && y > fence.y && y < fence.y + fence.h) {
+        if (X[i] <= fence.x) penned[i] = 1;                  // the gate is the left side
+        else { x = X[i]; y = Y[i]; VX[i] *= -0.5; VY[i] *= -0.5; }
+      }
+      if (penned[i]) inPen++;
+    }
+    X[i] = x; Y[i] = y; Z[i] = depth ? clamp(Z[i] + VZ[i], -depth, depth) : 0;
+    PH[i] += 0.18 + Math.hypot(VX[i], VY[i]) / unit * 0.05;
+    const sp = Math.hypot(VX[i], VY[i], VZ[i]) || 1; sumX += VX[i] / sp; sumY += VY[i] / sp; sumZ += VZ[i] / sp;
+  }
+  pennedCount = inPen; if (sheep && N && inPen === N) S.done = true;
+  order = N ? Math.hypot(sumX, sumY, sumZ) / N : 0;
+  attack = frights > Math.max(6, N * 0.015) ? 1.2 : Math.max(0, attack - 1 / 60);
+  if (counting) {
+    size.fill(0, 0, N); for (let i = 0; i < N; i++) size[find(i)]++;
+    flocks = 0; biggest = 0;
+    for (let i = 0; i < N; i++) if (size[i]) { if (size[i] >= Math.min(5, N / 4)) flocks++; if (size[i] > biggest) biggest = size[i]; }
+    history_.push(order); if (history_.length > 280) history_.shift();
+  }
+  for (const h of hunters) hunt(h);
+  if (feather && (feather.t -= 1 / 60) <= 0) feather = null;
+}
+// a hawk or shark: chase one animal, rest after catching it
+function hunt(h) {
+  if (!N) return;
+  const top = S.top / 10 * unit * 1.85;
+  h.rest = Math.max(0, h.rest - 1 / 60); h.t -= 1 / 60;
+  if (h.t <= 0 || h.target >= N) { h.t = rand(2, 4.5); h.target = Math.random() * N | 0; }
+  const i = h.target;
+  let ex = X[i] - h.x, ey = Y[i] - h.y, ez = Z[i] - h.z;
+  const d = Math.hypot(ex, ey, ez) || 1;
+  if (h.rest > 0) { ex = -ex; ey = -ey; ez = -ez; }
+  else { h.vx *= 0.96; h.vy *= 0.96; h.vz *= 0.96; }          // so it turns tightly instead of circling
+  h.vx += ex / d * 0.3 * unit; h.vy += ey / d * 0.3 * unit; h.vz += ez / d * 0.22 * unit;
+  const m = AW * 0.04;
+  if (h.x < m) h.vx += 0.3; if (h.x > AW - m) h.vx -= 0.3; if (h.y < m) h.vy += 0.3; if (h.y > AH - m) h.vy -= 0.3;
+  const v = Math.hypot(h.vx, h.vy, h.vz), max = h.rest > 0 ? top * 0.6 : top;
+  if (v > max) { h.vx *= max / v; h.vy *= max / v; h.vz *= max / v; }
+  h.x += h.vx; h.y += h.vy; h.z = depth ? clamp(h.z + h.vz, -depth, depth) : 0;
+  if (h.rest > 0) return;
+  for (let j = 0; j < N; j++) {
+    if (Math.abs(X[j] - h.x) < 11 * unit && Math.abs(Y[j] - h.y) < 11 * unit && Math.abs(Z[j] - h.z) < 18 * unit) {
+      feather = { x: h.x, y: h.y, z: h.z, t: 1 };
+      const l = --N;
+      X[j] = X[l]; Y[j] = Y[l]; Z[j] = Z[l]; VX[j] = VX[l]; VY[j] = VY[l]; VZ[j] = VZ[l]; PH[j] = PH[l]; near[j] = near[l];
+      if (watched >= N) watched = 0;
+      caught++; h.rest = 5; return;
+    }
+  }
+}
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+const cam = { z: 1, x: 0, y: 0 };
+let goal = null;
+const bg = document.createElement('canvas');
+let bgKey = '';
+function paintBg() {
+  const key = S.scene + W + 'x' + H + (S.lesson ? 'L' : '') + area.x + ',' + area.y + ',' + AW + ',' + AH;
+  if (key === bgKey) return false;
+  bgKey = key; bg.width = cv.width; bg.height = cv.height;
+  const c = bg.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = S.lesson ? SCENES.chaos : scene(), g = c.createLinearGradient(0, 0, 0, H);
+  s.sky.forEach((col, i) => g.addColorStop(i / (s.sky.length - 1), col));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const hill = (base, amp, colour, freq) => { c.fillStyle = colour; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W + 10; x += 10) c.lineTo(x, base - amp * (Math.sin(x * freq) * 0.6 + Math.sin(x * freq * 2.7 + 2) * 0.4)); c.lineTo(W, H); c.fill(); };
+  const low = area.y + AH;
+  if (S.lesson) return true;
+  if (S.scene === 'starlings') {
+    const sun = c.createRadialGradient(area.x + AW * 0.72, low - 30, 4, area.x + AW * 0.72, low - 30, AH * 0.55);
+    sun.addColorStop(0, 'rgba(255,236,180,.95)'); sun.addColorStop(0.08, 'rgba(255,200,120,.6)'); sun.addColorStop(1, 'rgba(255,160,90,0)');
+    c.fillStyle = sun; c.fillRect(0, 0, W, H);
+    hill(low - 14, 16, '#3a2038', 0.011); hill(low + 6, 20, '#190d1c', 0.017);
+  } else if (S.scene === 'sardines') {
+    for (let i = 0; i < 9; i++) { const x = area.x + AW * (i + 0.3) / 9; c.fillStyle = 'rgba(190,235,255,.05)'; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 40, 0); c.lineTo(x - 90, H); c.lineTo(x - 190, H); c.fill(); }
+    hill(low + 4, 16, '#0a1c22', 0.019);
+  } else if (S.scene === 'bats') {
+    for (let i = 0; i < 140; i++) { c.fillStyle = 'rgba(255,255,255,' + rand(0.15, 0.7) + ')'; c.fillRect(rand(0, W), rand(0, H * 0.7), 1.3, 1.3); }
+    c.fillStyle = '#f4efd8'; c.beginPath(); c.arc(area.x + AW * 0.78, area.y + AH * 0.2, Math.min(AW, AH) * 0.07, 0, TAU); c.fill();
+    hill(low - 6, 18, '#0b0914', 0.012);
+    c.fillStyle = '#0b0914'; c.beginPath(); c.ellipse(area.x, area.y + AH * 0.72, AW * 0.13, AH * 0.3, 0, 0, TAU); c.fill();
+    c.fillStyle = '#000'; c.beginPath(); c.ellipse(area.x + AW * 0.03, area.y + AH * 0.66, AW * 0.05, AH * 0.09, 0, 0, TAU); c.fill();
+  } else if (S.scene === 'gnats') {
+    hill(area.y + AH * 0.72, 22, '#54724a', 0.009);
+    c.fillStyle = '#6d99a0'; c.beginPath(); c.ellipse(area.x + AW * 0.5, area.y + AH * 0.88, AW * 0.34, AH * 0.09, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#2f4a26'; c.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = area.x + AW * (i < 30 ? rand(0.12, 0.26) : rand(0.74, 0.88)), y = area.y + AH * rand(0.86, 0.94); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + rand(-6, 6), y - 22, x + rand(-12, 12), y - rand(28, 52)); c.stroke(); }
+  } else if (S.scene === 'sheep') {
+    for (let i = 0; i < 2600; i++) { c.strokeStyle = Math.random() < 0.5 ? 'rgba(20,60,10,.35)' : 'rgba(180,220,120,.22)'; const x = rand(0, W), y = rand(0, H); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-2, 2), y - rand(2, 6)); c.stroke(); }
+  }
+  return true;
+}
+function wipe() { bgKey = ''; }
+
+const toScreen = () => {
+  const k = cam.z, ox = area.x + AW / 2 - (AW / 2 + cam.x) * k, oy = area.y + AH / 2 - (AH / 2 + cam.y) * k;
+  return { k, ox, oy };
+};
+const toWorld = (px, py) => { const v = toScreen(); return [(px - v.ox) / v.k, (py - v.oy) / v.k]; };
+function zoomAt(px, py, f) {
+  const g = goal || cam, z = clamp(g.z * f, 0.7, 6), mx = px - (area.x + AW / 2), my = py - (area.y + AH / 2);
+  goal = { z, x: z <= 1 ? 0 : g.x + mx / g.z - mx / z, y: z <= 1 ? 0 : g.y + my / g.z - my / z };
+}
+
+const HUES = 12, LAYERS = 3;
+// one animal as a shape; c is the context, (x,y) the middle, (dx,dy) its heading
+function shape(c, look, x, y, dx, dy, s, phase) {
+  const px = -dy, py = dx;
+  const pt = (f, side, first) => { const a = x + (dx * f + px * side) * s, b = y + (dy * f + py * side) * s; first ? c.moveTo(a, b) : c.lineTo(a, b); };
+  if (look === 'bird' || look === 'bat') {
+    const flap = Math.sin(phase), span = look === 'bat' ? 7.5 : 6.5, w = span * (0.35 + 0.65 * Math.abs(flap));
+    pt(5, 0, 1); pt(1, 1.2); pt(-0.5 - flap, w); pt(-1.6, 1.6); pt(look === 'bat' ? -3.5 : -5, 0.9); pt(look === 'bat' ? -2.6 : -5, -0.9); pt(-1.6, -1.6); pt(-0.5 - flap, -w); pt(1, -1.2);
+  } else if (look === 'fish') {
+    const wag = Math.sin(phase) * 1.6;
+    pt(6, 0, 1); pt(2.5, 2.1); pt(-2.5, 1.3); pt(-4.5, 0.3 + wag * 0.4); pt(-7.5, 2.4 + wag); pt(-6.4, wag); pt(-7.5, -2.4 + wag); pt(-4.5, -0.3 + wag * 0.4); pt(-2.5, -1.3); pt(2.5, -2.1);
+  } else { pt(7, 0, 1); pt(-4, 3.2); pt(-2, 0); pt(-4, -3.2); }
+  c.closePath();
+}
+function drawSheep(c, i) {
+  const a = Math.atan2(VY[i], VX[i]), s = unit * 1.15;
+  c.save(); c.translate(X[i], Y[i]); c.rotate(a);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(1, 4 * s, 11 * s, 8 * s, 0, 0, TAU); c.fill();
+  c.fillStyle = penned[i] ? '#d9ffd0' : '#f2eee2';
+  for (const [u, v, r] of [[-4, -3, 5.5], [-4, 3, 5.5], [2, -3, 5.5], [2, 3, 5.5], [-1, 0, 7]]) { c.beginPath(); c.arc(u * s, v * s, r * s, 0, TAU); c.fill(); }
+  c.fillStyle = '#2a2420'; c.beginPath(); c.ellipse(10 * s, 0, 4.2 * s, 3.2 * s, 0, 0, TAU); c.fill();
+  c.restore();
+}
+// small rameshverse.com just above the navigation help line; drawn on the canvas so it stays in saved images and with the HUD hidden
+function watermark(clean) {
+  const want = 0.65, keep = clean ? 0 : S.trail / 100;      // trails stack frames up, so paint fainter to look the same
+  const alpha = want * (1 - keep) / (1 - want * keep);
+  let r = $('hint').getBoundingClientRect(); if (!r.height) r = $('dock').getBoundingClientRect();   // phones have no help line
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = 'bold 11px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.shadowColor = 'rgba(0,0,0,' + alpha + ')'; ctx.shadowBlur = 4;
+  ctx.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+  ctx.fillText('rameshverse.com', innerWidth / 2, r.top - 3);
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.textBaseline = 'alphabetic';
+}
+function draw() {
+  const s = scene(), look = S.lesson ? 'arrow' : s.look, fresh = paintBg(), v = toScreen(), sheep = look === 'sheep';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = fresh || !S.playing || S.done ? 1 : 1 - S.trail / 100;
+  ctx.drawImage(bg, 0, 0); ctx.globalAlpha = 1;
+  watermark(fresh || !S.playing || S.done);
+  ctx.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.ox, dpr * v.oy);
+  if (sheep) {
+    const f = pen();
+    ctx.fillStyle = 'rgba(120,85,40,.35)'; ctx.fillRect(f.x, f.y, f.w, f.h);
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + f.w, f.y); ctx.lineTo(f.x + f.w, f.y + f.h); ctx.lineTo(f.x, f.y + f.h); ctx.stroke();
+    ctx.fillStyle = '#c99255'; for (let k = 0; k <= 8; k++) { ctx.fillRect(f.x + f.w * k / 8 - 4, f.y - 8, 8, 16); ctx.fillRect(f.x + f.w * k / 8 - 4, f.y + f.h - 8, 8, 16); ctx.fillRect(f.x + f.w - 4, f.y + f.h * k / 8 - 4, 8, 8); }
+    ctx.font = 'bold ' + Math.round(15 * unit) + 'px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff3d0'; ctx.fillText('PEN · GATE ON THE LEFT', f.x + f.w / 2, f.y - 16);
+    for (let i = 0; i < N; i++) drawSheep(ctx, i);
+  } else {
+    const natural = S.colour === 'natural' && look !== 'arrow', paths = new Map(), base = unit * (look === 'fish' ? 1.25 : look === 'gnat' ? 0.55 : look === 'bat' ? 1.1 : 1);
+    for (let i = 0; i < N; i++) {
+      const p = depth ? 900 / (900 - Z[i]) : 1, x = AW / 2 + (X[i] - AW / 2) * p, y = AH / 2 + (Y[i] - AH / 2) * p, sp = Math.hypot(VX[i], VY[i]) || 1;
+      const layer = depth ? clamp(((Z[i] + depth) / (depth * 2) * LAYERS) | 0, 0, LAYERS - 1) : LAYERS - 1;
+      let hue = 0;
+      if (S.colour === 'crowd') hue = Math.min(HUES - 1, near[i] / 2 | 0);
+      else if (!natural) hue = ((Math.atan2(VY[i], VX[i]) + Math.PI) / TAU * HUES | 0) % HUES;
+      const key = layer * HUES + hue;
+      let path = paths.get(key); if (!path) paths.set(key, path = new Path2D());
+      if (look === 'gnat') { const r = 2.4 * unit * p; path.moveTo(x + r, y); path.arc(x, y, r, 0, TAU); }
+      else shape(path, look, x, y, VX[i] / sp, VY[i] / sp, base * p, PH[i]);
+    }
+    for (const key of [...paths.keys()].sort((a, b) => a - b)) {
+      const layer = key / HUES | 0, hue = key % HUES, alpha = [0.45, 0.7, 0.96][layer];
+      ctx.fillStyle = natural ? 'rgba(' + s.ink.join(',') + ',' + alpha + ')'
+        : S.colour === 'crowd' ? 'hsla(' + (210 - hue * 17) + ',95%,' + (48 + hue * 1.5) + '%,' + alpha + ')'
+        : 'hsla(' + hue * 360 / HUES + ',92%,60%,' + alpha + ')';
+      ctx.fill(paths.get(key));
+    }
+  }
+  for (const h of hunters) {
+    const p = depth ? 900 / (900 - h.z) : 1, x = AW / 2 + (h.x - AW / 2) * p, y = AH / 2 + (h.y - AH / 2) * p, sp = Math.hypot(h.vx, h.vy) || 1;
+    ctx.beginPath(); shape(ctx, look === 'fish' ? 'fish' : 'bird', x, y, h.vx / sp, h.vy / sp, unit * (look === 'fish' ? 6 : 4) * p, clock * 8);
+    ctx.fillStyle = look === 'fish' ? '#6b7f8c' : '#5a2414'; ctx.fill(); ctx.strokeStyle = '#ff5b4d'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = 'bold 11px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff5b4d'; ctx.fillText(s.hunter, x, y - 34 * unit);
+  }
+  for (const r of rocks) { ctx.fillStyle = '#4a4a52'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#9a9aa6'; ctx.lineWidth = 2; ctx.stroke(); }
+  if (feather) { ctx.strokeStyle = 'rgba(255,80,60,' + feather.t + ')'; ctx.lineWidth = 2; const p = depth ? 900 / (900 - feather.z) : 1, x = AW / 2 + (feather.x - AW / 2) * p, y = AH / 2 + (feather.y - AH / 2) * p; ctx.beginPath(); ctx.arc(x, y, (1 - feather.t) * 30 + 6, 0, TAU); ctx.stroke(); }
+  if ((S.watch || S.lesson) && N) drawWatched();
+  if (pointer.on && !S.lesson && S.tool !== 'add' && S.tool !== 'rock') {
+    if (sheep) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(pointer.x, pointer.y, 9 * unit, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pointer.x + 3, pointer.y - 2, 3.5 * unit, 0, TAU); ctx.fill(); ctx.font = 'bold 11px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('DOG', pointer.x, pointer.y - 15 * unit); }
+    ctx.strokeStyle = S.tool === 'scare' || sheep ? 'rgba(255,61,154,.75)' : 'rgba(255,176,0,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(pointer.x, pointer.y, S.tool === 'scare' || sheep ? (sheep ? 140 : 130) * unit : 26, 0, TAU); ctx.stroke();
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+// what one animal sees, and which way each rule is pushing it
+function drawWatched() {
+  const i = watched, p = depth ? 900 / (900 - Z[i]) : 1, x = AW / 2 + (X[i] - AW / 2) * p, y = AH / 2 + (Y[i] - AH / 2) * p, vis = S.vision * unit;
+  let n = 0, ax = 0, ay = 0, cx = 0, cy = 0, px = 0, py = 0;
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)';
+  for (let j = 0; j < N; j++) {
+    const ex = X[j] - X[i], ey = Y[j] - Y[i], d = Math.hypot(ex, ey, Z[j] - Z[i]);
+    if (j === i || d > vis || !d) continue;
+    n++; ax += VX[j]; ay += VY[j]; cx += ex; cy += ey;
+    if (d < vis * 0.4) { px -= ex / d * (1 - d / (vis * 0.4)); py -= ey / d * (1 - d / (vis * 0.4)); }
+    const q = depth ? 900 / (900 - Z[j]) : 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(AW / 2 + (X[j] - AW / 2) * q, AH / 2 + (Y[j] - AH / 2) * q); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.beginPath(); ctx.arc(x, y, vis, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+  const arrow = (dx, dy, colour) => {
+    const len = Math.hypot(dx, dy); if (len < 1e-3) return;
+    const ux = dx / len, uy = dy / len, L = 62 * unit, ex = x + ux * L, ey = y + uy * L;
+    ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex + ux * 9, ey + uy * 9); ctx.lineTo(ex - uy * 6, ey + ux * 6); ctx.lineTo(ex + uy * 6, ey - ux * 6); ctx.fill();
+  };
+  if (n) { if (S.sep) arrow(px, py, '#ff4d4d'); if (S.ali) arrow(ax / n, ay / n, '#3dff8a'); if (S.coh) arrow(cx / n, cy / n, '#4fb6ff'); }
+  const sp = Math.hypot(VX[i], VY[i]) || 1;
+  ctx.beginPath(); shape(ctx, 'arrow', x, y, VX[i] / sp, VY[i] / sp, 2 * unit, 0); ctx.fillStyle = '#ffdf3d'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.font = 'bold 12px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.fillText('SEES ' + n, x, y - vis - 8); ctx.shadowBlur = 0;
+}
+
+// ------------------------------------------------------------------
+// Readouts and the status sign
+// ------------------------------------------------------------------
+const held = { word: '', at: 0, v: null };
+function mood() {
+  const s = scene(), one = s.one, many = one === 'FISH' || one === 'SHEEP' ? one : one + 'S';
+  if (S.lesson) { const i = lessonStep(); return [LESSON[i][0], LESSON[i][3], i === LESSON.length - 1 ? 'settled' : 'learning', true]; }
+  if (S.scene === 'sheep') return S.done ? ['ALL PENNED', 'You did it in ' + Math.round(clock) + ' seconds. Press RESTART to try to beat that.', 'settled', true] : [pennedCount + ' OF ' + N + ' PENNED', 'Get behind them and push gently towards the gate.', 'learning', true];
+  if (attack > 0 && hunters.length) return [s.hunter + ' ATTACK', 'The nearest ' + many.toLowerCase() + ' turn first, and the turn ripples through the group.', 'learning'];
+  if (!S.ali && !S.coh) return ['NO FLOCK', 'With only "keep apart", each one flies alone.', 'learning'];
+  if (S.scene === 'bats') return ['STREAMING OUT', 'Each bat follows the ones close by, so the whole colony forms one long ribbon.', 'settled'];
+  if (S.scene === 'gnats') return ['SWARMING', 'They stay over one spot but fly every which way.', 'settled'];
+  const share = N ? biggest / N : 0;
+  if (share > 0.7 && order > 0.75) return ['ONE FLOCK', 'Nearly all move the same way, and nobody is in charge.', 'settled'];
+  if (share > 0.7) return ['TURNING CLOUD', 'They hold together while different parts head different ways.', 'settled'];
+  if (flocks > 6) return ['MANY SMALL FLOCKS', 'Small groups meet, join and split again.', 'learning'];
+  return ['FLOCKING', 'Each ' + one.toLowerCase() + ' only watches its close neighbours.', 'learning'];
+}
+const lessonStep = () => { let a = 0; for (let i = 0; i < LESSON.length - 1; i++) { a += LESSON[i][1]; if (lessonT < a) return i; } return LESSON.length - 1; };
+function setText(id, t) { if ($(id).textContent !== String(t)) $(id).textContent = t; }
+function updateStats() {
+  const s = scene(), sheep = S.scene === 'sheep';
+  setText('s1', comma(N)); setText('s2', flocks); setText('s3', (N ? Math.round(biggest / N * 100) : 0) + '%'); setText('s4', Math.round(order * 100) + '%');
+  setText('s5', sheep ? pennedCount : caught); setText('l5', sheep ? 'IN PEN' : 'CAUGHT');
+  setText('l1', s.one === 'FISH' || s.one === 'SHEEP' ? s.one : s.one + 'S');
+  const now = performance.now(), m = mood();
+  // hold a message long enough to be read
+  if (m[3] || !held.v || now - held.at > 1500 || !held.word) { if (m[0] !== held.word) held.at = now; held.word = m[0]; held.v = m; }
+  let [word, sub, state] = held.v;
+  if (!S.playing && !S.done) { sub = word + ' · ' + sub; word = 'PAUSED'; state = ''; }
+  const html = '<b>' + word + '</b><span>' + sub + '</span>';
+  if ($('status').dataset.html !== html) { $('status').dataset.html = html; $('status').innerHTML = html; }
+  $('status').className = state;
+  setText('btn-play', S.done ? 'PLAY AGAIN' : S.playing ? 'PAUSE' : 'PLAY');
+  $('btn-play').classList.toggle('active', !S.playing);
+  if (S.lesson) [...$('steps').children].forEach((li, i) => li.classList.toggle('on', i === lessonStep()));
+  setText('nV', comma(N));
+  const c = $('chart'), x = c.getContext('2d');
+  x.clearRect(0, 0, c.width, c.height); x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.moveTo(0, c.height / 2); x.lineTo(c.width, c.height / 2); x.stroke();
+  x.strokeStyle = '#3dff8a'; x.lineWidth = 3; x.beginPath(); history_.forEach((v, i) => x.lineTo(i * 2, c.height - 4 - v * (c.height - 8))); x.stroke();
+}
+function syncUI() {
+  const s = scene();
+  for (const b of $('scenes').children) b.classList.toggle('on', !S.lesson && b.dataset.key === S.scene);
+  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.key === S.tool); if (b.dataset.key === 'scare') b.textContent = S.scene === 'sheep' ? 'DOG' : 'SCARE'; }
+  for (const b of $('colours').children) b.classList.toggle('on', b.dataset.key === S.colour);
+  for (const b of $('hunters').children) b.classList.toggle('on', +b.dataset.key === S.hunters);
+  $('hunterHead').textContent = s.hunter + 'S';
+  $('hunterBox').classList.toggle('gone', S.scene === 'sheep' || S.lesson);
+  $('sceneNote').textContent = s.note; $('sceneNote').classList.toggle('gone', S.lesson);
+  $('toolNote').textContent = S.scene === 'sheep' ? 'Your pointer is the dog. On a phone, keep your finger down.' : TOOLS.find(t => t[0] === S.tool)[2];
+  for (const id of FIELDS.concat(['speed', 'wind'])) $(id).value = S[id];
+  $('speedV').textContent = (S.speed / 5).toFixed(1) + '×'; $('nV').textContent = comma(N); $('topV').textContent = (S.top / 10).toFixed(1);
+  for (const id of ['sep', 'ali', 'coh']) $(id + 'V').textContent = S[id] + '%';
+  $('visionV').textContent = S.vision; $('trailV').textContent = S.trail + '%';
+  $('windV').textContent = S.wind ? (S.wind < 0 ? '← ' : '→ ') + Math.abs(S.wind) : 'CALM';
+  $('nLabel').textContent = s.one === 'FISH' || s.one === 'SHEEP' ? s.one : s.one + 'S';
+  document.querySelectorAll('.rule input').forEach(i => { i.disabled = S.lesson && i.id !== 'vision'; i.parentNode.classList.toggle('off', S.lesson && i.id !== 'vision'); });
+  $('btn-watch').classList.toggle('on', S.watch || S.lesson);
+  $('arrowKey').classList.toggle('gone', !(S.watch || S.lesson));
+  $('btn-lesson').classList.toggle('on', S.lesson); $('btn-lesson').textContent = S.lesson ? '■ LEAVE THE LESSON' : '▶ TEACH ME THE 3 RULES';
+  $('steps').classList.toggle('gone', !S.lesson);
+  setText('stat', S.lesson ? 'LESSON' : s.label);
+  $('hint').textContent = (S.scene === 'sheep' ? 'MOVE TO HERD' : S.watch || S.lesson ? 'TAP A BIRD TO WATCH IT' : 'MOVE OVER THE SCENE') + ' · SCROLL OR PINCH TO ZOOM · RIGHT-DRAG TO MOVE';
+}
+function setScene(key, keep) {
+  S.scene = key; S.lesson = false;
+  const s = scene();
+  if (!keep) for (const k of FIELDS) S[k] = s[k];
+  S.hunters = s.hunters; S.colour = key === 'chaos' ? 'dir' : 'natural'; S.tool = 'scare'; S.wind = 0; rocks = [];
+  if (innerWidth <= 900 && !keep) S.n = Math.round(S.n * (key === 'sheep' ? 0.6 : 0.55) / 20) * 20;
+  cam.z = 1; cam.x = cam.y = 0; goal = null;
+  restart(); syncUI();
+}
+function toggleLesson() {
+  if (S.lesson) { setScene(S.back || 'starlings'); return; }
+  S.back = S.scene; S.lesson = true; S.scene = 'chaos'; S.n = innerWidth > 900 ? 220 : 120; S.top = 20; S.vision = 80; S.trail = 0; S.wind = 0; S.colour = 'natural'; S.speed = 5; rocks = []; hunters = []; S.hunters = 0;
+  Object.assign(S, LESSON[0][2]); cam.z = 1; cam.x = cam.y = 0; goal = null;
+  restart(); syncUI();
+}
+function togglePlay() { if (S.done) restart(); else S.playing = !S.playing; updateStats(); }
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); layout(); }
+function toggleHud() { hudHidden = document.body.classList.toggle('hud-hidden'); fitArea(); if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); }
+function share() {
+  const q = new URLSearchParams({ s: S.lesson ? S.back : S.scene });
+  if (!S.lesson) for (const k of FIELDS.concat(['speed', 'wind', 'hunters', 'colour'])) q.set(k, k === 'n' ? N : S[k]);
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!SCENES[q.get('s')]) return false;
+  setScene(q.get('s'));
+  for (const k of FIELDS.concat(['speed', 'wind'])) {
+    const v = parseInt(q.get(k), 10); if (Number.isFinite(v)) S[k] = clamp(v, +$(k).min, +$(k).max);
+  }
+  const hawks = parseInt(q.get('hunters'), 10); if (Number.isFinite(hawks) && S.scene !== 'sheep') S.hunters = clamp(hawks, 0, 3);
+  if (COLOURS.some(c => c[0] === q.get('colour'))) S.colour = q.get('colour');
+  restart(); syncUI(); return true;
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'boids-' + S.scene + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('IMAGE SAVED'); });
+}
+
+// ------------------------------------------------------------------
+// Tour, pointer, controls
+// ------------------------------------------------------------------
+const TOUR = [
+  ['NO LEADER', 'Every animal here follows the same three rules and watches only its close neighbours. The flock appears by itself.'],
+  ['PICK A SCENE', 'Starlings, sardines, bats, gnats, sheep or plain neon boids. The box under the buttons tells you what you are seeing.'],
+  ['LEARN THE RULES', 'TEACH ME THE 3 RULES switches them on one at a time, with arrows on one bird.'],
+  ['INTERFERE', 'Scare them, feed them, add more, drop rocks, or send in hawks and sharks.'],
+  ['KEEP IT', 'SAVE IMAGE keeps a picture, SHARE copies a link to your settings, and HIDE HUD gives a clean screen.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i; $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour; $('tour-prev').onclick = () => openTour(i - 1); $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1); $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+const ptrs = new Map();
+let pinch = 0, pan = null;
+const point = e => { const p = toWorld(e.clientX, e.clientY); pointer.x = p[0]; pointer.y = p[1]; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); goal = null;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); pointer.on = false; return; }
+  if (e.button > 0) { pan = { x: e.clientX, y: e.clientY }; return; }
+  point(e); pointer.on = true;
+  if (S.watch || S.lesson) {
+    let best = 60 * 60, pick = -1;
+    for (let i = 0; i < N; i++) { const p = depth ? 900 / (900 - Z[i]) : 1, d = (AW / 2 + (X[i] - AW / 2) * p - pointer.x) ** 2 + (AH / 2 + (Y[i] - AH / 2) * p - pointer.y) ** 2; if (d < best) { best = d; pick = i; } }
+    if (pick >= 0) watched = pick;
+    return;
+  }
+  if (S.scene === 'sheep') return;
+  if (S.tool === 'add') {
+    for (let k = 0; k < 20 && N < MAX; k++) { const i = N++; place(i); X[i] = pointer.x + rand(-18, 18); Y[i] = pointer.y + rand(-18, 18); Z[i] = 0; }
+    S.n = N; syncUI();
+  } else if (S.tool === 'rock') {
+    const hit = rocks.findIndex(r => Math.hypot(r.x - pointer.x, r.y - pointer.y) < r.r + 6);
+    if (hit >= 0) rocks.splice(hit, 1); else if (rocks.length < 14) rocks.push({ x: pointer.x, y: pointer.y, r: rand(22, 36) * unit });
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (pan) { cam.x -= (e.clientX - pan.x) / cam.z; cam.y -= (e.clientY - pan.y) / cam.z; pan = { x: e.clientX, y: e.clientY }; return; }
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch); pinch = d; return; }
+  point(e); pointer.on = true;
+});
+function endPointer(e) { ptrs.delete(e.pointerId); pan = null; if (e.pointerType !== 'mouse') pointer.on = false; }
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', () => { pointer.on = false; });
+cv.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaY * (e.deltaMode === 1 ? 30 : 1); zoomAt(e.clientX, e.clientY, Math.exp(-clamp(dy, -240, 240) * 0.0018)); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+function buildUI() {
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  const chips = (id, list, fn) => { for (const [key, label] of list) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.key = key; b.textContent = label; b.addEventListener('click', () => fn(key)); $(id).appendChild(b); } };
+  chips('scenes', Object.keys(SCENES).map(k => [k, SCENES[k].label]), k => setScene(k));
+  chips('tools', TOOLS, k => { S.tool = k; syncUI(); });
+  chips('colours', COLOURS, k => { S.colour = k; syncUI(); wipe(); });
+  chips('hunters', [[0, 'NONE'], [1, '1'], [2, '2'], [3, '3']], k => { makeHunters(k); syncUI(); });
+  $('steps').innerHTML = LESSON.map(s => '<li><b>' + s[0] + '</b>' + s[3] + '</li>').join('');
+  for (const id of FIELDS.concat(['speed', 'wind'])) $(id).addEventListener('input', e => { S[id] = +e.target.value; if (id === 'n') setCount(S.n); syncUI(); });
+  click('btn-play', togglePlay); click('btn-restart', () => { restart(); if (S.lesson) Object.assign(S, LESSON[0][2]); syncUI(); });
+  click('btn-reset', () => { S.speed = 5; S.watch = false; setScene(S.lesson ? S.back : S.scene); });
+  click('btn-lesson', toggleLesson);
+  click('btn-watch', () => { if (S.lesson) return; S.watch = !S.watch; watched = Math.random() * N | 0; syncUI(); });
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  const centre = () => [area.x + AW / 2, area.y + AH / 2];
+  click('btn-zin', () => zoomAt(...centre(), 1.4)); click('btn-zout', () => zoomAt(...centre(), 1 / 1.4));
+  click('btn-home', () => { goal = { z: 1, x: 0, y: 0 }; });
+  click('btn-save', saveImage); click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour(); else if (e.key === 'ArrowRight') $('tour-next').click(); else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase(), names = Object.keys(SCENES);
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') { if ($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if (hudHidden) toggleHud(); else if ($('ctl').classList.contains('show')) setCtl(false); }
+    else if (k >= '1' && k <= '6') setScene(names[+k - 1]);
+    else if (k === 't') $('btn-restart').click(); else if (k === 'x') $('btn-reset').click();
+    else if (k === 'l') toggleLesson(); else if (k === 'f') $('btn-watch').click();
+    else if (k === 'c') $('btn-ctl').click(); else if (k === 'h') toggleHud(); else if (k === 'r') $('btn-home').click();
+    else if (k === '+' || k === '=') $('btn-zin').click(); else if (k === '-' || k === '_') $('btn-zout').click();
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
+
+// ------------------------------------------------------------------
+// Layout and the frame loop
+// ------------------------------------------------------------------
+function layout() {
+  $('ctl').style.top = W > 900 ? '' : ($('result').offsetTop + $('result').offsetHeight + 8) + 'px';
+  $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : '';
+  fitArea();
+}
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  wipe(); layout();
+}
+let prev = performance.now(), statsAt = 0, owed = 0, fitAt = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - prev) / 1000, 0, 1 / 15); prev = now;
+  if (now - fitAt > 400) { layout(); fitAt = now; }
+  if (S.playing && !S.done && !document.hidden) {
+    owed = Math.min(owed + dt * 60 * S.speed / 5, 3);
+    while (owed >= 1) {
+      owed--;
+      if (S.lesson) { const was = lessonStep(); lessonT += 1 / 60; const is = lessonStep(); if (is !== was) Object.assign(S, LESSON[is][2]), syncUI(); }
+      step();
+    }
+  }
+  if (goal) {
+    const e = 1 - Math.exp(-10 * dt);
+    cam.z += (goal.z - cam.z) * e; cam.x += (goal.x - cam.x) * e; cam.y += (goal.y - cam.y) * e;
+    if (Math.abs(goal.z - cam.z) < 0.002) { Object.assign(cam, goal); goal = null; }
+    wipe();                                                  // no trails while the view moves
+  }
+  draw();
+  if (now - statsAt > 200) { updateStats(); statsAt = now; }
+}
+
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default, on every screen
+buildUI();
+resize();
+if (!readHash()) setScene('starlings');
+window.addEventListener('resize', resize);
+updateStats();
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
+})();
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>
