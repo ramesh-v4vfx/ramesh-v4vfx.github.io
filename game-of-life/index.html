@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game of Life Simulator | RameshVerse</title>
+<style>
+  :root {
+    --bg: #04070b;
+    --panel: #080e15;
+    --line: rgba(0, 229, 255, 0.28);
+    --cyan: #00e5ff;
+    --amber: #ffb000;
+    --magenta: #ff3d9a;
+    --text: #bfeaf2;
+    --dim: #5f8794;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 13px;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    color: var(--cyan);
+    font-weight: bold;
+    letter-spacing: 0.22em;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  }
+  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    height: calc(100vh - 46px);
+    min-height: 480px;
+  }
+  #stage {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: #020509;
+  }
+  #cv { position: absolute; inset: 0; touch-action: none; }
+  #hint {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    right: 14px;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+
+  aside {
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .block { margin-bottom: 16px; }
+  .block h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+  }
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { flex: 1; color: var(--dim); }
+  button.btn {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    padding: 7px 11px;
+    font: inherit;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+  }
+  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
+  button.btn.on { background: var(--cyan); color: #001418; }
+  button.btn.amber { color: var(--amber); border-color: var(--amber); }
+  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
+  .tools { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tools .btn { flex: 1; padding: 7px 4px; text-align: center; }
+
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  input[type="checkbox"] { accent-color: var(--cyan); }
+  input[type="text"], select {
+    background: #02050a;
+    color: var(--amber);
+    border: 1px solid var(--line);
+    padding: 7px;
+    font: inherit;
+    min-width: 0;
+  }
+  select { flex: 1; color: var(--text); }
+  input[type="text"] { width: 120px; }
+  .sliderline { margin-bottom: 10px; }
+  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); }
+  .sliderline .lab b { color: var(--amber); font-weight: normal; }
+
+  .patterns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pat {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 6px 8px;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .pat:hover { border-color: var(--amber); color: var(--amber); }
+  .pat.on { background: var(--amber); color: #1a1000; border-color: var(--amber); }
+  .pat small { display: block; color: var(--dim); font-size: 10px; }
+  .pat.on small { color: #4a3300; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
+  .stat b { display: block; font-size: 17px; color: var(--cyan); font-weight: normal; }
+  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
+  #spark { width: 100%; height: 56px; border: 1px solid var(--line); display: block; }
+
+  .info { color: var(--dim); line-height: 1.5; }
+  .info b { color: var(--text); font-weight: normal; }
+
+  @media (max-width: 820px) {
+    main { display: block; height: auto; }
+    #stage { height: 62vh; min-height: 360px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">RV·LIFE</span>
+  <span class="subtitle">GAME OF LIFE SIMULATOR &mdash; rameshverse.com</span>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint"></div>
+  </section>
+
+  <aside>
+
+    <div class="block">
+      <h3>SIMULATION</h3>
+      <div class="row">
+        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
+        <button class="btn" id="stepBtn">STEP &#9654;</button>
+        <button class="btn amber" id="clearBtn">CLEAR</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Speed (generations / second)</span><b id="speedV">12</b></div>
+        <input type="range" id="speed" min="1" max="100" step="1" value="20">
+      </div>
+      <div class="row">
+        <button class="btn" id="randBtn">RANDOM SOUP</button>
+        <button class="btn" id="fitBtn">FIT VIEW</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Random soup density</span><b id="densV">25%</b></div>
+        <input type="range" id="dens" min="5" max="60" step="1" value="25">
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>TOOLS</h3>
+      <div class="tools">
+        <button class="btn on" id="toolDraw">DRAW</button>
+        <button class="btn" id="toolErase">ERASE</button>
+        <button class="btn" id="toolPan">PAN</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>PATTERNS &mdash; click one, then click the grid</h3>
+      <div class="patterns" id="patterns"></div>
+      <div class="info" style="margin-top:8px">Press <b>R</b> to rotate the pattern, <b>Esc</b> to cancel.</div>
+    </div>
+
+    <div class="block">
+      <h3>RULES</h3>
+      <div class="row">
+        <select id="rulePreset"></select>
+      </div>
+      <div class="row">
+        <label for="ruleText">Custom (B/S)</label>
+        <input type="text" id="ruleText" value="B3/S23" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="info" id="ruleInfo"></div>
+    </div>
+
+    <div class="block">
+      <h3>OPTIONS</h3>
+      <div class="row">
+        <label for="sizeSel">Grid size</label>
+        <select id="sizeSel">
+          <option value="64">64 &times; 64</option>
+          <option value="128">128 &times; 128</option>
+          <option value="256" selected>256 &times; 256</option>
+          <option value="512">512 &times; 512</option>
+          <option value="1024">1024 &times; 1024</option>
+        </select>
+      </div>
+      <div class="row"><label for="wrapChk">Wrap around edges</label><input type="checkbox" id="wrapChk" checked></div>
+      <div class="row"><label for="ageChk">Colour cells by age</label><input type="checkbox" id="ageChk" checked></div>
+      <div class="row"><label for="gridChk">Show grid lines (zoomed in)</label><input type="checkbox" id="gridChk" checked></div>
+    </div>
+
+    <div class="block">
+      <h3>STATS</h3>
+      <div class="stats">
+        <div class="stat"><b id="stGen">0</b><span>GENERATION</span></div>
+        <div class="stat"><b id="stPop">0</b><span>ALIVE CELLS</span></div>
+        <div class="stat"><b id="stPeak">0</b><span>PEAK ALIVE</span></div>
+        <div class="stat"><b id="stDens">0%</b><span>GRID FILLED</span></div>
+      </div>
+      <canvas id="spark" width="320" height="56"></canvas>
+    </div>
+
+    <div class="block">
+      <h3>THE RULES</h3>
+      <div class="info">
+        Each cell is alive or dead. Every generation, all cells change at once:<br>
+        <b>Alive</b> with 2 or 3 neighbours: stays alive.<br>
+        <b>Alive</b> with fewer than 2 or more than 3: dies.<br>
+        <b>Dead</b> with exactly 3 neighbours: comes alive.<br>
+        Invented by John Conway in 1970.
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // ------------------------------------------------------------------
+  // Helpers and setup
+  // ------------------------------------------------------------------
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  const stage = $('stage');
+  const spark = $('spark');
+  const sctx = spark.getContext('2d');
+
+  const COL = { cyan: '#00e5ff', amber: '#ffb000', magenta: '#ff3d9a', text: '#bfeaf2', dim: '#5f8794' };
+  const FONT = '12px "Courier New", ui-monospace, monospace';
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  // ------------------------------------------------------------------
+  // Pattern library ('O' = alive cell, '.' = dead cell)
+  // ------------------------------------------------------------------
+  const PATTERN_DEFS = [
+    { name: 'Glider', note: 'walks diagonally', rows: [
+      '.O.',
+      '..O',
+      'OOO'] },
+    { name: 'Blinker', note: 'period 2', rows: [
+      'OOO'] },
+    { name: 'Toad', note: 'period 2', rows: [
+      '.OOO',
+      'OOO.'] },
+    { name: 'Beacon', note: 'period 2', rows: [
+      'OO..',
+      'OO..',
+      '..OO',
+      '..OO'] },
+    { name: 'Pulsar', note: 'period 3', rows: [
+      '..OOO...OOO..',
+      '.............',
+      'O....O.O....O',
+      'O....O.O....O',
+      'O....O.O....O',
+      '..OOO...OOO..',
+      '.............',
+      '..OOO...OOO..',
+      'O....O.O....O',
+      'O....O.O....O',
+      'O....O.O....O',
+      '.............',
+      '..OOO...OOO..'] },
+    { name: 'Pentadecathlon', note: 'period 15', rows: [
+      'OOOOOOOOOO'] },
+    { name: 'Spaceship', note: 'lightweight, moves sideways', rows: [
+      '.O..O',
+      'O....',
+      'O...O',
+      'OOOO.'] },
+    { name: 'Glider Gun', note: 'Gosper: fires gliders forever', rows: [
+      '........................O...........',
+      '......................O.O...........',
+      '............OO......OO............OO',
+      '...........O...O....OO............OO',
+      'OO........O.....O...OO..............',
+      'OO........O...O.OO....O.O...........',
+      '..........O.....O.......O...........',
+      '...........O...O....................',
+      '............OO......................'] },
+    { name: 'R-pentomino', note: '5 cells, chaos for 1103 steps', rows: [
+      '.OO',
+      'OO.',
+      '.O.'] },
+    { name: 'Acorn', note: '7 cells, grows for 5206 steps', rows: [
+      '.O.....',
+      '...O...',
+      'OO..OOO'] },
+    { name: 'Diehard', note: 'vanishes after 130 steps', rows: [
+      '......O.',
+      'OO......',
+      '.O...OOO'] },
+    { name: 'Block', note: 'still life', rows: [
+      'OO',
+      'OO'] }
+  ];
+
+  function buildPattern(def) {
+    const cells = [];
+    def.rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] === 'O') cells.push([x, y]);
+    });
+    return normalise(cells);
+  }
+
+  function normalise(cells) {
+    let maxx = 0, maxy = 0;
+    cells.forEach((c) => { if (c[0] > maxx) maxx = c[0]; if (c[1] > maxy) maxy = c[1]; });
+    return { cells: cells, w: maxx + 1, h: maxy + 1 };
+  }
+
+  function rotatePattern(p) {
+    // quarter turn clockwise: (x, y) -> (h - 1 - y, x)
+    return normalise(p.cells.map((c) => [p.h - 1 - c[1], c[0]]));
+  }
+
+  // ------------------------------------------------------------------
+  // Rules
+  // ------------------------------------------------------------------
+  const RULE_PRESETS = [
+    ['Conway’s Life', 'B3/S23'],
+    ['HighLife (has a replicator)', 'B36/S23'],
+    ['Day & Night', 'B3678/S34678'],
+    ['Seeds (explosive)', 'B2/S'],
+    ['Maze (builds mazes)', 'B3/S12345'],
+    ['Replicator', 'B1357/S1357'],
+    ['2x2', 'B36/S125']
+  ];
+
+  // ------------------------------------------------------------------
+  // State
+  // ------------------------------------------------------------------
+  const S = {
+    N: 256,
+    cur: null, nxt: null, age: null, age2: null,
+    xl: null, xr: null,
+    gen: 0, pop: 0, peak: 0,
+    hist: [],
+    playing: true,
+    speed: 20,
+    acc: 0,
+    wrap: true,
+    gridLines: true,
+    byAge: true,
+    birth: new Uint8Array(9),
+    survive: new Uint8Array(9),
+    tool: 'draw',
+    pattern: null,
+    patternName: '',
+    hover: null,
+    view: { x: 0, y: 0, k: 3 },
+    dirty: true
+  };
+
+  // offscreen image, one pixel per cell
+  const off = document.createElement('canvas');
+  const octx = off.getContext('2d');
+  let imgData = null;
+  let img32 = null;
+
+  // age palette: young cells bright, old cells cool
+  const PAL = new Uint32Array(256);
+  const PAL_SOLID = (255 << 24) | (255 << 16) | (229 << 8) | 0;   // cyan, ABGR
+  (function buildPalette() {
+    function hsl(h, s, l) {
+      s /= 100; l /= 100;
+      const k = (n) => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+    }
+    for (let a = 0; a < 256; a++) {
+      let rgb;
+      if (a <= 1) rgb = [255, 255, 255];
+      else {
+        const t = Math.min(1, Math.log(a) / Math.log(120));   // 0..1 over ~120 generations
+        const hue = 45 + t * 245;                              // amber -> cyan -> purple
+        rgb = hsl(hue, 95, 58);
+      }
+      PAL[a] = (255 << 24) | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0];
+    }
+  })();
+
+  let W = 0, H = 0, dpr = 1;
+
+  // ------------------------------------------------------------------
+  // Grid management
+  // ------------------------------------------------------------------
+  function allocate(N) {
+    S.N = N;
+    S.cur = new Uint8Array(N * N);
+    S.nxt = new Uint8Array(N * N);
+    S.age = new Uint8Array(N * N);
+    S.age2 = new Uint8Array(N * N);
+    S.xl = new Int32Array(N);
+    S.xr = new Int32Array(N);
+    for (let x = 0; x < N; x++) {
+      S.xl[x] = x === 0 ? N - 1 : x - 1;
+      S.xr[x] = x === N - 1 ? 0 : x + 1;
+    }
+    off.width = N;
+    off.height = N;
+    imgData = octx.createImageData(N, N);
+    img32 = new Uint32Array(imgData.data.buffer);
+    resetCounters();
+    fitView();
+  }
+
+  function resetCounters() {
+    S.gen = 0;
+    S.pop = 0;
+    S.peak = 0;
+    S.hist = [];
+    S.acc = 0;
+  }
+
+  function recount() {
+    let p = 0;
+    const c = S.cur;
+    for (let i = 0; i < c.length; i++) p += c[i];
+    S.pop = p;
+    if (p > S.peak) S.peak = p;
+  }
+
+  function clearGrid() {
+    S.cur.fill(0);
+    S.age.fill(0);
+    resetCounters();
+    S.dirty = true;
+    updateStats(true);
+    requestDraw();
+  }
+
+  function randomSoup() {
+    const d = Number($('dens').value) / 100;
+    const N = S.N;
+    // fill the central half so the soup has room to grow when edges are dead
+    const lo = S.wrap ? 0 : Math.floor(N * 0.25);
+    const hi = S.wrap ? N : Math.ceil(N * 0.75);
+    S.cur.fill(0);
+    S.age.fill(0);
+    for (let y = lo; y < hi; y++) {
+      for (let x = lo; x < hi; x++) {
+        if (Math.random() < d) { S.cur[y * N + x] = 1; S.age[y * N + x] = 1; }
+      }
+    }
+    resetCounters();
+    recount();
+    S.dirty = true;
+    updateStats(true);
+    requestDraw();
+  }
+
+  // ------------------------------------------------------------------
+  // Rules parsing
+  // ------------------------------------------------------------------
+  function parseRule(str) {
+    const m = /^\s*B([0-8]*)\s*\/\s*S([0-8]*)\s*$/i.exec(str);
+    if (!m) return null;
+    return { b: m[1], s: m[2] };
+  }
+
+  function applyRule(str) {
+    const r = parseRule(str);
+    if (!r) return false;
+    S.birth.fill(0);
+    S.survive.fill(0);
+    for (const ch of r.b) S.birth[Number(ch)] = 1;
+    for (const ch of r.s) S.survive[Number(ch)] = 1;
+    const norm = 'B' + r.b + '/S' + r.s;
+    $('ruleText').value = norm;
+    const idx = RULE_PRESETS.findIndex((p) => p[1] === norm);
+    $('rulePreset').value = idx >= 0 ? String(idx) : 'custom';
+    $('ruleInfo').innerHTML =
+      'A dead cell is born with <b>' + (r.b ? r.b.split('').join(' or ') : 'never') + '</b> neighbours.<br>' +
+      'A live cell survives with <b>' + (r.s ? r.s.split('').join(' or ') : 'never') + '</b> neighbours.';
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // One generation
+  // ------------------------------------------------------------------
+  function step() {
+    const N = S.N, c = S.cur, n = S.nxt, ag = S.age, a2 = S.age2;
+    const xl = S.xl, xr = S.xr, B = S.birth, Sv = S.survive;
+    let pop = 0;
+    for (let y = 0; y < N; y++) {
+      const y0 = y * N;
+      const ym = (y === 0 ? N - 1 : y - 1) * N;
+      const yp = (y === N - 1 ? 0 : y + 1) * N;
+      for (let x = 0; x < N; x++) {
+        const l = xl[x], r = xr[x];
+        const cnt = c[ym + l] + c[ym + x] + c[ym + r] +
+                    c[y0 + l] + c[y0 + r] +
+                    c[yp + l] + c[yp + x] + c[yp + r];
+        const i = y0 + x;
+        const alive = c[i] ? Sv[cnt] : B[cnt];
+        n[i] = alive;
+        if (alive) {
+          pop++;
+          a2[i] = c[i] ? (ag[i] < 255 ? ag[i] + 1 : 255) : 1;
+        } else {
+          a2[i] = 0;
+        }
+      }
+    }
+    if (!S.wrap) {
+      // dead boundary: kill the outer ring of cells
+      for (let i = 0; i < N; i++) {
+        const edge = [i, (N - 1) * N + i, i * N, i * N + N - 1];
+        for (let e = 0; e < 4; e++) {
+          const j = edge[e];
+          if (n[j]) { n[j] = 0; a2[j] = 0; pop--; }
+        }
+      }
+    }
+    S.cur = n; S.nxt = c;
+    S.age = a2; S.age2 = ag;
+    S.gen++;
+    S.pop = pop;
+    if (pop > S.peak) S.peak = pop;
+    S.hist.push(pop);
+    if (S.hist.length > 400) S.hist.shift();
+    S.dirty = true;
+  }
+
+  // ------------------------------------------------------------------
+  // Editing cells
+  // ------------------------------------------------------------------
+  function setCell(x, y, v) {
+    const N = S.N;
+    if (x < 0 || y < 0 || x >= N || y >= N) return;
+    const i = y * N + x;
+    if (S.cur[i] === v) return;
+    S.cur[i] = v;
+    S.age[i] = v ? 1 : 0;
+    S.pop += v ? 1 : -1;
+    if (S.pop > S.peak) S.peak = S.pop;
+    S.dirty = true;
+  }
+
+  function paintLine(x0, y0, x1, y1, v) {
+    // Bresenham, so fast mouse movement leaves no gaps
+    let dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      setCell(x0, y0, v);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+
+  function stamp(cx, cy) {
+    const p = S.pattern;
+    if (!p) return;
+    const N = S.N;
+    const ox = cx - Math.floor(p.w / 2);
+    const oy = cy - Math.floor(p.h / 2);
+    p.cells.forEach((c) => {
+      let x = ox + c[0], y = oy + c[1];
+      if (S.wrap) { x = ((x % N) + N) % N; y = ((y % N) + N) % N; }
+      setCell(x, y, 1);
+    });
+    requestDraw();
+    updateStats(true);
+  }
+
+  // ------------------------------------------------------------------
+  // View
+  // ------------------------------------------------------------------
+  function fitView() {
+    if (W < 10) return;
+    const k = Math.min(W, H) / S.N * 0.94;
+    S.view.k = k;
+    S.view.x = (W - S.N * k) / 2;
+    S.view.y = (H - S.N * k) / 2;
+  }
+
+  function cellAt(px, py) {
+    const v = S.view;
+    return { x: Math.floor((px - v.x) / v.k), y: Math.floor((py - v.y) / v.k) };
+  }
+
+  function zoomAt(mx, my, f) {
+    const v = S.view;
+    const minK = Math.min(W, H) / S.N * 0.3;
+    const nk = clamp(v.k * f, minK, 80);
+    const r = nk / v.k;
+    v.x = mx - (mx - v.x) * r;
+    v.y = my - (my - v.y) * r;
+    v.k = nk;
+    requestDraw();
+  }
+
+  // ------------------------------------------------------------------
+  // Rendering
+  // ------------------------------------------------------------------
+  function renderImage() {
+    const c = S.cur, ag = S.age, n = c.length;
+    if (S.byAge) {
+      for (let i = 0; i < n; i++) img32[i] = c[i] ? PAL[ag[i]] : 0;
+    } else {
+      for (let i = 0; i < n; i++) img32[i] = c[i] ? PAL_SOLID : 0;
+    }
+    octx.putImageData(imgData, 0, 0);
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = FONT;
+    const N = S.N, v = S.view, k = v.k;
+
+    // board background
+    ctx.fillStyle = '#03080d';
+    ctx.fillRect(v.x, v.y, N * k, N * k);
+
+    if (S.dirty) { renderImage(); S.dirty = false; }
+
+    // visible cell range
+    const x0 = Math.max(0, Math.floor(-v.x / k));
+    const y0 = Math.max(0, Math.floor(-v.y / k));
+    const x1 = Math.min(N, Math.ceil((W - v.x) / k));
+    const y1 = Math.min(N, Math.ceil((H - v.y) / k));
+    if (x1 > x0 && y1 > y0) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, x0, y0, x1 - x0, y1 - y0,
+        v.x + x0 * k, v.y + y0 * k, (x1 - x0) * k, (y1 - y0) * k);
+
+      if (S.gridLines && k >= 6) {
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.10)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = x0; x <= x1; x++) {
+          const px = Math.round(v.x + x * k) + 0.5;
+          ctx.moveTo(px, v.y + y0 * k); ctx.lineTo(px, v.y + y1 * k);
+        }
+        for (let y = y0; y <= y1; y++) {
+          const py = Math.round(v.y + y * k) + 0.5;
+          ctx.moveTo(v.x + x0 * k, py); ctx.lineTo(v.x + x1 * k, py);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // board border: cyan when edges wrap, red when edges are dead
+    ctx.strokeStyle = S.wrap ? 'rgba(0, 229, 255, 0.55)' : 'rgba(255, 43, 43, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(v.x, v.y, N * k, N * k);
+
+    // pattern preview under the pointer
+    if (S.pattern && S.hover) {
+      const p = S.pattern;
+      const ox = S.hover.x - Math.floor(p.w / 2);
+      const oy = S.hover.y - Math.floor(p.h / 2);
+      ctx.fillStyle = 'rgba(255, 176, 0, 0.55)';
+      ctx.strokeStyle = COL.amber;
+      p.cells.forEach((c) => {
+        const px = v.x + (ox + c[0]) * k, py = v.y + (oy + c[1]) * k;
+        ctx.fillRect(px, py, Math.max(1, k), Math.max(1, k));
+      });
+      ctx.lineWidth = 1;
+      ctx.strokeRect(v.x + ox * k, v.y + oy * k, p.w * k, p.h * k);
+    }
+
+    // top-left readout
+    const readout = 'GENERATION ' + S.gen.toLocaleString('en-US') +
+      '   |   ALIVE ' + S.pop.toLocaleString('en-US') +
+      (S.playing ? '' : '   |   PAUSED');
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.fillStyle = 'rgba(2, 5, 9, 0.82)';
+    ctx.fillRect(8, 8, ctx.measureText(readout).width + 20, 26);
+    ctx.fillStyle = COL.cyan;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(readout, 18, 26);
+    ctx.font = FONT;
+  }
+
+  // ------------------------------------------------------------------
+  // Main loop
+  // ------------------------------------------------------------------
+  let rafPending = false;
+  let lastT = 0;
+  let lastStatsT = 0;
+
+  function requestDraw() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(frame);
+  }
+
+  function gensPerSecond() {
+    const s = S.speed;
+    return s <= 60 ? s : 60 + (s - 60) * 5;      // slider 61..100 gives 65..260
+  }
+
+  function frame(t) {
+    rafPending = false;
+    const dt = Math.min(0.1, Math.max(0, (t - lastT) / 1000));
+    lastT = t;
+    if (S.playing) {
+      S.acc += dt * gensPerSecond();
+      let steps = Math.floor(S.acc);
+      S.acc -= steps;
+      const start = performance.now();
+      while (steps-- > 0) {
+        step();
+        if (performance.now() - start > 14) { S.acc = 0; break; }   // keep the page responsive
+      }
+    }
+    draw();
+    if (t - lastStatsT > 100) { updateStats(false); lastStatsT = t; }
+    if (S.playing) requestDraw();
+  }
+
+  // ------------------------------------------------------------------
+  // Stats panel
+  // ------------------------------------------------------------------
+  function updateStats(force) {
+    $('stGen').textContent = S.gen.toLocaleString('en-US');
+    $('stPop').textContent = S.pop.toLocaleString('en-US');
+    $('stPeak').textContent = S.peak.toLocaleString('en-US');
+    const pct = S.pop / (S.N * S.N) * 100;
+    $('stDens').textContent = (pct < 10 ? pct.toFixed(1) : Math.round(pct)) + '%';
+    drawSpark();
+  }
+
+  function drawSpark() {
+    const w = spark.clientWidth || 320, h = 56;
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    if (spark.width !== Math.round(w * r)) { spark.width = Math.round(w * r); spark.height = Math.round(h * r); }
+    sctx.setTransform(r, 0, 0, r, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+    const hist = S.hist;
+    if (hist.length < 2) {
+      sctx.fillStyle = COL.dim;
+      sctx.font = '11px "Courier New", monospace';
+      sctx.fillText('population over time', 8, 32);
+      return;
+    }
+    let max = 1;
+    for (let i = 0; i < hist.length; i++) if (hist[i] > max) max = hist[i];
+    sctx.strokeStyle = COL.cyan;
+    sctx.lineWidth = 1.5;
+    sctx.beginPath();
+    for (let i = 0; i < hist.length; i++) {
+      const x = i / (hist.length - 1) * (w - 6) + 3;
+      const y = h - 4 - hist[i] / max * (h - 8);
+      if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+    }
+    sctx.stroke();
+  }
+
+  // ------------------------------------------------------------------
+  // Pointer interaction
+  // ------------------------------------------------------------------
+  const ptrs = new Map();
+  let mode = null;            // 'paint' | 'pan' | 'pinch' | null
+  let paintVal = 1;
+  let lastCell = null;
+  let downPos = null;
+  let moved = false;
+  let pinchDist = 0;
+  let spaceDown = false;
+
+  function localPos(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const p = localPos(e);
+    ptrs.set(e.pointerId, p);
+
+    if (ptrs.size === 2) {
+      const a = Array.from(ptrs.values());
+      pinchDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      mode = 'pinch';
+      return;
+    }
+
+    downPos = { x: p.x, y: p.y };
+    moved = false;
+    const wantsPan = e.button === 1 || e.button === 2 || spaceDown || S.tool === 'pan';
+    if (wantsPan) {
+      mode = 'pan';
+    } else if (S.pattern) {
+      mode = 'stamp';
+    } else {
+      mode = 'paint';
+      paintVal = S.tool === 'erase' ? 0 : 1;
+      const c = cellAt(p.x, p.y);
+      lastCell = c;
+      setCell(c.x, c.y, paintVal);
+      updateStats(false);
+      requestDraw();
+    }
+  });
+
+  cv.addEventListener('pointermove', (e) => {
+    const p = localPos(e);
+    if (e.pointerType === 'mouse') { S.hover = cellAt(p.x, p.y); if (S.pattern) requestDraw(); }
+    if (!ptrs.has(e.pointerId)) return;
+    const prev = ptrs.get(e.pointerId);
+    ptrs.set(e.pointerId, p);
+    if (downPos && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 5) moved = true;
+
+    if (mode === 'pan') {
+      S.view.x += p.x - prev.x;
+      S.view.y += p.y - prev.y;
+      requestDraw();
+    } else if (mode === 'paint') {
+      const c = cellAt(p.x, p.y);
+      if (lastCell) paintLine(lastCell.x, lastCell.y, c.x, c.y, paintVal);
+      lastCell = c;
+      requestDraw();
+    } else if (mode === 'pinch' && ptrs.size === 2) {
+      const a = Array.from(ptrs.values());
+      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (pinchDist > 0) zoomAt((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2, d / pinchDist);
+      pinchDist = d;
+    }
+  });
+
+  function pointerEnd(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = localPos(e);
+    ptrs.delete(e.pointerId);
+    if (mode === 'stamp' && !moved && ptrs.size === 0) {
+      const c = cellAt(p.x, p.y);
+      stamp(c.x, c.y);
+    }
+    if (ptrs.size === 0) { mode = null; lastCell = null; updateStats(false); }
+  }
+  cv.addEventListener('pointerup', pointerEnd);
+  cv.addEventListener('pointercancel', pointerEnd);
+  cv.addEventListener('pointerleave', () => { S.hover = null; if (S.pattern) requestDraw(); });
+
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = localPos(e);
+    zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
+  }, { passive: false });
+
+  // ------------------------------------------------------------------
+  // UI wiring
+  // ------------------------------------------------------------------
+  function setPlaying(on) {
+    S.playing = on;
+    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
+    requestDraw();
+  }
+
+  function setTool(t) {
+    S.tool = t;
+    clearPatternSelection();
+    $('toolDraw').classList.toggle('on', t === 'draw');
+    $('toolErase').classList.toggle('on', t === 'erase');
+    $('toolPan').classList.toggle('on', t === 'pan');
+    updateHint();
+    requestDraw();
+  }
+
+  function clearPatternSelection() {
+    S.pattern = null;
+    S.patternName = '';
+    document.querySelectorAll('.pat').forEach((b) => b.classList.remove('on'));
+    updateHint();
+  }
+
+  function selectPattern(def, btn) {
+    if (S.patternName === def.name) { clearPatternSelection(); requestDraw(); return; }
+    S.pattern = buildPattern(def);
+    S.patternName = def.name;
+    document.querySelectorAll('.pat').forEach((b) => b.classList.toggle('on', b === btn));
+    updateHint();
+    requestDraw();
+  }
+
+  function updateHint() {
+    let t;
+    if (S.pattern) t = 'Click the grid to place "' + S.patternName + '". R rotates it, Esc cancels.';
+    else if (S.tool === 'pan') t = 'Drag to move the view. Scroll or pinch to zoom.';
+    else t = 'Click and drag to ' + (S.tool === 'erase' ? 'erase' : 'draw') +
+      ' cells. Right-drag or hold Space to pan. Scroll to zoom.';
+    $('hint').textContent = t;
+  }
+
+  // patterns list
+  PATTERN_DEFS.forEach((def) => {
+    const b = document.createElement('button');
+    b.className = 'pat';
+    b.innerHTML = def.name + '<small>' + def.note + '</small>';
+    b.addEventListener('click', () => selectPattern(def, b));
+    $('patterns').appendChild(b);
+  });
+
+  // rule presets
+  RULE_PRESETS.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = p[0] + '  ' + p[1];
+    $('rulePreset').appendChild(o);
+  });
+  const custom = document.createElement('option');
+  custom.value = 'custom';
+  custom.textContent = 'Custom';
+  $('rulePreset').appendChild(custom);
+
+  $('rulePreset').addEventListener('change', (e) => {
+    if (e.target.value !== 'custom') applyRule(RULE_PRESETS[Number(e.target.value)][1]);
+  });
+  $('ruleText').addEventListener('change', (e) => {
+    if (!applyRule(e.target.value)) {
+      e.target.style.borderColor = COL.magenta;
+      setTimeout(() => { e.target.style.borderColor = ''; }, 800);
+      applyRule(RULE_PRESETS[0][1]);
+    }
+  });
+
+  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
+  $('stepBtn').addEventListener('click', () => {
+    setPlaying(false);
+    step();
+    updateStats(true);
+    requestDraw();
+  });
+  $('clearBtn').addEventListener('click', clearGrid);
+  $('randBtn').addEventListener('click', randomSoup);
+  $('fitBtn').addEventListener('click', () => { fitView(); requestDraw(); });
+
+  $('speed').addEventListener('input', (e) => {
+    S.speed = Number(e.target.value);
+    $('speedV').textContent = gensPerSecond();
+  });
+  $('dens').addEventListener('input', (e) => { $('densV').textContent = e.target.value + '%'; });
+
+  $('toolDraw').addEventListener('click', () => setTool('draw'));
+  $('toolErase').addEventListener('click', () => setTool('erase'));
+  $('toolPan').addEventListener('click', () => setTool('pan'));
+
+  $('sizeSel').addEventListener('change', (e) => {
+    allocate(Number(e.target.value));
+    S.dirty = true;
+    updateStats(true);
+    requestDraw();
+  });
+  $('wrapChk').addEventListener('change', (e) => { S.wrap = e.target.checked; requestDraw(); });
+  $('ageChk').addEventListener('change', (e) => { S.byAge = e.target.checked; S.dirty = true; requestDraw(); });
+  $('gridChk').addEventListener('change', (e) => { S.gridLines = e.target.checked; requestDraw(); });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' && e.target.type === 'text') return;
+    if (tag === 'SELECT') return;
+    if (e.code === 'Space') { e.preventDefault(); spaceDown = true; if (!e.repeat) setPlaying(!S.playing); }
+    else if (e.key === 's' || e.key === 'S') { $('stepBtn').click(); }
+    else if (e.key === 'c' || e.key === 'C') { clearGrid(); }
+    else if ((e.key === 'r' || e.key === 'R') && S.pattern) { S.pattern = rotatePattern(S.pattern); requestDraw(); }
+    else if (e.key === 'Escape') { clearPatternSelection(); requestDraw(); }
+  });
+  document.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; });
+
+  // ------------------------------------------------------------------
+  // Resize
+  // ------------------------------------------------------------------
+  let firstFit = true;
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width;
+    H = r.height;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    if (firstFit && W > 10) { fitView(); firstFit = false; }
+    requestDraw();
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  // ------------------------------------------------------------------
+  // Start: an R-pentomino in the middle of the grid
+  // ------------------------------------------------------------------
+  applyRule('B3/S23');
+  allocate(256);
+  $('speedV').textContent = gensPerSecond();
+  resize();
+  updateHint();
+  (function seed() {
+    S.pattern = buildPattern(PATTERN_DEFS.find((d) => d.name === 'R-pentomino'));
+    stamp(Math.floor(S.N / 2), Math.floor(S.N / 2));
+    S.pattern = null;
+    S.hist = [S.pop];
+    S.peak = S.pop;
+    updateStats(true);
+  })();
+  setPlaying(true);
+})();
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>

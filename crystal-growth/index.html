@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crystal Growth (Diffusion-Limited Aggregation) Simulator | RameshVerse</title>
+<style>
+  :root {
+    --bg: #04070b;
+    --panel: #080e15;
+    --line: rgba(0, 229, 255, 0.28);
+    --cyan: #00e5ff;
+    --amber: #ffb000;
+    --magenta: #ff3d9a;
+    --text: #bfeaf2;
+    --dim: #5f8794;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 13px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    color: var(--cyan);
+    font-weight: bold;
+    letter-spacing: 0.22em;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  }
+  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    height: calc(100vh - 46px);
+    min-height: 480px;
+  }
+  #stage {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: #020509;
+  }
+  #cv { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+  #hint {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    right: 14px;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+  aside {
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .block { margin-bottom: 16px; }
+  .block h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+  }
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { flex: 1; color: var(--dim); }
+  button.btn {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    padding: 7px 11px;
+    font: inherit;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+  }
+  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
+  button.btn.on { background: var(--cyan); color: #001418; }
+  button.btn.amber { color: var(--amber); border-color: var(--amber); }
+  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
+  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
+  .seg.c2 { grid-template-columns: repeat(2, 1fr); }
+  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
+  .seg .btn { padding: 7px 2px; text-align: center; font-size: 12px; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  select {
+    background: #02050a;
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 7px;
+    font: inherit;
+    flex: 1;
+    min-width: 0;
+  }
+  .sliderline { margin-bottom: 10px; }
+  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
+  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
+  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
+  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
+  #status { border: 1px solid var(--amber); color: var(--amber); padding: 8px; line-height: 1.45; margin-bottom: 8px; min-height: 54px; }
+  .info { color: var(--dim); line-height: 1.5; }
+  .info b { color: var(--text); font-weight: normal; }
+  @media (max-width: 820px) {
+    main { display: block; height: auto; }
+    #stage { height: 62vh; min-height: 360px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">RV·CRYSTAL</span>
+  <span class="subtitle">CRYSTAL GROWTH &mdash; DIFFUSION-LIMITED AGGREGATION &mdash; rameshverse.com</span>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint">Click or drag on the picture to add extra crystal seeds. The crystal will grow around them.</div>
+  </section>
+
+  <aside>
+
+    <div class="block">
+      <h3>START</h3>
+      <div class="seg c2">
+        <button class="btn on" id="modePoint">ONE SEED (SNOWFLAKE)</button>
+        <button class="btn" id="modeLine">GROUND LINE (LIGHTNING)</button>
+      </div>
+      <div class="row">
+        <label for="symSel">Copies in a circle (one seed only)</label>
+        <select id="symSel">
+          <option value="1">None (wild)</option>
+          <option value="2">2</option>
+          <option value="4">4</option>
+          <option value="6" selected>6 (snowflake)</option>
+          <option value="8">8</option>
+          <option value="12">12</option>
+        </select>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Stickiness (low = fat and round)</span><b id="stickV">100%</b></div>
+        <input type="range" id="stick" min="3" max="100" step="1" value="100">
+      </div>
+      <div class="row">
+        <label for="colSel">Colours</label>
+        <select id="colSel">
+          <option value="rainbow" selected>Rainbow by age</option>
+          <option value="ice">Ice (white to blue)</option>
+          <option value="fire">Fire (yellow to red)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>SIMULATION</h3>
+      <div class="row">
+        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
+        <button class="btn amber" id="restartBtn">RESTART</button>
+        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Speed</span><b id="speedV">3</b></div>
+        <input type="range" id="speed" min="1" max="10" step="1" value="3">
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>WHAT IS HAPPENING</h3>
+      <div id="status"></div>
+      <div class="stats">
+        <div class="stat"><b id="stCount">0</b><span>PARTICLES STUCK</span></div>
+        <div class="stat"><b id="stRadius">0</b><span>CRYSTAL SIZE (RADIUS)</span></div>
+        <div class="stat"><b id="stDim">-</b><span>FRACTAL DIMENSION (ROUGH)</span></div>
+        <div class="stat"><b id="stWalk">0</b><span>WANDERERS IN THE AIR</span></div>
+      </div>
+      <div class="info">A flat solid shape has dimension 2, and a thin line has dimension 1. This crystal is in between, usually between 1.5 and 1.7. That in-between number is what "fractal" means.</div>
+    </div>
+
+    <div class="block">
+      <h3>WHAT IS THIS?</h3>
+      <div class="info">
+        A single particle sits in the middle. Then <b>one tiny wandering particle at a time</b> is released far away. It moves randomly, step by step, in any direction.
+        When it touches the crystal, <b>it sticks</b>. Then the next one is released.
+        That is all, but the crystal grows long, branching arms. The tips catch most of the wanderers, and the gaps between arms stay hidden. So thin branches get longer and the gaps never fill.
+        <br><br>
+        This is how real <b>snowflakes, frost, lightning, mineral crystals, and copper in a battery bath</b> grow.
+        The method is called <b>diffusion-limited aggregation</b>.
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  const stage = $('stage');
+  const TAU = Math.PI * 2;
+
+  const N = 512;                         // the crystal lives on a 512 x 512 grid
+  const C = N >> 1;
+  const DEFAULTS = { mode: 'point', sym: 6, stick: 100, color: 'rainbow', speed: 3 };
+  const S = {
+    mode: 'point', sym: 6, stick: 1, color: 'rainbow', speed: 3,
+    playing: true, full: false
+  };
+
+  const grid = new Uint8Array(N * N);
+  const off = document.createElement('canvas');
+  off.width = N; off.height = N;
+  const offctx = off.getContext('2d');
+  const img = offctx.createImageData(N, N);
+  const img32 = new Uint32Array(img.data.buffer);
+  const BG = (255 << 24) | (11 << 16) | (7 << 8) | 4;
+
+  let count = 0, maxR = 0, minY = N;
+  let px = new Int16Array(4096), py = new Int16Array(4096), np = 0;
+  let W = 0, H = 0, dpr = 1, boxX = 0, boxY = 0, boxS = 1;
+
+  // fast random numbers
+  let rs = 2463534242;
+  function rnd() { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; }
+
+  // ------------------------------------------------------------------
+  // Colours
+  // ------------------------------------------------------------------
+  function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
+  function hslPack(h) {
+    const s = 0.9, l = 0.58;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return pack(Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255));
+  }
+  function colorFor(r) {
+    if (S.color === 'rainbow') return hslPack((count / 55) % 360);
+    const t = Math.min(1, r / (N / 2 - 12));
+    if (S.color === 'ice') return pack(Math.round(235 - 235 * t), Math.round(250 - 110 * t), 255);
+    return pack(255, Math.round(240 - 200 * t), Math.round(150 - 150 * t));
+  }
+
+  // ------------------------------------------------------------------
+  // Placing particles
+  // ------------------------------------------------------------------
+  function remember(x, y) {
+    if (np >= px.length) {
+      const a = new Int16Array(px.length * 2); a.set(px); px = a;
+      const b = new Int16Array(py.length * 2); b.set(py); py = b;
+    }
+    px[np] = x; py[np] = y; np++;
+  }
+  function put(x, y) {
+    if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return;
+    const i = y * N + x;
+    if (grid[i]) return;
+    grid[i] = 1;
+    const dx = x - C, dy = y - C;
+    const r = Math.sqrt(dx * dx + dy * dy);
+    img32[i] = colorFor(r);
+    count++;
+    remember(x, y);
+    if (S.mode === 'point') { if (r > maxR) maxR = r; }
+    else if (y < minY) minY = y;
+  }
+  // a particle stuck at (x, y): also place its copies around the circle
+  function stickAt(x, y) {
+    put(x, y);
+    if (S.mode === 'point' && S.sym > 1) {
+      const dx = x - C, dy = y - C;
+      for (let j = 1; j < S.sym; j++) {
+        const a = TAU * j / S.sym, ca = Math.cos(a), sa = Math.sin(a);
+        put(C + Math.round(dx * ca - dy * sa), C + Math.round(dx * sa + dy * ca));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Start over
+  // ------------------------------------------------------------------
+  function restart() {
+    grid.fill(0);
+    img32.fill(BG);
+    count = 0; maxR = 0; minY = N; np = 0;
+    S.full = false;
+    if (S.mode === 'point') {
+      put(C, C);
+    } else {
+      for (let x = 1; x < N - 1; x++) {
+        const i = (N - 2) * N + x;
+        grid[i] = 1;
+        img32[i] = colorFor(0);
+        remember(x, N - 2);
+      }
+      count = N - 2; minY = N - 2;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // The wandering particles
+  // ------------------------------------------------------------------
+  const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+  let walkers = 0;
+
+  function grow(msBudget) {
+    if (S.full) return;
+    const t0 = performance.now();
+    const stick = S.stick;
+    const point = S.mode === 'point';
+    let spawnR = point ? maxR + 10 : 0, killR = 0, spawnY = 0;
+    if (point) {
+      killR = Math.min(spawnR + 60, N / 2 - 3);
+      if (spawnR > N / 2 - 14) { S.full = true; return; }
+    } else {
+      spawnY = Math.max(3, minY - 30);
+      if (minY < 20) { S.full = true; return; }
+    }
+    let killR2 = killR * killR;
+
+    while (performance.now() - t0 < msBudget) {
+      // one new particle, released far from the crystal
+      let x, y;
+      if (point) {
+        const a = rnd() * TAU;
+        x = C + Math.round(Math.cos(a) * spawnR);
+        y = C + Math.round(Math.sin(a) * spawnR);
+      } else {
+        x = 1 + ((rnd() * (N - 2)) | 0);
+        y = spawnY;
+      }
+      walkers++;
+      const maxSteps = point ? 4000 : 40000;
+      for (let s = 0; s < maxSteps; s++) {
+        const r4 = (rnd() * 4) | 0;
+        const nx = x + DX[r4];
+        const ny = y + DY[r4];
+        if (point) {
+          if (nx < 1 || ny < 1 || nx >= N - 1 || ny >= N - 1) break;
+          const ddx = nx - C, ddy = ny - C;
+          if (ddx * ddx + ddy * ddy > killR2) break;
+        } else {
+          if (nx < 1 || nx > N - 2 || ny < 2 || ny > N - 3) continue;   // side walls bounce the wanderer back
+          if (ny < spawnY - 25) continue;           // soft ceiling: walkers bounce back down
+        }
+        if (grid[ny * N + nx]) continue;          // blocked: stay where we are
+        x = nx; y = ny;
+        const i = y * N + x;
+        if (grid[i - 1] || grid[i + 1] || grid[i - N] || grid[i + N]) {
+          if (stick >= 1 || rnd() < stick) { stickAt(x, y); break; }
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  function draw() {
+    offctx.putImageData(img, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, boxX, boxY, boxS, boxS);
+    ctx.strokeStyle = 'rgba(0,229,255,0.3)';
+    ctx.strokeRect(boxX, boxY, boxS, boxS);
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(2,5,9,0.8)';
+    ctx.fillRect(boxX + 6, boxY + 6, 260, 22);
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillText((S.mode === 'point' ? 'SEED' : 'GROUND LINE') + '   PARTICLES ' + count.toLocaleString('en-US'), boxX + 14, boxY + 22);
+  }
+
+  function updateStats() {
+    $('stCount').textContent = count.toLocaleString('en-US');
+    if (S.mode === 'point') {
+      $('stRadius').textContent = Math.round(maxR);
+      // dimension: how fast the number of particles grows with radius
+      if (count > 300 && maxR > 12) {
+        // fit: how fast does the number of particles grow as the radius grows?
+        // (the radius holding 90% of the particles ignores a few long tips)
+        const d = new Float32Array(np);
+        for (let i = 0; i < np; i++) d[i] = Math.hypot(px[i] - C, py[i] - C);
+        d.sort();
+        const rRef = d[Math.floor(np * 0.9)];
+        const countBelow = (r) => { let lo = 0, hi = np; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < r) lo = m + 1; else hi = m; } return lo; };
+        let sx = 0, sy = 0, sxx = 0, sxy = 0, k = 0;
+        for (let j = 0; j <= 7; j++) {
+          const r = rRef * (0.2 + 0.8 * j / 7), c = countBelow(r);
+          if (c < 5) continue;
+          const lx = Math.log(r), ly = Math.log(c);
+          sx += lx; sy += ly; sxx += lx * lx; sxy += lx * ly; k++;
+        }
+        $('stDim').textContent = k >= 4 ? ((k * sxy - sx * sy) / (k * sxx - sx * sx)).toFixed(2) : '-';
+      } else $('stDim').textContent = '-';
+    } else {
+      $('stRadius').textContent = (N - 2 - minY) + ' tall';
+      $('stDim').textContent = '-';
+    }
+    $('stWalk').textContent = walkers.toLocaleString('en-US');
+    let msg;
+    if (S.full) msg = 'FULL. The crystal reached the edge of the picture. Press RESTART to grow a new one.';
+    else if (count < 40) msg = 'Starting. The first wanderers are sticking to the seed.';
+    else if (count < 1500) msg = 'Arms are starting to grow. Tips catch more wanderers than the gaps.';
+    else msg = 'GROWING. Long branches reach out. The gaps between them stay empty.';
+    if ($('status').textContent !== msg) $('status').textContent = msg;
+  }
+
+  let lastStats = 0;
+  function frame(t) {
+    if (S.playing) grow(S.speed * S.speed * 0.04);
+    draw();
+    if (t - lastStats > 200) { updateStats(); lastStats = t; }
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------
+  // Click or drag to add seeds
+  // ------------------------------------------------------------------
+  let painting = false;
+  function addSeed(e) {
+    const r = cv.getBoundingClientRect();
+    const gx = Math.round((e.clientX - r.left - boxX) / boxS * N);
+    const gy = Math.round((e.clientY - r.top - boxY) / boxS * N);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = gx + dx, y = gy + dy;
+      if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+      if (S.mode === 'line' && y > N - 3) continue;
+      const i = y * N + x;
+      if (grid[i]) continue;
+      grid[i] = 1; img32[i] = colorFor(Math.hypot(x - C, y - C)); count++; remember(x, y);
+      if (S.mode === 'point') { const rr = Math.hypot(x - C, y - C); if (rr > maxR) maxR = rr; }
+      else if (y < minY) minY = y;
+    }
+    if (S.full && ((S.mode === 'point' && maxR < N / 2 - 14) || (S.mode === 'line' && minY >= 20))) S.full = false;
+  }
+  cv.addEventListener('pointerdown', (e) => { painting = true; cv.setPointerCapture(e.pointerId); addSeed(e); });
+  cv.addEventListener('pointermove', (e) => { if (painting) addSeed(e); });
+  cv.addEventListener('pointerup', () => { painting = false; });
+  cv.addEventListener('pointercancel', () => { painting = false; });
+
+  // ------------------------------------------------------------------
+  // Controls
+  // ------------------------------------------------------------------
+  function setMode(m) {
+    S.mode = m;
+    $('modePoint').classList.toggle('on', m === 'point');
+    $('modeLine').classList.toggle('on', m === 'line');
+    $('symSel').disabled = m === 'line';
+    restart();
+  }
+  $('modePoint').addEventListener('click', () => setMode('point'));
+  $('modeLine').addEventListener('click', () => setMode('line'));
+  $('symSel').addEventListener('change', (e) => { S.sym = Number(e.target.value); restart(); });
+  $('stick').addEventListener('input', (e) => {
+    S.stick = Number(e.target.value) / 100;
+    $('stickV').textContent = e.target.value + '%';
+  });
+  $('colSel').addEventListener('change', (e) => { S.color = e.target.value; restart(); });
+  $('speed').addEventListener('input', (e) => { S.speed = Number(e.target.value); $('speedV').textContent = S.speed; });
+
+  function setPlaying(on) {
+    S.playing = on;
+    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
+  }
+  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
+  $('restartBtn').addEventListener('click', restart);
+
+  function resetAll() {
+    const D = DEFAULTS;
+    S.sym = D.sym; $('symSel').value = D.sym;
+    S.stick = D.stick / 100; $('stick').value = D.stick; $('stickV').textContent = D.stick + '%';
+    S.color = D.color; $('colSel').value = D.color;
+    S.speed = D.speed; $('speed').value = D.speed; $('speedV').textContent = D.speed;
+    setPlaying(true);
+    setMode(D.mode);
+  }
+  $('resetBtn').addEventListener('click', resetAll);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+  });
+
+  // ------------------------------------------------------------------
+  // Size and start
+  // ------------------------------------------------------------------
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    boxS = Math.max(100, Math.min(W - 20, H - 40));
+    boxX = (W - boxS) / 2; boxY = (H - boxS) / 2 - 6;
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  resize();
+  restart();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

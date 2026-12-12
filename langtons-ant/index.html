@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langton's Ant Simulator | RameshVerse</title>
+<style>
+  :root {
+    --bg: #04070b;
+    --panel: #080e15;
+    --line: rgba(0, 229, 255, 0.28);
+    --cyan: #00e5ff;
+    --amber: #ffb000;
+    --magenta: #ff3d9a;
+    --text: #bfeaf2;
+    --dim: #5f8794;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 13px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    color: var(--cyan);
+    font-weight: bold;
+    letter-spacing: 0.22em;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  }
+  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    height: calc(100vh - 46px);
+    min-height: 480px;
+  }
+  #stage {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: #020509;
+  }
+  #cv { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+  #hint {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    right: 14px;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+  aside {
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .block { margin-bottom: 16px; }
+  .block h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+  }
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { flex: 1; color: var(--dim); }
+  button.btn {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    padding: 7px 11px;
+    font: inherit;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+  }
+  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
+  button.btn.on { background: var(--cyan); color: #001418; }
+  button.btn.amber { color: var(--amber); border-color: var(--amber); }
+  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
+  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
+  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
+  .seg .btn { padding: 7px 2px; text-align: center; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  input[type="checkbox"] { accent-color: var(--cyan); }
+  input[type="text"] {
+    background: #02050a;
+    color: var(--amber);
+    border: 1px solid var(--line);
+    padding: 7px;
+    font: inherit;
+    letter-spacing: 0.15em;
+    width: 150px;
+    text-transform: uppercase;
+  }
+  select {
+    background: #02050a;
+    color: var(--text);
+    border: 1px solid var(--line);
+    padding: 7px;
+    font: inherit;
+    flex: 1;
+    min-width: 0;
+  }
+  .sliderline { margin-bottom: 10px; }
+  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
+  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
+  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
+  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
+  #phase {
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    padding: 8px;
+    line-height: 1.45;
+    min-height: 54px;
+  }
+  .info { color: var(--dim); line-height: 1.5; }
+  .info b { color: var(--text); font-weight: normal; }
+  @media (max-width: 820px) {
+    main { display: block; height: auto; }
+    #stage { height: 62vh; min-height: 360px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">RV·ANT</span>
+  <span class="subtitle">LANGTON'S ANT SIMULATOR &mdash; rameshverse.com</span>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint">Drag to move, mouse wheel to zoom. Moving or zooming switches the view to FREE.</div>
+  </section>
+
+  <aside>
+
+    <div class="block">
+      <h3>THE ANT'S RULE</h3>
+      <div class="row">
+        <select id="preset">
+          <option value="RL">Classic ant (RL)</option>
+          <option value="LLRR">Symmetric shape (LLRR)</option>
+          <option value="RLLR">Chaotic growth (RLLR)</option>
+          <option value="LRRRRRLLR">Fills a square (LRRRRRLLR)</option>
+          <option value="RRLLLRLLLRRR">Triangle road (RRLLLRLLLRRR)</option>
+          <option value="custom">Your own rule...</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="ruleTxt">Letters</label>
+        <input type="text" id="ruleTxt" value="RL" maxlength="12" spellcheck="false" autocomplete="off">
+        <button class="btn" id="ruleBtn">SET</button>
+      </div>
+      <div class="info" id="ruleInfo"></div>
+    </div>
+
+    <div class="block">
+      <h3>SIMULATION</h3>
+      <div class="row">
+        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
+        <button class="btn" id="stepBtn">STEP</button>
+        <button class="btn amber" id="restartBtn">RESTART</button>
+        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="skipBtn">SKIP AHEAD +10,000 STEPS</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Speed</span><b id="speedV">3,162 steps/sec</b></div>
+        <input type="range" id="speed" min="0" max="60" step="1" value="35">
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Number of ants</span><b id="antsV">1</b></div>
+        <input type="range" id="ants" min="1" max="4" step="1" value="1">
+      </div>
+      <div class="row">
+        <label for="gridSel">Board size (wraps around)</label>
+        <select id="gridSel">
+          <option value="256">256 x 256</option>
+          <option value="512">512 x 512</option>
+          <option value="1024" selected>1024 x 1024</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>VIEW</h3>
+      <div class="seg c3">
+        <button class="btn on" id="viewFit">FIT</button>
+        <button class="btn" id="viewFollow">FOLLOW</button>
+        <button class="btn" id="viewFree">FREE</button>
+      </div>
+      <div class="info">FIT zooms out as the picture grows. FOLLOW keeps the ant in the middle. FREE lets you move and zoom yourself.</div>
+    </div>
+
+    <div class="block">
+      <h3>WHAT IS HAPPENING</h3>
+      <div class="stats">
+        <div class="stat"><b id="stSteps">0</b><span>STEPS</span></div>
+        <div class="stat"><b id="stCells">0</b><span>CELLS COLOURED</span></div>
+        <div class="stat"><b id="stMoved">0, 0</b><span>ANT 1 MOVED (X, Y)</span></div>
+        <div class="stat"><b id="stDist">0</b><span>DISTANCE FROM START</span></div>
+      </div>
+      <div id="phase"></div>
+    </div>
+
+    <div class="block">
+      <h3>WHAT IS THIS?</h3>
+      <div class="info">
+        An ant stands on a grid of squares. The rule is tiny: <b>on a white square, turn right, flip the colour, step forward. On a black square, turn left, flip the colour, step forward.</b>
+        That is all. Yet the ant first draws small tidy shapes, then a big mess, and after about <b>10,000 steps</b> it suddenly builds a straight road and walks away on it forever.
+        Nobody has proved why this always happens.
+        <br><br>
+        Each letter in the rule is one colour. <b>R</b> means turn right, <b>L</b> means turn left. Try your own letters.
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  const stage = $('stage');
+  const PI = Math.PI;
+
+  // directions: 0 up, 1 right, 2 down, 3 left
+  const DX = [0, 1, 0, -1];
+  const DY = [-1, 0, 1, 0];
+  const TURN = { R: 1, L: 3, N: 0, U: 2 };
+
+  // where the extra ants start: x offset, y offset, direction
+  const ANT_START = [[0, 0, 0], [14, 0, 2], [0, 14, 1], [-14, -8, 3]];
+
+  const RULE_INFO = {
+    RL: 'The classic ant. Tidy shapes first, then chaos, then after about 10,000 steps it builds a straight road (the highway).',
+    LLRR: 'Four colours. This rule grows a shape that stays perfectly symmetric.',
+    RLLR: 'Four colours. A tricky rule: it grows in a messy, uneven way and slowly fills a block.',
+    LRRRRRLLR: 'Nine colours. This rule slowly fills a square area around the ant.',
+    RRLLLRLLLRRR: 'Twelve colours. This rule builds a road with a triangle shape.'
+  };
+
+  const DEFAULTS = { rule: 'RL', ants: 1, speedV: 35, grid: 1024 };
+
+  const S = {
+    rule: 'RL', turns: [1, 3], k: 2,
+    nAnts: 1, G: 1024,
+    playing: true,
+    rate: 3162,
+    view: 'fit',
+    steps: 0, nz: 0, ux: 0, uy: 0
+  };
+
+  let cells, img, img32, pal;
+  const off = document.createElement('canvas');
+  const offctx = off.getContext('2d');
+  let ax = new Int32Array(4), ay = new Int32Array(4), ad = new Int32Array(4);
+  let minX = 0, maxX = 0, minY = 0, maxY = 0;
+  let dirty = true, acc = 0;
+  let W = 0, H = 0, dpr = 1;
+  let vx = 0, vy = 0, vs = 8;       // view centre (in cells) and pixels per cell
+
+  // ------------------------------------------------------------------
+  // Colours
+  // ------------------------------------------------------------------
+  function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+  }
+  function buildPalette(k) {
+    pal = new Uint32Array(k);
+    pal[0] = pack(10, 18, 26);
+    for (let i = 1; i < k; i++) {
+      if (k === 2) { pal[i] = pack(0, 229, 255); continue; }
+      const rgb = hslToRgb(190 + (i - 1) / (k - 1) * 330, 90, 58);
+      pal[i] = pack(rgb[0], rgb[1], rgb[2]);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // The rule
+  // ------------------------------------------------------------------
+  function applyRule(text) {
+    const t = text.toUpperCase().replace(/[^LRNU]/g, '');
+    if (t.length < 2) return false;
+    S.rule = t;
+    S.k = t.length;
+    S.turns = t.split('').map((c) => TURN[c]);
+    buildPalette(S.k);
+    $('ruleTxt').value = t;
+    const known = RULE_INFO[t];
+    $('preset').value = known ? t : 'custom';
+    $('ruleInfo').innerHTML = known ? known :
+      'Your own rule. Colour 1 uses the first letter, colour 2 the second, and so on. R = turn right, L = turn left, N = go straight, U = turn around.';
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // Start / restart
+  // ------------------------------------------------------------------
+  function restart() {
+    const G = S.G;
+    cells = new Uint8Array(G * G);
+    off.width = G; off.height = G;
+    img = offctx.createImageData(G, G);
+    img32 = new Uint32Array(img.data.buffer);
+    img32.fill(pal[0]);
+    offctx.putImageData(img, 0, 0);
+
+    minX = G; maxX = 0; minY = G; maxY = 0;
+    for (let i = 0; i < S.nAnts; i++) {
+      ax[i] = G / 2 + ANT_START[i][0];
+      ay[i] = G / 2 + ANT_START[i][1];
+      ad[i] = ANT_START[i][2];
+      minX = Math.min(minX, ax[i]); maxX = Math.max(maxX, ax[i]);
+      minY = Math.min(minY, ay[i]); maxY = Math.max(maxY, ay[i]);
+    }
+    S.steps = 0; S.nz = 0; S.ux = 0; S.uy = 0;
+    acc = 0;
+    vx = G / 2; vy = G / 2;
+    vs = Math.min(14, Math.max(2, Math.min(W, H) / 40));
+    dirty = true;
+    updateStats();
+  }
+
+  // ------------------------------------------------------------------
+  // The simulation: n steps for every ant
+  // ------------------------------------------------------------------
+  function run(n) {
+    const G = S.G, k = S.k, turns = S.turns, na = S.nAnts;
+    for (let s = 0; s < n; s++) {
+      for (let a = 0; a < na; a++) {
+        let x = ax[a], y = ay[a];
+        const idx = y * G + x;
+        const c = cells[idx];
+        const d = (ad[a] + turns[c]) & 3;
+        let nc = c + 1;
+        if (nc === k) nc = 0;
+        cells[idx] = nc;
+        img32[idx] = pal[nc];
+        if (c === 0) S.nz++; else if (nc === 0) S.nz--;
+        if (a === 0) { S.ux += DX[d]; S.uy += DY[d]; }
+        x += DX[d]; y += DY[d];
+        if (x < 0) x = G - 1; else if (x >= G) x = 0;
+        if (y < 0) y = G - 1; else if (y >= G) y = 0;
+        ax[a] = x; ay[a] = y; ad[a] = d;
+        if (x < minX) minX = x; else if (x > maxX) maxX = x;
+        if (y < minY) minY = y; else if (y > maxY) maxY = y;
+      }
+      S.steps++;
+    }
+    dirty = true;
+  }
+
+  // ------------------------------------------------------------------
+  // View
+  // ------------------------------------------------------------------
+  function updateView() {
+    if (S.view === 'fit') {
+      const spanX = maxX - minX + 1, spanY = maxY - minY + 1;
+      const target = Math.max(0.4, Math.min(14, Math.min((W - 60) / (spanX + 14), (H - 60) / (spanY + 14))));
+      vx += ((minX + maxX) / 2 - vx) * 0.15;
+      vy += ((minY + maxY) / 2 - vy) * 0.15;
+      vs *= Math.pow(target / vs, 0.12);
+    } else if (S.view === 'follow') {
+      vx += (ax[0] - vx) * 0.2;
+      vy += (ay[0] - vy) * 0.2;
+    }
+  }
+
+  function setView(m) {
+    S.view = m;
+    $('viewFit').classList.toggle('on', m === 'fit');
+    $('viewFollow').classList.toggle('on', m === 'follow');
+    $('viewFree').classList.toggle('on', m === 'free');
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const G = S.G;
+    if (dirty) { offctx.putImageData(img, 0, 0); dirty = false; }
+    ctx.imageSmoothingEnabled = false;
+    const x0 = W / 2 - (vx + 0.5) * vs, y0 = H / 2 - (vy + 0.5) * vs;
+    ctx.fillStyle = '#0a121a';
+    ctx.fillRect(x0, y0, G * vs, G * vs);
+    ctx.drawImage(off, 0, 0, G, G, x0, y0, G * vs, G * vs);
+    ctx.strokeStyle = 'rgba(0,229,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0, y0, G * vs, G * vs);
+
+    // the ants
+    const sz = Math.max(vs * 0.9, 6);
+    for (let a = 0; a < S.nAnts; a++) {
+      const cx = x0 + (ax[a] + 0.5) * vs, cy = y0 + (ay[a] + 0.5) * vs;
+      if (cx < -20 || cy < -20 || cx > W + 20 || cy > H + 20) continue;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ad[a] * PI / 2);
+      ctx.fillStyle = a === 0 ? '#ffb000' : '#ff3d9a';
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, -sz);
+      ctx.lineTo(sz * 0.7, sz * 0.7);
+      ctx.lineTo(-sz * 0.7, sz * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(2,5,9,0.8)';
+    ctx.fillRect(10, 8, 300, 24);
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillText('RULE ' + S.rule + '   ANTS ' + S.nAnts + '   STEP ' + S.steps.toLocaleString('en-US'), 18, 25);
+  }
+
+  // ------------------------------------------------------------------
+  // Stats
+  // ------------------------------------------------------------------
+  function phaseText() {
+    if (S.rule !== 'RL' || S.nAnts !== 1) {
+      return 'Watch what this rule builds. Use SKIP AHEAD to go faster.';
+    }
+    if (S.steps < 500) return 'PHASE 1: SIMPLE. The ant draws small, tidy shapes.';
+    if (S.steps < 10000) return 'PHASE 2: CHAOS. It looks like a mess with no pattern. Keep watching...';
+    return 'PHASE 3: HIGHWAY. The ant builds a straight road. It repeats every 104 steps and never stops.';
+  }
+  function updateStats() {
+    $('stSteps').textContent = S.steps.toLocaleString('en-US');
+    $('stCells').textContent = S.nz.toLocaleString('en-US');
+    $('stMoved').textContent = S.ux + ', ' + S.uy;
+    $('stDist').textContent = Math.max(Math.abs(S.ux), Math.abs(S.uy)).toLocaleString('en-US');
+    const p = phaseText();
+    if ($('phase').textContent !== p) $('phase').textContent = p;
+  }
+
+  // ------------------------------------------------------------------
+  // Main loop
+  // ------------------------------------------------------------------
+  let lastT = 0, lastStats = 0;
+  function frame(t) {
+    const dt = Math.min((t - lastT) / 1000, 1 / 20);
+    lastT = t;
+    if (S.playing) {
+      acc += S.rate * dt;
+      let n = Math.floor(acc);
+      acc -= n;
+      if (n > 200000) n = 200000;
+      if (n > 0) run(n);
+    }
+    updateView();
+    draw();
+    if (t - lastStats > 100) { updateStats(); lastStats = t; }
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------
+  // Mouse and touch: drag to move, wheel to zoom
+  // ------------------------------------------------------------------
+  let drag = null;
+  cv.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY };
+    cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = 'grabbing';
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (dx || dy) { setView('free'); vx -= dx / vs; vy -= dy / vs; }
+  });
+  function dragEnd() { drag = null; cv.style.cursor = 'grab'; }
+  cv.addEventListener('pointerup', dragEnd);
+  cv.addEventListener('pointercancel', dragEnd);
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setView('free');
+    const r = cv.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    const wx = vx + (mx - W / 2) / vs, wy = vy + (my - H / 2) / vs;
+    vs = Math.max(0.3, Math.min(60, vs * Math.pow(1.0015, -e.deltaY)));
+    vx = wx - (mx - W / 2) / vs;
+    vy = wy - (my - H / 2) / vs;
+  }, { passive: false });
+
+  // ------------------------------------------------------------------
+  // Buttons and sliders
+  // ------------------------------------------------------------------
+  function setPlaying(on) {
+    S.playing = on;
+    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
+  }
+  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
+  $('stepBtn').addEventListener('click', () => { setPlaying(false); run(1); });
+  $('restartBtn').addEventListener('click', restart);
+  $('skipBtn').addEventListener('click', () => { run(10000); });
+
+  function setSpeedFromSlider(v) {
+    S.rate = Math.round(Math.pow(10, v / 10));
+    $('speedV').textContent = S.rate.toLocaleString('en-US') + ' steps/sec';
+  }
+  $('speed').addEventListener('input', (e) => setSpeedFromSlider(Number(e.target.value)));
+
+  $('ants').addEventListener('input', (e) => {
+    S.nAnts = Number(e.target.value);
+    $('antsV').textContent = S.nAnts;
+    restart();
+  });
+  $('gridSel').addEventListener('change', (e) => { S.G = Number(e.target.value); restart(); });
+
+  $('preset').addEventListener('change', (e) => {
+    if (e.target.value === 'custom') { $('ruleTxt').focus(); return; }
+    applyRule(e.target.value);
+    restart();
+  });
+  function setRuleFromBox() {
+    if (applyRule($('ruleTxt').value)) restart();
+    else $('ruleInfo').textContent = 'Please type at least 2 letters, using L, R, N or U.';
+  }
+  $('ruleBtn').addEventListener('click', setRuleFromBox);
+  $('ruleTxt').addEventListener('keydown', (e) => { if (e.key === 'Enter') setRuleFromBox(); });
+
+  $('viewFit').addEventListener('click', () => setView('fit'));
+  $('viewFollow').addEventListener('click', () => setView('follow'));
+  $('viewFree').addEventListener('click', () => setView('free'));
+
+  function resetAll() {
+    S.nAnts = DEFAULTS.ants; S.G = DEFAULTS.grid;
+    $('ants').value = DEFAULTS.ants; $('antsV').textContent = DEFAULTS.ants;
+    $('gridSel').value = DEFAULTS.grid;
+    $('speed').value = DEFAULTS.speedV; setSpeedFromSlider(DEFAULTS.speedV);
+    setPlaying(true);
+    setView('fit');
+    applyRule(DEFAULTS.rule);
+    restart();
+  }
+  $('resetBtn').addEventListener('click', resetAll);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement !== $('ruleTxt')) {
+      e.preventDefault();
+      setPlaying(!S.playing);
+    }
+  });
+
+  // ------------------------------------------------------------------
+  // Size and start
+  // ------------------------------------------------------------------
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  resize();
+  setSpeedFromSlider(DEFAULTS.speedV);
+  applyRule(DEFAULTS.rule);
+  restart();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+
+
+<script src="/tools-data.js"></script>
+
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>

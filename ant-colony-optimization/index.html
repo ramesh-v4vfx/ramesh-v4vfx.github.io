@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ant Colony Optimization Simulator | RameshVerse</title>
+<style>
+  :root {
+    --bg: #04070b;
+    --panel: #080e15;
+    --line: rgba(0, 229, 255, 0.28);
+    --cyan: #00e5ff;
+    --amber: #ffb000;
+    --magenta: #ff3d9a;
+    --text: #bfeaf2;
+    --dim: #5f8794;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 13px;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    color: var(--cyan);
+    font-weight: bold;
+    letter-spacing: 0.22em;
+    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  }
+  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    height: calc(100vh - 46px);
+    min-height: 480px;
+  }
+  #stage {
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+    background: radial-gradient(ellipse at center, #07101a 0%, #020509 75%);
+  }
+  #cv { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+  #hint {
+    position: absolute;
+    left: 14px;
+    bottom: 10px;
+    right: 14px;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    text-shadow: 0 0 6px #000;
+  }
+  aside {
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .block { margin-bottom: 16px; }
+  .block h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+  }
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { flex: 1; color: var(--dim); }
+  button.btn {
+    background: transparent;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    padding: 7px 11px;
+    font: inherit;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+  }
+  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
+  button.btn.on { background: var(--cyan); color: #001418; }
+  button.btn.amber { color: var(--amber); border-color: var(--amber); }
+  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
+  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
+  .seg.c2 { grid-template-columns: repeat(2, 1fr); }
+  .seg.c4 { grid-template-columns: repeat(4, 1fr); }
+  .seg .btn { padding: 7px 2px; text-align: center; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  input[type="checkbox"] { accent-color: var(--cyan); }
+  .sliderline { margin-bottom: 10px; }
+  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
+  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
+  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
+  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
+  #status {
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    padding: 8px;
+    line-height: 1.45;
+    min-height: 54px;
+    margin-bottom: 8px;
+  }
+  #chart { width: 100%; height: 130px; border: 1px solid var(--line); display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--dim); font-size: 11px; margin-top: 6px; }
+  .legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  .info { color: var(--dim); line-height: 1.5; }
+  .info b { color: var(--text); font-weight: normal; }
+  @media (max-width: 820px) {
+    main { display: block; height: auto; }
+    #stage { height: 62vh; min-height: 360px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">RV·COLONY</span>
+  <span class="subtitle">ANT COLONY OPTIMIZATION &mdash; rameshverse.com</span>
+</header>
+
+<main>
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint">Click empty space to add a city. Drag a city to move it. Double-click a city to remove it.</div>
+  </section>
+
+  <aside>
+
+    <div class="block">
+      <h3>CITIES</h3>
+      <div class="seg c4">
+        <button class="btn" id="pRandom">RANDOM</button>
+        <button class="btn" id="pCircle">CIRCLE</button>
+        <button class="btn" id="pCluster">GROUPS</button>
+        <button class="btn" id="pGrid">GRID</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Number of cities (for the buttons above)</span><b id="nV">30</b></div>
+        <input type="range" id="nCities" min="5" max="80" step="1" value="30">
+      </div>
+      <div class="row">
+        <button class="btn" id="undoBtn">REMOVE LAST CITY</button>
+        <button class="btn amber" id="clearBtn">CLEAR ALL</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>THE COLONY</h3>
+      <div class="sliderline">
+        <div class="lab"><span>Number of ants</span><b id="antsV">30</b></div>
+        <input type="range" id="ants" min="5" max="100" step="1" value="30">
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Follow the smell (0 = ignore it)</span><b id="alphaV">1.0</b></div>
+        <input type="range" id="alpha" min="0" max="5" step="0.1" value="1">
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Prefer short roads</span><b id="betaV">4.0</b></div>
+        <input type="range" id="beta" min="0" max="8" step="0.1" value="4">
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Smell fades away (evaporation)</span><b id="rhoV">0.30</b></div>
+        <input type="range" id="rho" min="0.01" max="0.9" step="0.01" value="0.3">
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>SIMULATION</h3>
+      <div class="row">
+        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
+        <button class="btn" id="stepBtn">STEP</button>
+        <button class="btn amber" id="restartBtn" title="Wipe the smell trails and start the colony again">RESTART COLONY</button>
+        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
+      </div>
+      <div class="sliderline">
+        <div class="lab"><span>Speed</span><b id="speedV">4.0 rounds/sec</b></div>
+        <input type="range" id="speed" min="0" max="46" step="1" value="12">
+      </div>
+      <div class="row"><label for="trailChk">Show smell trails</label><input type="checkbox" id="trailChk" checked></div>
+      <div class="row"><label for="antChk">Show ants walking (slow speed only)</label><input type="checkbox" id="antChk" checked></div>
+    </div>
+
+    <div class="block">
+      <h3>RESULT</h3>
+      <div id="status"></div>
+      <div class="stats">
+        <div class="stat"><b id="stIter">0</b><span>ROUNDS DONE</span></div>
+        <div class="stat"><b id="stBest">-</b><span>BEST ROUTE LENGTH</span></div>
+        <div class="stat"><b id="stGreedy">-</b><span>SIMPLE "GO TO NEAREST" ROUTE</span></div>
+        <div class="stat"><b id="stBetter">-</b><span>COLONY IS SHORTER BY</span></div>
+        <div class="stat"><b id="stRef">-</b><span>GOOD REFERENCE ROUTE</span></div>
+        <div class="stat"><b id="stGap">-</b><span>COLONY vs REFERENCE</span></div>
+      </div>
+      <canvas id="chart" width="320" height="130"></canvas>
+      <div class="legend">
+        <span><i style="background:#00e5ff"></i>best so far</span>
+        <span><i style="background:#ff3d9a"></i>best of this round</span>
+        <span><i style="background:#ffb000"></i>reference</span>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>WHAT IS THIS?</h3>
+      <div class="info">
+        A salesman must visit every city once and come back, and he wants the <b>shortest route</b>. With many cities, no computer can try every route.
+        Real ants solve a similar problem when they look for food. Each ant leaves a <b>smell trail</b>. Short roads get walked more often, so their smell gets stronger, and the smell on long roads fades.
+        Soon almost all ants choose the best road.
+        <br><br>
+        Here every round, each ant builds a full route. Short routes leave more smell. The glowing lines are the smell. The <b style="color:#ffb000">amber line</b> is the best route found so far.
+        Try the CIRCLE button: the best route is obviously the circle itself, and the colony finds it.
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv');
+  const ctx = cv.getContext('2d');
+  const stage = $('stage');
+  const chart = $('chart');
+  const cctx = chart.getContext('2d');
+  const TAU = Math.PI * 2;
+
+  const WW = 1000, WH = 700;          // size of the map (world units)
+  const MAX_CITIES = 80;
+
+  const DEFAULTS = { ants: 30, alpha: 1, beta: 4, rho: 0.3, speedV: 12, nCities: 30 };
+  const S = {
+    ants: 30, alpha: 1, beta: 4, rho: 0.3,
+    rate: 4, playing: true, nCities: 30,
+    showTrails: true, showAnts: true
+  };
+
+  // ------------------------------------------------------------------
+  // The map
+  // ------------------------------------------------------------------
+  let n = 0;
+  let cx = new Float64Array(0), cy = new Float64Array(0);
+  let D = new Float64Array(0), tau = new Float64Array(0), Wt = new Float64Array(0);
+  let nnLen = 1, refLen = 0, refTour = null;
+
+  // colony results
+  let iter = 0, bestLen = Infinity, bestTour = null, iterBestLen = 0;
+  let lastImprove = 0, maxTau = 1;
+  let histBest = [], histIter = [], histStride = 1;
+  let shownTours = [];
+  let acc = 0;
+
+  let W = 0, H = 0, dpr = 1, sc = 1, ox = 0, oy = 0;
+
+  function setCities(xs, ys) {
+    n = xs.length;
+    cx = Float64Array.from(xs);
+    cy = Float64Array.from(ys);
+    D = new Float64Array(n * n);
+    tau = new Float64Array(n * n);
+    Wt = new Float64Array(n * n);
+    computeDistances();
+    resetColony();
+    computeReference();
+  }
+
+  function computeDistances() {
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        D[i * n + j] = i === j ? 0 : Math.max(1, Math.hypot(cx[i] - cx[j], cy[i] - cy[j]));
+      }
+    }
+  }
+
+  function tourLength(t) {
+    let L = 0;
+    for (let i = 0; i < n; i++) L += D[t[i] * n + t[(i + 1) % n]];
+    return L;
+  }
+
+  // a simple "always go to the nearest city" route
+  function nearestTour(start) {
+    const t = new Int32Array(n), seen = new Uint8Array(n);
+    let cur = start;
+    t[0] = cur; seen[cur] = 1;
+    for (let s = 1; s < n; s++) {
+      let b = -1, bd = Infinity;
+      for (let j = 0; j < n; j++) if (!seen[j] && D[cur * n + j] < bd) { bd = D[cur * n + j]; b = j; }
+      t[s] = b; seen[b] = 1; cur = b;
+    }
+    return t;
+  }
+
+  // 2-opt: keep removing crossings until none are left
+  function twoOpt(t) {
+    let improved = true, guard = 0;
+    while (improved && guard++ < 200) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) {
+        for (let j = i + 2; j < n; j++) {
+          if (i === 0 && j === n - 1) continue;
+          const a = t[i], b = t[i + 1], c = t[j], d = t[(j + 1) % n];
+          const delta = D[a * n + c] + D[b * n + d] - D[a * n + b] - D[c * n + d];
+          if (delta < -1e-9) {
+            for (let l = i + 1, r = j; l < r; l++, r--) { const tmp = t[l]; t[l] = t[r]; t[r] = tmp; }
+            improved = true;
+          }
+        }
+      }
+    }
+    return t;
+  }
+
+  function computeReference() {
+    refLen = 0; refTour = null; nnLen = 1;
+    if (n < 4) return;
+    nnLen = tourLength(nearestTour(0));
+    let best = Infinity;
+    const starts = Math.min(n, 12);
+    for (let s = 0; s < starts; s++) {
+      const t = twoOpt(nearestTour(Math.floor(s * n / starts)));
+      const L = tourLength(t);
+      if (L < best) { best = L; refTour = t; }
+    }
+    refLen = best;
+  }
+
+  // ------------------------------------------------------------------
+  // The colony
+  // ------------------------------------------------------------------
+  function resetColony() {
+    tau.fill(1);
+    iter = 0; bestLen = Infinity; bestTour = null; iterBestLen = 0;
+    lastImprove = 0; maxTau = 1;
+    histBest = []; histIter = []; histStride = 1;
+    shownTours = [];
+    acc = 0;
+  }
+
+  const seenBuf = () => new Uint8Array(n);
+
+  function iterate() {
+    if (n < 4) return;
+    const A = S.ants, al = S.alpha, be = S.beta;
+
+    // how attractive each road is: smell ^ alpha  x  (1/length) ^ beta
+    for (let i = 0; i < n; i++) {
+      const o = i * n;
+      for (let j = 0; j < n; j++) {
+        Wt[o + j] = i === j ? 0 : Math.pow(tau[o + j], al) * Math.pow(D[o + j], -be);
+      }
+    }
+
+    const tours = [];
+    let iterBest = Infinity, iterTour = null;
+    const seen = seenBuf();
+    for (let a = 0; a < A; a++) {
+      seen.fill(0);
+      const t = new Int32Array(n);
+      let cur = (Math.random() * n) | 0;
+      t[0] = cur; seen[cur] = 1;
+      for (let s = 1; s < n; s++) {
+        const o = cur * n;
+        let sum = 0, lastFree = -1;
+        for (let j = 0; j < n; j++) if (!seen[j]) { sum += Wt[o + j]; lastFree = j; }
+        let nxt = -1;
+        if (sum > 0) {
+          let r = Math.random() * sum;
+          for (let j = 0; j < n; j++) {
+            if (!seen[j]) { r -= Wt[o + j]; if (r <= 0) { nxt = j; break; } }
+          }
+        }
+        if (nxt < 0) nxt = lastFree;
+        t[s] = nxt; seen[nxt] = 1; cur = nxt;
+      }
+      const L = tourLength(t);
+      tours.push({ t: t, L: L });
+      if (L < iterBest) { iterBest = L; iterTour = t; }
+    }
+
+    iter++;
+    iterBestLen = iterBest;
+    if (iterBest < bestLen - 1e-9) {
+      bestLen = iterBest;
+      bestTour = Int32Array.from(iterTour);
+      lastImprove = iter;
+    }
+
+    // smell fades, then every ant leaves new smell (shorter route = more smell)
+    const keep = 1 - S.rho;
+    for (let k = 0; k < tau.length; k++) tau[k] *= keep;
+    for (let a = 0; a < tours.length; a++) {
+      const dep = nnLen / tours[a].L, t = tours[a].t;
+      for (let i = 0; i < n; i++) {
+        const p = t[i], q = t[(i + 1) % n];
+        tau[p * n + q] += dep; tau[q * n + p] += dep;
+      }
+    }
+    const depBest = 2 * nnLen / bestLen;           // the best route so far gets a bonus
+    for (let i = 0; i < n; i++) {
+      const p = bestTour[i], q = bestTour[(i + 1) % n];
+      tau[p * n + q] += depBest; tau[q * n + p] += depBest;
+    }
+    let mx = 0;
+    for (let k = 0; k < tau.length; k++) if (tau[k] > mx) mx = tau[k];
+    const floor = mx * 1e-3;                       // a tiny smell always stays, so ants still explore
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i !== j && tau[i * n + j] < floor) tau[i * n + j] = floor;
+    }
+    maxTau = mx;
+
+    // history for the chart
+    if (iter % histStride === 0) {
+      histBest.push(bestLen); histIter.push(iterBest);
+      if (histBest.length > 1200) {
+        histBest = histBest.filter((_, i) => i % 2 === 0);
+        histIter = histIter.filter((_, i) => i % 2 === 0);
+        histStride *= 2;
+      }
+    }
+    shownTours = tours.slice(0, 40).map((x) => x.t);
+  }
+
+  // ------------------------------------------------------------------
+  // Drawing
+  // ------------------------------------------------------------------
+  function sx(x) { return ox + x * sc; }
+  function sy(y) { return oy + y * sc; }
+
+  function drawTour(t, color, width, glow) {
+    if (!t) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineJoin = 'round';
+    if (glow) { ctx.shadowColor = color; ctx.shadowBlur = 12; }
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const c = t[i % n];
+      if (i === 0) ctx.moveTo(sx(cx[c]), sy(cy[c])); else ctx.lineTo(sx(cx[c]), sy(cy[c]));
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    // map border
+    ctx.strokeStyle = 'rgba(0,229,255,0.18)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx(0), sy(0), WW * sc, WH * sc);
+
+    if (n < 4) {
+      ctx.fillStyle = '#5f8794';
+      ctx.font = '14px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(n === 0 ? 'Click anywhere to add cities (at least 4).' : 'Add at least ' + (4 - n) + ' more cit' + (4 - n === 1 ? 'y' : 'ies') + '.', W / 2, H / 2);
+    }
+
+    // smell trails, grouped by strength so we draw few paths
+    if (S.showTrails && n >= 4 && iter > 0) {
+      const buckets = [[], [], [], [], []];
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const u = tau[i * n + j] / maxTau;
+          if (u < 0.03) continue;
+          const lvl = Math.min(4, Math.floor(Math.pow(u, 0.6) * 5));
+          buckets[lvl].push(i, j);
+        }
+      }
+      for (let b = 0; b < 5; b++) {
+        if (!buckets[b].length) continue;
+        ctx.strokeStyle = 'rgba(0,229,255,' + (0.1 + b * 0.17).toFixed(2) + ')';
+        ctx.lineWidth = 0.6 + b * 0.9;
+        ctx.beginPath();
+        const arr = buckets[b];
+        for (let k = 0; k < arr.length; k += 2) {
+          ctx.moveTo(sx(cx[arr[k]]), sy(cy[arr[k]]));
+          ctx.lineTo(sx(cx[arr[k + 1]]), sy(cy[arr[k + 1]]));
+        }
+        ctx.stroke();
+      }
+    }
+
+    // best route so far
+    if (bestTour) drawTour(bestTour, '#ffb000', 2.4, true);
+
+    // ants walking along the routes they chose this round
+    if (S.showAnts && S.rate <= 8 && shownTours.length && n >= 4) {
+      const f = Math.min(acc, 0.999) * n;
+      const k = Math.floor(f), fr = f - k;
+      ctx.fillStyle = '#ff3d9a';
+      ctx.shadowColor = '#ff3d9a'; ctx.shadowBlur = 8;
+      for (let a = 0; a < shownTours.length; a++) {
+        const t = shownTours[a];
+        const p = t[k % n], q = t[(k + 1) % n];
+        const x = cx[p] + (cx[q] - cx[p]) * fr, y = cy[p] + (cy[q] - cy[p]) * fr;
+        ctx.beginPath(); ctx.arc(sx(x), sy(y), 3, 0, TAU); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+    }
+
+    // cities
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 8;
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath(); ctx.arc(sx(cx[i]), sy(cy[i]), 4.5, 0, TAU); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillText(n + ' CITIES   ' + S.ants + ' ANTS   ROUND ' + iter, 18, 26);
+  }
+
+  function fmt(v) { return v.toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+
+  function updateStats() {
+    $('stIter').textContent = iter.toLocaleString('en-US');
+    $('stBest').textContent = bestTour ? fmt(bestLen) : '-';
+    $('stGreedy').textContent = n >= 4 ? fmt(nnLen) : '-';
+    $('stRef').textContent = refTour ? fmt(refLen) : '-';
+    if (bestTour && n >= 4) {
+      $('stBetter').textContent = ((1 - bestLen / nnLen) * 100).toFixed(1) + '%';
+      const gap = (bestLen / refLen - 1) * 100;
+      $('stGap').textContent = (gap >= 0 ? '+' : '') + gap.toFixed(1) + '%';
+    } else {
+      $('stBetter').textContent = '-'; $('stGap').textContent = '-';
+    }
+    let msg;
+    if (n < 4) msg = 'Add at least 4 cities by clicking on the map, or press one of the city buttons.';
+    else if (iter < 3) msg = 'The ants start with no smell, so they wander at random.';
+    else if (iter - lastImprove < 25) msg = 'LEARNING. The colony is still finding better routes, and the smell on good roads is getting stronger.';
+    else msg = 'SETTLED. The ants agree on one route. Move a city, change the settings, or press RESTART COLONY to try again.';
+    if ($('status').textContent !== msg) $('status').textContent = msg;
+  }
+
+  function drawChart() {
+    const w = chart.clientWidth || 320, h = 130;
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    if (chart.width !== Math.round(w * r)) { chart.width = Math.round(w * r); chart.height = Math.round(h * r); }
+    cctx.setTransform(r, 0, 0, r, 0, 0);
+    cctx.clearRect(0, 0, w, h);
+    const padL = 8, padR = 8, padT = 8, padB = 16;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    cctx.font = '10px "Courier New", monospace';
+    cctx.fillStyle = '#5f8794';
+    cctx.textAlign = 'center';
+    cctx.fillText('rounds  →', w / 2, h - 3);
+    if (histBest.length < 2) { cctx.textAlign = 'left'; cctx.fillText('The chart fills as the colony learns.', padL + 4, h / 2); return; }
+    let lo = refLen ? Math.min(refLen, histBest[histBest.length - 1]) : histBest[histBest.length - 1];
+    let hi = histBest[0];
+    lo *= 0.98; hi *= 1.02;
+    const X = (i) => padL + i / (histBest.length - 1) * pw;
+    const Y = (v) => padT + ph - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * ph;
+    if (refLen) {
+      cctx.strokeStyle = '#ffb000'; cctx.setLineDash([4, 4]);
+      cctx.beginPath(); cctx.moveTo(padL, Y(refLen)); cctx.lineTo(padL + pw, Y(refLen)); cctx.stroke();
+      cctx.setLineDash([]);
+    }
+    cctx.strokeStyle = 'rgba(255,61,154,0.55)'; cctx.lineWidth = 1;
+    cctx.beginPath();
+    histIter.forEach((v, i) => { if (i === 0) cctx.moveTo(X(i), Y(v)); else cctx.lineTo(X(i), Y(v)); });
+    cctx.stroke();
+    cctx.strokeStyle = '#00e5ff'; cctx.lineWidth = 2;
+    cctx.beginPath();
+    histBest.forEach((v, i) => { if (i === 0) cctx.moveTo(X(i), Y(v)); else cctx.lineTo(X(i), Y(v)); });
+    cctx.stroke();
+    cctx.lineWidth = 1;
+  }
+
+  // ------------------------------------------------------------------
+  // Main loop
+  // ------------------------------------------------------------------
+  let lastT = 0, lastStats = 0;
+  function frame(t) {
+    const dt = Math.min((t - lastT) / 1000, 1 / 15);
+    lastT = t;
+    if (S.playing && n >= 4) {
+      acc += S.rate * dt;
+      const t0 = performance.now();
+      while (acc >= 1) {
+        iterate();
+        acc -= 1;
+        if (performance.now() - t0 > 12) { acc = Math.min(acc, 0.999); break; }
+      }
+    }
+    draw();
+    if (t - lastStats > 120) { updateStats(); drawChart(); lastStats = t; }
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------
+  // Making city layouts
+  // ------------------------------------------------------------------
+  function gauss() { return (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 0.58; }
+  const clampX = (v) => Math.max(30, Math.min(WW - 30, v));
+  const clampY = (v) => Math.max(30, Math.min(WH - 30, v));
+
+  function layout(kind) {
+    const N = S.nCities, xs = [], ys = [];
+    if (kind === 'random') {
+      for (let i = 0; i < N; i++) { xs.push(40 + Math.random() * (WW - 80)); ys.push(40 + Math.random() * (WH - 80)); }
+    } else if (kind === 'circle') {
+      for (let i = 0; i < N; i++) {
+        const a = i / N * TAU;
+        xs.push(WW / 2 + Math.cos(a) * 300); ys.push(WH / 2 + Math.sin(a) * 280);
+      }
+    } else if (kind === 'cluster') {
+      const k = 4 + (N > 40 ? 1 : 0);
+      const centres = [];
+      for (let c = 0; c < k; c++) centres.push([120 + Math.random() * (WW - 240), 110 + Math.random() * (WH - 220)]);
+      for (let i = 0; i < N; i++) {
+        const c = centres[i % k];
+        xs.push(clampX(c[0] + gauss() * 55)); ys.push(clampY(c[1] + gauss() * 55));
+      }
+    } else {
+      const cols = Math.ceil(Math.sqrt(N * 1.43)), rows = Math.ceil(N / cols);
+      const gx = (WW - 160) / Math.max(1, cols - 1), gy = (WH - 160) / Math.max(1, rows - 1);
+      for (let i = 0; i < N; i++) { xs.push(80 + (i % cols) * gx); ys.push(80 + Math.floor(i / cols) * gy); }
+    }
+    setCities(xs, ys);
+  }
+  $('pRandom').addEventListener('click', () => layout('random'));
+  $('pCircle').addEventListener('click', () => layout('circle'));
+  $('pCluster').addEventListener('click', () => layout('cluster'));
+  $('pGrid').addEventListener('click', () => layout('grid'));
+  $('nCities').addEventListener('input', (e) => { S.nCities = Number(e.target.value); $('nV').textContent = S.nCities; });
+  $('nCities').addEventListener('change', () => layout('random'));
+
+  function cityArrays() { return [Array.from(cx), Array.from(cy)]; }
+  $('undoBtn').addEventListener('click', () => {
+    if (!n) return;
+    const a = cityArrays(); a[0].pop(); a[1].pop(); setCities(a[0], a[1]);
+  });
+  $('clearBtn').addEventListener('click', () => setCities([], []));
+
+  // ------------------------------------------------------------------
+  // Mouse and touch on the map
+  // ------------------------------------------------------------------
+  let dragCity = -1, moved = false;
+  function localPos(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left - ox) / sc, y: (e.clientY - r.top - oy) / sc };
+  }
+  function cityAt(p) {
+    const rr = 14 / sc;
+    let best = -1, bd = rr;
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(cx[i] - p.x, cy[i] - p.y);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = localPos(e);
+    const c = cityAt(p);
+    moved = false;
+    if (c >= 0) {
+      dragCity = c;
+      cv.setPointerCapture(e.pointerId);
+    } else if (p.x >= 0 && p.x <= WW && p.y >= 0 && p.y <= WH && n < MAX_CITIES) {
+      const a = cityArrays(); a[0].push(p.x); a[1].push(p.y);
+      setCities(a[0], a[1]);
+      dragCity = n - 1;
+      cv.setPointerCapture(e.pointerId);
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (dragCity < 0) return;
+    const p = localPos(e);
+    cx[dragCity] = Math.max(0, Math.min(WW, p.x));
+    cy[dragCity] = Math.max(0, Math.min(WH, p.y));
+    moved = true;
+    computeDistances();
+    resetColony();
+  });
+  function endDrag() {
+    if (dragCity >= 0 && moved) computeReference();
+    dragCity = -1;
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('dblclick', (e) => {
+    const c = cityAt(localPos(e));
+    if (c < 0) return;
+    const a = cityArrays(); a[0].splice(c, 1); a[1].splice(c, 1);
+    setCities(a[0], a[1]);
+  });
+
+  // ------------------------------------------------------------------
+  // Controls
+  // ------------------------------------------------------------------
+  function setPlaying(on) {
+    S.playing = on;
+    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
+  }
+  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
+  $('stepBtn').addEventListener('click', () => { setPlaying(false); iterate(); });
+  $('restartBtn').addEventListener('click', resetColony);
+
+  function setRateFromSlider(v) {
+    S.rate = Math.round(Math.pow(10, v / 20) * 10) / 10;
+    $('speedV').textContent = S.rate.toFixed(1) + ' rounds/sec';
+  }
+  $('speed').addEventListener('input', (e) => setRateFromSlider(Number(e.target.value)));
+  $('ants').addEventListener('input', (e) => { S.ants = Number(e.target.value); $('antsV').textContent = S.ants; });
+  $('alpha').addEventListener('input', (e) => { S.alpha = Number(e.target.value); $('alphaV').textContent = S.alpha.toFixed(1); });
+  $('beta').addEventListener('input', (e) => { S.beta = Number(e.target.value); $('betaV').textContent = S.beta.toFixed(1); });
+  $('rho').addEventListener('input', (e) => { S.rho = Number(e.target.value); $('rhoV').textContent = S.rho.toFixed(2); });
+  $('trailChk').addEventListener('change', (e) => { S.showTrails = e.target.checked; });
+  $('antChk').addEventListener('change', (e) => { S.showAnts = e.target.checked; });
+
+  function resetAll() {
+    const D0 = DEFAULTS;
+    S.ants = D0.ants; S.alpha = D0.alpha; S.beta = D0.beta; S.rho = D0.rho; S.nCities = D0.nCities;
+    S.showTrails = true; S.showAnts = true;
+    $('ants').value = D0.ants; $('antsV').textContent = D0.ants;
+    $('alpha').value = D0.alpha; $('alphaV').textContent = D0.alpha.toFixed(1);
+    $('beta').value = D0.beta; $('betaV').textContent = D0.beta.toFixed(1);
+    $('rho').value = D0.rho; $('rhoV').textContent = D0.rho.toFixed(2);
+    $('nCities').value = D0.nCities; $('nV').textContent = D0.nCities;
+    $('speed').value = D0.speedV; setRateFromSlider(D0.speedV);
+    $('trailChk').checked = true; $('antChk').checked = true;
+    setPlaying(true);
+    layout('random');
+  }
+  $('resetBtn').addEventListener('click', resetAll);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+  });
+
+  // ------------------------------------------------------------------
+  // Size and start
+  // ------------------------------------------------------------------
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    sc = Math.min((W - 40) / WW, (H - 70) / WH);
+    ox = (W - WW * sc) / 2;
+    oy = (H - WH * sc) / 2 - 6;
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+
+  resize();
+  setRateFromSlider(DEFAULTS.speedV);
+  layout('random');
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
