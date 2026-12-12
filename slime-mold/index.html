@@ -1,597 +1,1638 @@
 <!DOCTYPE html>
+<!--
+Slime Mold Network Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slime Mold (Physarum) Network Simulator | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Watch slime mold build a transport network on a map of the Tokyo area, compare it with the railways, or paint food and make living art.">
+
+<title>Slime Mold Network Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/slime-mold">
+<meta property="og:title" content="Slime Mold Network Simulator">
+<meta property="og:description" content="A brainless mold draws a railway map.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/slime-mold">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/slime-mold.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* colony pieces */
+  #ctl{background:rgba(14,4,7,.95);}
+  #run{display:flex;gap:6px;} #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #cv{cursor:crosshair;}
+  .rangewrap>span{flex:0 0 84px;white-space:nowrap;} #cv.dragging{cursor:grabbing;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:8px;}
+  .keys{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;}
+  #result{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(700px,calc(100vw - 670px));z-index:56;text-align:center;pointer-events:none;}
+  #result .stats{grid-template-columns:repeat(6,1fr);gap:5px;}
+  #result .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:5px 4px;}
+  #result .stat b{font-size:15px;white-space:nowrap;}
+  #result .stat span{display:block;line-height:1.35;}
+  #status{display:inline-block;margin-top:7px;padding:5px 22px 6px;color:var(--dim);background:rgba(3,4,8,.9);border:2px solid #7a849488;}
+  #status b{display:block;font-size:22px;letter-spacing:6px;line-height:1.3;}
+  #status em{display:block;font-style:normal;font-size:13px;letter-spacing:1px;color:#fff;margin-top:2px;}
+  #status i{display:block;font-style:normal;font-size:10px;color:#c8d1df;margin-bottom:3px;}
+  #status span{display:block;font-size:9.5px;letter-spacing:.6px;color:#c8d1df;}
+  #status.learning{color:#ff2b2b;border-color:#ff2b2b;background:rgba(60,4,4,.92);box-shadow:0 0 22px rgba(255,43,43,.45);}
+  #status.settled{color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.92);box-shadow:0 0 22px rgba(61,255,138,.45);}
+  body.hud-hidden #result{opacity:0;}
+  @media (max-width:1400px){ #result{width:min(700px,calc(100vw - 670px));} #result .stat b{font-size:13px;} }
+  @media (max-width:1180px){ #result .stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:900px){
+    #result{top:40px;width:calc(100vw - 20px);}
+    #result .stats{grid-template-columns:repeat(3,1fr);gap:4px;}
+    #result .stat{padding:3px;}
+    #result .stat span{font-size:7.5px;letter-spacing:.5px;}
+    #status{margin-top:4px;padding:1px 14px 2px;}
+    #status b{font-size:15px;letter-spacing:4px;}
+    #status span,#status i{display:none;}
+    #status em{font-size:9.5px;letter-spacing:.3px;margin:0;}
+    #ctl{max-height:40vh;}
+    @supports (height:100dvh){ #ctl{max-height:40dvh;} }
   }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: #020509;
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
-  .seg.c2 { grid-template-columns: repeat(2, 1fr); }
-  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
-  .seg.c4 { grid-template-columns: repeat(4, 1fr); }
-  .seg .btn { padding: 7px 2px; text-align: center; font-size: 12px; }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  select {
-    background: #02050a;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 7px;
-    font: inherit;
-    flex: 1;
-    min-width: 0;
-  }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  #presetInfo { border: 1px solid var(--amber); color: var(--amber); padding: 8px; line-height: 1.45; margin-bottom: 8px; min-height: 54px; }
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+  .sample{font:inherit;font-size:9px;letter-spacing:1px;color:var(--dim);background:rgba(0,0,0,.4);border:1px solid #ffffff22;padding:4px;cursor:pointer;}
+  .sample canvas{display:block;width:100%;height:46px;margin-bottom:3px;}
+  .sample:hover{color:#fff;border-color:var(--red-dim);}
+  .sample.on{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,43,43,.35);}
+  #views{display:flex;justify-content:center;gap:5px;margin-top:6px;}
+  #views[hidden]{display:none;}
+  #views .btn{pointer-events:auto;background:rgba(3,4,8,.92);white-space:nowrap;}
+  #views .btn.active{color:var(--red);border-color:var(--red);}
+  body.hud-hidden #views .btn{pointer-events:none;}
+  @media (max-width:900px){ #views{margin-top:3px;} #views .btn{padding:3px 8px;} }
+  @media (max-width:900px){ body.comparing #ctl{visibility:hidden;} }
+  .rangewrap.off{opacity:.3;filter:grayscale(1);cursor:not-allowed;}
+  .rangewrap.off input{pointer-events:none;}
+  #toast{top:auto;bottom:118px;}   /* keeps messages off the LEARNING sign */
+  #btn-go{pointer-events:auto;margin-top:7px;padding:9px 34px;font-size:15px;letter-spacing:4px;color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.95);box-shadow:0 0 18px rgba(61,255,138,.4);}
+  #btn-go[hidden]{display:none;}
+  body.hud-hidden #btn-go{pointer-events:none;}
+  @media (max-width:900px){ #btn-go{margin-top:3px;padding:4px 22px;font-size:12px;} }
+  #btn-fresh{order:1;color:#3dff8a;border:1px dashed #3dff8a;background:rgba(3,44,20,.6);}
+  #btn-fresh:hover{background:rgba(6,80,36,.8);color:#fff;}
+  #btn-fresh.on{border-style:solid;background:#3dff8a;color:#03140a;box-shadow:0 0 14px rgba(61,255,138,.45);}
+  /* slime pieces */
+  #status{padding:3px 20px 4px;margin-top:6px;}
+  #status b{display:inline-block;font-size:19px;letter-spacing:5px;vertical-align:middle;}
+  #status em{display:inline-block;margin:0 0 0 12px;vertical-align:middle;}
+  #views{margin-top:5px;} #views .btn{padding-top:5px;padding-bottom:5px;}
+  @media (max-width:900px){ #status b{font-size:14px;letter-spacing:3px;} #status em{margin-left:8px;} }
+  #modes{display:flex;gap:6px;margin-top:8px;} #modes .chip{flex:1;}
+  #modes .chip.on{background:var(--red);color:#120204;border-color:var(--red);}
+  #hint{white-space:nowrap;}
+  .gone{display:none !important;}
 </style>
 </head>
 <body>
 
-<header>
-  <span class="logo">RV·SLIME</span>
-  <span class="subtitle">SLIME MOLD (PHYSARUM) NETWORK BUILDER &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">WAKING THE MOLD</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint">Click or drag to place food (white rings). The slime reaches for it and joins it with roads.</div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
 
-  <aside>
+<div id="result">
+  <div class="stats">
+    <div class="stat"><b id="s1">—</b><span id="l1"></span></div>
+    <div class="stat"><b id="s2">—</b><span id="l2"></span></div>
+    <div class="stat"><b id="s3">—</b><span id="l3"></span></div>
+    <div class="stat"><b id="s4">—</b><span id="l4"></span></div>
+    <div class="stat"><b id="s5">—</b><span id="l5"></span></div>
+    <div class="stat"><b id="s6">—</b><span id="l6"></span></div>
+  </div>
+  <div id="status"></div>
+  <div><button class="btn" id="btn-go">▶ START</button></div>
+  <div id="views"><button class="btn" data-view="over">ONE MAP</button><button class="btn" data-view="side">SIDE BY SIDE</button><button class="btn" data-view="">LIVE MOLD</button></div>
+</div>
 
-    <div class="block">
-      <h3>PICK A LOOK</h3>
-      <div class="seg c4" id="presets"></div>
-      <div id="presetInfo"></div>
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Grow again from the start (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+    <div id="modes"><button class="chip" id="mode-exp">NETWORK EXPERIMENT</button><button class="chip" id="mode-art">SWARM ART</button></div>
+
+    <h4>SLIDERS</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="0" max="40" step="1"><b id="speedV"></b></div>
+    <div class="only-exp">
+      <div class="rangewrap"><span>FOOD POINTS</span><input id="count" type="range" min="4" max="60" step="1"><b id="countV"></b></div>
+      <div class="rangewrap"><span>FOOD PULL</span><input id="flow" type="range" min="25" max="90" step="1"><b id="flowV"></b></div>
+      <div class="rangewrap"><span>THRIFT</span><input id="gamma" type="range" min="12" max="24" step="1"><b id="gammaV"></b></div>
+    </div>
+    <div class="only-art">
+      <div class="rangewrap"><span>AGENTS</span><input id="agents" type="range" min="1000" max="100000" step="1000"><b id="agentsV"></b></div>
+      <div class="rangewrap"><span>LOOK ANGLE</span><input id="sa" type="range" min="5" max="90" step="1"><b id="saV"></b></div>
+      <div class="rangewrap"><span>LOOK AHEAD</span><input id="sd" type="range" min="2" max="40" step="1"><b id="sdV"></b></div>
+      <div class="rangewrap"><span>TURNING</span><input id="ta" type="range" min="3" max="90" step="1"><b id="taV"></b></div>
+      <div class="rangewrap"><span>TRAIL FADE</span><input id="decay" type="range" min="1" max="40" step="1"><b id="decayV"></b></div>
+      <div class="rangewrap"><span>BRIGHTNESS</span><input id="bright" type="range" min="2" max="30" step="1"><b id="brightV"></b></div>
     </div>
 
-    <div class="block">
-      <h3>FOOD</h3>
-      <div class="seg c2">
-        <button class="btn on" id="toolAdd">ADD FOOD</button>
-        <button class="btn" id="toolErase">REMOVE FOOD</button>
-      </div>
-      <div class="seg c2">
-        <button class="btn" id="scatterBtn">12 RANDOM FOODS</button>
-        <button class="btn" id="clearFoodBtn">CLEAR FOOD</button>
-      </div>
+    <div class="only-exp">
+      <h4>MAP</h4>
+      <div class="chips" id="maps"></div>
+      <div class="note" id="mapNote"></div>
+    </div>
+    <div class="only-art">
+      <h4>PICK A LOOK</h4>
+      <div class="chips" id="presets"></div>
+      <div class="note" id="presetInfo"></div>
+      <h4>COLOURS</h4>
+      <div class="chips" id="palettes"></div>
+      <h4>THE SLIME STARTS</h4>
+      <div class="chips" id="spawns"></div>
     </div>
 
-    <div class="block">
-      <h3>SIMULATION</h3>
-      <div class="row">
-        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
-        <button class="btn amber" id="restartBtn">RESTART</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-      <div class="row">
-        <label for="spawnSel">Start with the slime...</label>
-        <select id="spawnSel">
-          <option value="centre">In the middle</option>
-          <option value="random" selected>Everywhere</option>
-          <option value="ring">On a ring, facing in</option>
-        </select>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed (steps per frame)</span><b id="speedV">2</b></div>
-        <input type="range" id="speed" min="1" max="6" step="1" value="2">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Brightness</span><b id="brightV">0.5</b></div>
-        <input type="range" id="bright" min="0.1" max="1.5" step="0.05" value="0.5">
-      </div>
-      <div class="row">
-        <label for="palSel">Colours</label>
-        <select id="palSel">
-          <option value="hud">HUD cyan</option>
-          <option value="gold">Slime gold</option>
-          <option value="neon">Neon pink</option>
-          <option value="green">Green</option>
-        </select>
-      </div>
+    <h4>TAP ON THE MAP TO</h4>
+    <div class="chips"><button class="chip" id="tool-look" title="L">LOOK</button><button class="chip" id="tool-add" title="A">ADD FOOD</button><button class="chip" id="tool-remove" title="D">REMOVE FOOD</button></div>
+    <div class="chips only-art" style="margin-top:7px"><button class="chip" id="btn-scatter">12 RANDOM FOODS</button><button class="chip" id="btn-clear">CLEAR FOOD</button></div>
+    <div class="note" id="toolNote"></div>
+
+    <div class="only-exp">
+      <h4>SHOW</h4>
+      <div class="chips" style="margin-bottom:9px"><button class="chip" id="look-organic">ORGANIC SLIME</button><button class="chip" id="look-real">REAL MOLD</button><button class="chip" id="look-tubes">CLEAN TUBES</button></div>
+      <div class="chips"><button class="chip" id="sh-names">PLACE NAMES</button><button class="chip" id="sh-hills" title="The experimenters used light to make mountains unwelcome">LIGHT ON MOUNTAINS</button><button class="chip" id="sh-rail">RAILWAYS</button></div>
+      <div class="chips" style="margin-top:9px"><button class="chip" id="btn-step" title="S">+50 STEPS</button><button class="chip" id="btn-finish" title="F">JUMP TO THE END</button></div>
     </div>
 
-    <div class="block">
-      <h3>THE SLIME'S BRAIN (EACH SMALL AGENT)</h3>
-      <div class="sliderline">
-        <div class="lab"><span>Number of agents</span><b id="agentsV">40,000</b></div>
-        <input type="range" id="agents" min="1000" max="100000" step="1000" value="40000">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>How wide it looks (sensor angle)</span><b id="saV">45&deg;</b></div>
-        <input type="range" id="sa" min="5" max="90" step="1" value="45">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>How far it looks ahead</span><b id="sdV">9</b></div>
-        <input type="range" id="sd" min="2" max="40" step="1" value="9">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>How sharply it turns</span><b id="taV">45&deg;</b></div>
-        <input type="range" id="ta" min="3" max="90" step="1" value="45">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Trail fades away</span><b id="decayV">0.10</b></div>
-        <input type="range" id="decay" min="0.01" max="0.4" step="0.01" value="0.1">
-      </div>
-    </div>
+    <h4>WHAT IS THIS?</h4>
+    <div class="note">Physarum is a yellow slime mold: one single cell, with no brain and no eyes. It spreads out, finds food, then keeps the tubes that carry a lot and lets the rest wither.</div>
+  </div>
+</div>
 
-    <div class="block">
-      <h3>WHAT IS HAPPENING</h3>
-      <div class="stats">
-        <div class="stat"><b id="stSteps">0</b><span>STEPS</span></div>
-        <div class="stat"><b id="stArea">0%</b><span>MAP COVERED BY ROADS</span></div>
-        <div class="stat"><b id="stAgents">0</b><span>AGENTS</span></div>
-        <div class="stat"><b id="stFood">0</b><span>FOOD POINTS</span></div>
-      </div>
-    </div>
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the map (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
 
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info">
-        <b>Physarum</b> is a yellow slime mold. It is one single cell. It has <b>no brain and no eyes</b>, yet it can find food and build a smart network of tubes to join the food together.
-        <br><br>
-        Here, thousands of tiny agents each follow three simple rules: <b>smell the trail in front, to the left and to the right; turn toward the strongest smell; move forward and leave your own trail.</b>
-        Trails that many agents use get stronger. Trails nobody uses fade. So roads grow by themselves.
-        <br><br>
-        In 2010 scientists in Japan put oat flakes where the big cities around <b>Tokyo</b> are, and let real slime mold grow. It made a network almost as good as the real Tokyo train map. Try it: press <b>12 RANDOM FOODS</b>.
-      </div>
-    </div>
-
-  </aside>
-</main>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE SLIME MOLD NETWORK</h3>
+  <p><b>THE EXPERIMENT</b> In 2010 Atsushi Tero and colleagues (Science) placed oat flakes like the cities around Tokyo and let Physarum join them. Its network was about as good as the real railway system.</p>
+  <p><b>THE MODEL</b> The network experiment uses the flow rule from that work: busy tubes grow thick, idle tubes shrink. SWARM ART uses many small agents following trails, an idea studied by Jeff Jones.</p>
+  <p><b>THE MAP</b> This is a recreation, not the original data. The coastline is from Natural Earth (public domain). Mountains, places and the simplified railways are approximate, and distances are straight-line estimates.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const PI = Math.PI, TAU = PI * 2;
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => Math.round(n).toLocaleString('en-US');
+const TAU = 2 * Math.PI;
 
-  const MW = 480, MH = 300;           // the slime map is 480 x 300 cells
-  const MAXA = 100000;
+// ------------------------------------------------------------------
+// Japan data (positions are approximate)
+// ------------------------------------------------------------------
+const KM = 111.2, KX = Math.cos(36 * Math.PI / 180) * KM;
+const geo = (lon, lat) => [(lon - 138.3) * KX, (36.95 - lat) * KM];
+const CITIES = [['Tokyo',35.681,139.767],['Yokohama',35.444,139.638],['Kawasaki',35.531,139.697],['Saitama',35.862,139.645],['Chiba',35.607,140.106],['Hachioji',35.656,139.339],['Tachikawa',35.698,139.414],['Machida',35.546,139.439],['Funabashi',35.695,139.983],['Kashiwa',35.867,139.976],['Narita',35.776,140.318],['Kisarazu',35.376,139.925],['Tateyama',34.997,139.870],['Mobara',35.429,140.288],['Choshi',35.735,140.827],['Yokosuka',35.281,139.672],['Odawara',35.265,139.152],['Fujisawa',35.339,139.490],['Atsugi',35.443,139.362],['Kumagaya',36.147,139.389],['Kawagoe',35.925,139.486],['Chichibu',35.992,139.085],['Takasaki',36.322,139.013],['Maebashi',36.389,139.063],['Ota',36.291,139.375],['Utsunomiya',36.555,139.883],['Oyama',36.315,139.800],['Nikko',36.750,139.598],['Mito',36.366,140.471],['Tsukuba',36.083,140.076],['Tsuchiura',36.072,140.196],['Hitachi',36.599,140.651],['Kashima',35.966,140.645],['Otsuki',35.611,138.940],['Numazu',35.096,138.864],['Kofu',35.662,138.568]];
+// coastline: Natural Earth 1:10m (public domain), cut to the region
+const COAST = [[[133.423,34.446],[133.412,34.424],[133.34,34.348],[133.326,34.336],[133.297,34.324],[133.282,34.321],[133.272,34.323],[133.264,34.331],[133.272,34.339],[133.282,34.343],[133.297,34.345],[133.304,34.35],[133.315,34.366],[133.304,34.378],[133.282,34.383],[133.257,34.382],[133.257,34.39],[133.275,34.402],[133.268,34.421],[133.246,34.427],[133.228,34.377],[133.214,34.363],[133.196,34.353],[133.182,34.341],[133.203,34.328],[133.21,34.307],[133.203,34.289],[133.185,34.28],[133.178,34.282],[133.167,34.292],[133.16,34.294],[133.156,34.292],[133.146,34.282],[133.124,34.277],[133.102,34.257],[133.092,34.253],[133.077,34.26],[133.07,34.277],[133.074,34.318],[133.077,34.318],[133.088,34.326],[133.102,34.345],[133.113,34.351],[133.117,34.343],[133.117,34.326],[133.113,34.314],[133.135,34.318],[133.149,34.351],[133.167,34.355],[133.167,34.363],[133.153,34.373],[133.135,34.382],[133.124,34.385],[133.113,34.383],[133.102,34.385],[133.092,34.39],[133.081,34.382],[133.084,34.351],[133.059,34.333],[133.02,34.323],[132.912,34.314],[132.883,34.304],[132.854,34.287],[132.836,34.311],[132.818,34.304],[132.8,34.284],[132.778,34.274],[132.764,34.27],[132.764,34.263],[132.771,34.253],[132.778,34.243],[132.771,34.235],[132.757,34.233],[132.728,34.231],[132.703,34.226],[132.656,34.199],[132.627,34.198],[132.624,34.203],[132.62,34.209],[132.616,34.216],[132.613,34.218],[132.606,34.216],[132.598,34.213],[132.598,34.208],[132.595,34.204],[132.566,34.193],[132.555,34.193],[132.544,34.204],[132.559,34.218],[132.552,34.231],[132.534,34.245],[132.523,34.27],[132.508,34.284],[132.505,34.287],[132.505,34.301],[132.508,34.309],[132.508,34.316],[132.505,34.328],[132.512,34.329],[132.523,34.334],[132.53,34.334],[132.526,34.346],[132.519,34.353],[132.5,34.362],[132.5,35.234],[132.53,35.245],[132.534,35.258],[132.552,35.263],[132.577,35.273],[132.62,35.285],[132.638,35.295],[132.652,35.312],[132.663,35.329],[132.67,35.354],[132.674,35.373],[132.674,35.385],[132.67,35.4],[132.652,35.407],[132.631,35.42],[132.624,35.43],[132.634,35.44],[132.656,35.444],[132.681,35.449],[132.703,35.449],[132.735,35.449],[132.75,35.452],[132.753,35.456],[132.746,35.464],[132.724,35.471],[132.735,35.472],[132.753,35.478],[132.775,35.481],[132.804,35.494],[132.836,35.506],[132.865,35.511],[132.922,35.513],[132.948,35.518],[132.969,35.516],[132.973,35.542],[132.991,35.545],[133.016,35.54],[133.034,35.547],[133.041,35.562],[133.052,35.574],[133.066,35.581],[133.081,35.576],[133.092,35.587],[133.092,35.601],[133.106,35.597],[133.12,35.586],[133.142,35.57],[133.156,35.562],[133.189,35.572],[133.207,35.572],[133.225,35.582],[133.232,35.579],[133.225,35.569],[133.228,35.565],[133.239,35.564],[133.246,35.567],[133.268,35.574],[133.286,35.576],[133.308,35.577],[133.326,35.569],[133.311,35.562],[133.3,35.559],[133.286,35.554],[133.272,35.55],[133.257,35.537],[133.254,35.533],[133.254,35.521],[133.261,35.51],[133.264,35.496],[133.293,35.481],[133.329,35.466],[133.362,35.461],[133.38,35.456],[133.401,35.454],[133.419,35.457],[133.441,35.491],[133.491,35.51],[133.527,35.523],[133.581,35.533],[133.632,35.521],[133.732,35.503],[133.912,35.515],[134.01,35.537],[134.035,35.52],[134.175,35.537],[134.236,35.547],[134.262,35.554],[134.283,35.565],[134.294,35.586],[134.344,35.594],[134.352,35.594],[134.362,35.596],[134.377,35.611],[134.413,35.621],[134.467,35.638],[134.499,35.653],[134.539,35.672],[134.589,35.66],[134.647,35.665],[134.69,35.663],[134.766,35.667],[134.798,35.665],[134.812,35.662],[134.834,35.657],[134.841,35.645],[134.863,35.658],[134.881,35.657],[134.884,35.646],[134.899,35.65],[134.917,35.645],[134.928,35.641],[134.946,35.655],[134.953,35.658],[134.964,35.662],[134.96,35.673],[134.989,35.69],[135.01,35.69],[135.028,35.694],[135.046,35.702],[135.086,35.726],[135.082,35.739],[135.133,35.751],[135.183,35.76],[135.208,35.763],[135.226,35.773],[135.252,35.758],[135.262,35.739],[135.277,35.731],[135.291,35.712],[135.306,35.689],[135.306,35.672],[135.298,35.658],[135.28,35.668],[135.259,35.657],[135.248,35.636],[135.241,35.623],[135.234,35.614],[135.205,35.587],[135.187,35.565],[135.187,35.545],[135.198,35.54],[135.208,35.542],[135.208,35.559],[135.223,35.569],[135.234,35.584],[135.248,35.592],[135.255,35.57],[135.266,35.567],[135.27,35.564],[135.262,35.557],[135.252,35.557],[135.241,35.559],[135.237,35.542],[135.302,35.513],[135.316,35.518],[135.324,35.525],[135.334,35.508],[135.331,35.494],[135.324,35.486],[135.316,35.467],[135.313,35.459],[135.32,35.447],[135.331,35.454],[135.342,35.471],[135.352,35.488],[135.37,35.486],[135.396,35.476],[135.403,35.483],[135.403,35.506],[135.374,35.501],[135.349,35.51],[135.338,35.537],[135.36,35.554],[135.374,35.557],[135.403,35.559],[135.417,35.562],[135.424,35.57],[135.435,35.581],[135.439,35.591],[135.464,35.603],[135.457,35.587],[135.453,35.572],[135.471,35.565],[135.482,35.559],[135.478,35.543],[135.482,35.533],[135.478,35.527],[135.478,35.523],[135.489,35.521],[135.496,35.523],[135.504,35.532],[135.511,35.548],[135.511,35.53],[135.507,35.511],[135.511,35.498],[135.529,35.493],[135.558,35.491],[135.568,35.493],[135.576,35.496],[135.597,35.505],[135.604,35.516],[135.626,35.532],[135.648,35.543],[135.669,35.535],[135.666,35.53],[135.64,35.521],[135.633,35.493],[135.622,35.486],[135.644,35.481],[135.698,35.491],[135.723,35.491],[135.738,35.5],[135.748,35.513],[135.748,35.533],[135.72,35.521],[135.709,35.54],[135.691,35.545],[135.705,35.562],[135.738,35.57],[135.748,35.564],[135.756,35.548],[135.777,35.55],[135.795,35.532],[135.81,35.527],[135.835,35.535],[135.824,35.538],[135.817,35.547],[135.802,35.569],[135.806,35.576],[135.817,35.577],[135.828,35.569],[135.838,35.574],[135.856,35.579],[135.853,35.586],[135.846,35.592],[135.838,35.599],[135.835,35.613],[135.831,35.618],[135.817,35.631],[135.813,35.643],[135.824,35.645],[135.842,35.633],[135.853,35.624],[135.867,35.618],[135.903,35.624],[135.91,35.614],[135.921,35.608],[135.939,35.618],[135.95,35.63],[135.972,35.626],[135.982,35.631],[135.982,35.643],[135.964,35.655],[135.972,35.677],[135.975,35.69],[135.972,35.702],[135.957,35.7],[135.957,35.729],[135.982,35.739],[136.018,35.765],[136.033,35.746],[136.033,35.738],[136.04,35.722],[136.047,35.704],[136.044,35.692],[136.033,35.692],[136.026,35.68],[136.044,35.67],[136.047,35.658],[136.069,35.662],[136.076,35.679],[136.083,35.684],[136.083,35.69],[136.083,35.704],[136.094,35.716],[136.094,35.724],[136.094,35.743],[136.101,35.76],[136.101,35.776],[136.087,35.795],[136.076,35.812],[136.069,35.825],[136.047,35.839],[136.011,35.871],[135.993,35.885],[135.997,35.913],[135.993,35.935],[135.972,35.96],[135.957,35.972],[135.964,35.999],[135.986,36.011],[136,36.025],[136.018,36.057],[136.033,36.08],[136.044,36.111],[136.094,36.161],[136.108,36.185],[136.119,36.2],[136.134,36.224],[136.119,36.246],[136.123,36.253],[136.144,36.254],[136.162,36.253],[136.198,36.264],[136.278,36.322],[136.299,36.347],[136.346,36.366],[136.382,36.391],[136.429,36.433],[136.641,36.663],[136.688,36.73],[136.76,36.871],[136.767,36.889],[136.767,36.913],[136.76,36.92],[136.749,36.926],[136.753,36.935],[136.76,36.952],[136.767,36.98],[136.76,37.001],[136.742,37.014],[136.731,37.048],[136.72,37.055],[136.717,37.077],[136.728,37.127],[136.72,37.143],[136.71,37.149],[136.699,37.148],[136.695,37.136],[136.677,37.137],[136.67,37.149],[136.674,37.176],[136.681,37.198],[136.692,37.215],[136.706,37.229],[136.699,37.239],[136.713,37.251],[136.728,37.269],[136.735,37.284],[136.724,37.298],[136.72,37.325],[136.749,37.359],[136.785,37.374],[136.843,37.399],[136.882,37.408],[136.904,37.399],[136.936,37.399],[137.044,37.448],[137.073,37.453],[137.091,37.473],[137.113,37.487],[137.257,37.524],[137.296,37.531],[137.34,37.517],[137.35,37.506],[137.343,37.487],[137.347,37.475],[137.358,37.467],[137.358,37.453],[137.35,37.446],[137.325,37.44],[137.307,37.44],[137.286,37.443],[137.268,37.436],[137.253,37.43],[137.246,37.414],[137.239,37.381],[137.25,37.357],[137.268,37.355],[137.264,37.34],[137.264,37.327],[137.257,37.315],[137.239,37.301],[137.232,37.293],[137.21,37.293],[137.167,37.301],[137.109,37.283],[137.091,37.261],[137.07,37.239],[137.07,37.218],[137.055,37.21],[137.034,37.205],[137.026,37.191],[137.016,37.185],[136.98,37.197],[136.962,37.207],[136.947,37.217],[136.958,37.229],[136.962,37.235],[136.951,37.234],[136.944,37.225],[136.929,37.222],[136.926,37.213],[136.915,37.198],[136.893,37.173],[136.879,37.144],[136.897,37.139],[136.893,37.117],[136.886,37.11],[136.868,37.11],[136.868,37.088],[136.861,37.077],[136.875,37.07],[136.893,37.073],[136.915,37.082],[136.933,37.08],[136.962,37.051],[136.98,37.046],[137.005,37.055],[137.023,37.095],[137.037,37.102],[137.048,37.099],[137.055,37.08],[137.048,37.023],[137.055,36.967],[137.026,36.938],[137.026,36.915],[136.987,36.871],[137.005,36.835],[137.052,36.812],[137.08,36.79],[137.127,36.776],[137.156,36.761],[137.196,36.758],[137.242,36.764],[137.3,36.758],[137.332,36.763],[137.35,36.783],[137.383,36.8],[137.394,36.827],[137.408,36.845],[137.412,36.862],[137.419,36.877],[137.415,36.898],[137.426,36.921],[137.448,36.933],[137.498,36.955],[137.588,36.97],[137.682,36.987],[137.808,37.031],[137.898,37.058],[137.998,37.11],[138.052,37.131],[138.078,37.149],[138.099,37.171],[138.164,37.161],[138.207,37.17],[138.243,37.183],[138.326,37.23],[138.438,37.321],[138.549,37.377],[138.578,37.403],[138.596,37.435],[138.621,37.477],[138.661,37.524],[138.718,37.565],[138.747,37.597],[138.765,37.634],[138.808,37.761],[138.826,37.798],[138.859,37.828],[138.931,37.875],[139.06,37.946],[139.068,37.955],[139.093,37.955],[139.132,37.958],[139.215,37.99],[139.24,38.004],[139.305,38.043],[139.41,38.132],[139.424,38.151],[139.431,38.169],[139.464,38.375],[139.474,38.412],[139.492,38.455],[139.528,38.509],[139.579,38.606],[139.6,38.649],[139.626,38.681],[139.716,38.745],[139.748,38.779],[139.773,38.818],[139.816,38.941],[139.856,39.032],[139.867,39.062],[139.874,39.098],[139.881,39.115],[139.892,39.133],[139.896,39.152],[139.899,39.194],[139.903,39.225],[139.917,39.262],[139.932,39.287],[139.964,39.299],[139.996,39.328],[140.022,39.407],[140.047,39.505],[140.058,39.697],[140.058,39.728],[140.04,39.77],[140.04,39.794],[140.029,39.824],[140.004,39.851],[139.968,39.88],[139.921,39.898],[139.878,39.893],[139.863,39.883],[139.856,39.871],[139.845,39.861],[139.827,39.858],[139.759,39.858],[139.752,39.866],[139.737,39.892],[139.73,39.903],[139.708,39.924],[139.705,39.946],[139.719,39.952],[139.701,39.961],[139.698,39.988],[139.701,40.006],[139.744,39.983],[139.802,39.962],[139.824,39.961],[139.867,39.984],[139.903,40.018],[139.978,40.126],[139.993,40.17],[139.989,40.19],[140.004,40.222],[140.011,40.236],[140.022,40.334],[140.025,40.354],[140.011,40.368],[140,40.378],[139.964,40.403],[139.946,40.418],[139.942,40.435],[139.946,40.477],[139.942,40.521],[139.942,40.545],[139.932,40.555],[139.928,40.57],[139.914,40.586],[139.878,40.584],[139.856,40.591],[139.86,40.609],[139.881,40.626],[139.899,40.643],[139.924,40.646],[139.939,40.67],[139.96,40.678],[139.971,40.694],[139.986,40.717],[139.996,40.743],[140.047,40.768],[140.068,40.766],[140.094,40.749],[140.108,40.744],[140.122,40.744],[140.14,40.749],[140.155,40.761],[140.198,40.786],[140.22,40.778],[140.241,40.783],[140.259,40.795],[140.27,40.812],[140.295,40.874],[140.31,40.937],[140.317,40.954],[140.317,40.979],[140.32,40.999],[140.32,41.028],[140.324,41.028],[140.342,41.004],[140.349,40.998],[140.364,40.992],[140.371,40.986],[140.382,40.989],[140.374,41.013],[140.371,41.021],[140.378,41.028],[140.385,41.03],[140.396,41.026],[140.407,41.026],[140.403,41.035],[140.4,41.04],[140.378,41.038],[140.367,41.038],[140.349,41.038],[140.346,41.045],[140.342,41.05],[140.335,41.045],[140.328,41.041],[140.324,41.045],[140.324,41.07],[140.32,41.084],[140.299,41.111],[140.281,41.119],[140.266,41.121],[140.248,41.124],[140.245,41.134],[140.256,41.139],[140.281,41.141],[140.302,41.136],[140.32,41.149],[140.328,41.171],[140.331,41.192],[140.328,41.202],[140.331,41.212],[140.331,41.237],[140.342,41.246],[140.338,41.259],[140.342,41.266],[140.36,41.254],[140.378,41.244],[140.392,41.241],[140.41,41.225],[140.436,41.198],[140.461,41.183],[140.482,41.183],[140.511,41.198],[140.526,41.22],[140.547,41.225],[140.594,41.22],[140.634,41.195],[140.644,41.171],[140.637,41.144],[140.634,41.116],[140.63,41.106],[140.63,41.094],[140.637,41.072],[140.641,41.041],[140.655,41.008],[140.673,40.896],[140.702,40.854],[140.752,40.835],[140.799,40.839],[140.832,40.868],[140.853,40.884],[140.871,40.915],[140.864,40.922],[140.864,40.933],[140.868,40.942],[140.871,40.945],[140.864,40.947],[140.853,40.945],[140.846,40.947],[140.839,40.954],[140.85,40.957],[140.86,40.957],[140.86,40.965],[140.86,40.972],[140.871,40.977],[140.868,40.984],[140.871,40.989],[140.882,41.008],[140.889,41.011],[140.904,41.009],[140.914,40.996],[140.94,40.994],[140.95,40.991],[140.958,40.977],[140.965,40.969],[140.983,40.96],[140.983,40.954],[140.979,40.952],[140.976,40.947],[140.976,40.938],[140.979,40.935],[140.99,40.935],[141.012,40.93],[141.033,40.918],[141.048,40.915],[141.058,40.916],[141.069,40.911],[141.073,40.9],[141.084,40.886],[141.094,40.881],[141.112,40.873],[141.127,40.873],[141.148,40.879],[141.163,40.891],[141.184,40.911],[141.228,40.987],[141.235,41.016],[141.242,41.082],[141.249,41.099],[141.246,41.107],[141.253,41.119],[141.264,41.126],[141.271,41.136],[141.278,41.155],[141.271,41.185],[141.256,41.212],[141.235,41.237],[141.206,41.264],[141.184,41.278],[141.163,41.278],[141.152,41.264],[141.145,41.256],[141.138,41.247],[141.138,41.242],[141.145,41.242],[141.148,41.249],[141.156,41.254],[141.159,41.256],[141.159,41.252],[141.156,41.247],[141.148,41.236],[141.112,41.214],[141.094,41.21],[141.073,41.197],[141.058,41.183],[141.033,41.187],[141.004,41.195],[140.994,41.193],[140.979,41.197],[140.965,41.19],[140.947,41.173],[140.907,41.173],[140.889,41.163],[140.875,41.166],[140.864,41.165],[140.828,41.146],[140.814,41.129],[140.799,41.129],[140.767,41.144],[140.767,41.185],[140.767,41.197],[140.778,41.207],[140.785,41.236],[140.781,41.252],[140.792,41.278],[140.799,41.303],[140.803,41.322],[140.803,41.33],[140.814,41.337],[140.824,41.364],[140.828,41.388],[140.835,41.418],[140.853,41.43],[140.886,41.467],[140.896,41.475],[140.9,41.48],[140.907,41.501],[140.907,41.513],[140.9,41.524],[140.904,41.528],[140.907,41.538],[140.914,41.546],[140.925,41.533],[140.95,41.523],[140.965,41.509],[140.979,41.497],[140.994,41.491],[141.004,41.487],[141.022,41.484],[141.066,41.48],[141.109,41.464],[141.141,41.433],[141.159,41.416],[141.181,41.406],[141.184,41.398],[141.195,41.388],[141.235,41.367],[141.274,41.354],[141.318,41.354],[141.35,41.361],[141.382,41.372],[141.411,41.391],[141.433,41.406],[141.447,41.418],[141.462,41.43],[141.465,41.426],[141.465,41.42],[141.462,41.413],[141.465,41.404],[141.462,41.401],[141.454,41.396],[141.454,41.393],[141.462,41.388],[141.458,41.377],[141.444,41.366],[141.44,41.35],[141.433,41.33],[141.422,41.313],[141.408,41.256],[141.404,41.231],[141.404,41.22],[141.39,41.161],[141.393,41.138],[141.397,41.128],[141.393,41.116],[141.393,41.102],[141.397,41.092],[141.386,41.03],[141.39,40.977],[141.39,40.933],[141.393,40.922],[141.404,40.817],[141.422,40.726],[141.436,40.67],[141.469,40.594],[141.483,40.574],[141.49,40.562],[141.519,40.538],[141.534,40.531],[141.548,40.531],[141.559,40.54],[141.577,40.542],[141.58,40.533],[141.588,40.521],[141.624,40.501],[141.681,40.45],[141.692,40.442],[141.721,40.413],[141.724,40.393],[141.742,40.385],[141.753,40.369],[141.757,40.359],[141.771,40.334],[141.775,40.327],[141.778,40.315],[141.786,40.307],[141.804,40.29],[141.829,40.251],[141.843,40.226],[141.836,40.214],[141.825,40.211],[141.814,40.202],[141.811,40.192],[141.814,40.184],[141.825,40.175],[141.854,40.167],[141.865,40.16],[141.876,40.14],[141.865,40.128],[141.847,40.114],[141.836,40.094],[141.843,40.07],[141.854,40.055],[141.919,40.008],[141.93,40.005],[141.94,40.001],[141.951,39.996],[141.955,39.974],[141.958,39.964],[141.962,39.954],[141.958,39.944],[141.944,39.932],[141.944,39.925],[141.951,39.907],[141.958,39.898],[141.966,39.892],[141.973,39.883],[141.976,39.853],[141.98,39.839],[142.002,39.778],[142.005,39.773],[142.005,39.768],[142.005,39.76],[142.009,39.753],[142.005,39.745],[141.994,39.734],[141.991,39.731],[141.984,39.707],[141.98,39.662],[141.98,39.648],[141.966,39.626],[141.962,39.611],[141.966,39.598],[142.012,39.637],[142.038,39.638],[142.03,39.63],[142.03,39.623],[142.03,39.618],[142.038,39.611],[142.027,39.594],[142.03,39.584],[142.059,39.562],[142.063,39.561],[142.066,39.557],[142.07,39.55],[142.07,39.54],[142.066,39.537],[142.059,39.534],[142.056,39.527],[142.052,39.523],[142.016,39.488],[141.998,39.481],[141.966,39.471],[141.951,39.461],[141.969,39.444],[141.998,39.446],[142.02,39.459],[142.03,39.478],[142.038,39.485],[142.052,39.478],[142.059,39.466],[142.045,39.461],[142.041,39.454],[142.038,39.441],[142.038,39.424],[142.03,39.417],[142.009,39.415],[142.002,39.414],[141.991,39.414],[141.98,39.412],[141.973,39.407],[141.951,39.392],[141.94,39.385],[141.966,39.375],[141.955,39.361],[141.926,39.346],[141.904,39.331],[141.926,39.324],[141.948,39.331],[141.966,39.341],[141.98,39.351],[141.984,39.328],[141.962,39.312],[141.915,39.295],[141.922,39.29],[141.93,39.284],[141.933,39.275],[141.926,39.275],[141.908,39.275],[141.901,39.275],[141.897,39.262],[141.901,39.248],[141.933,39.248],[141.948,39.25],[141.948,39.248],[141.948,39.228],[141.93,39.213],[141.901,39.204],[141.879,39.208],[141.883,39.192],[141.894,39.187],[141.926,39.187],[141.915,39.17],[141.894,39.159],[141.868,39.154],[141.843,39.152],[141.861,39.138],[141.908,39.11],[141.912,39.098],[141.89,39.089],[141.836,39.105],[141.818,39.091],[141.861,39.073],[141.872,39.062],[141.861,39.059],[141.847,39.057],[141.836,39.056],[141.822,39.057],[141.822,39.049],[141.832,39.044],[141.847,39.035],[141.854,39.025],[141.847,39.022],[141.807,39.029],[141.768,39.025],[141.746,39.027],[141.728,39.037],[141.728,39.022],[141.735,39.01],[141.742,39],[141.75,38.988],[141.735,38.99],[141.728,38.988],[141.714,38.975],[141.728,38.97],[141.735,38.961],[141.732,38.951],[141.717,38.948],[141.703,38.951],[141.692,38.959],[141.681,38.971],[141.674,38.981],[141.685,38.986],[141.692,38.995],[141.652,38.997],[141.638,38.985],[141.642,38.964],[141.645,38.922],[141.67,38.873],[141.674,38.851],[141.652,38.865],[141.649,38.87],[141.645,38.883],[141.642,38.888],[141.638,38.892],[141.631,38.89],[141.624,38.887],[141.616,38.885],[141.598,38.885],[141.588,38.882],[141.584,38.873],[141.584,38.855],[141.588,38.834],[141.588,38.826],[141.588,38.819],[141.573,38.806],[141.53,38.78],[141.523,38.769],[141.534,38.764],[141.537,38.757],[141.548,38.742],[141.566,38.728],[141.573,38.718],[141.566,38.703],[141.559,38.699],[141.555,38.703],[141.548,38.708],[141.544,38.708],[141.537,38.704],[141.526,38.689],[141.516,38.684],[141.49,38.677],[141.48,38.672],[141.462,38.661],[141.462,38.655],[141.472,38.645],[141.487,38.64],[141.534,38.639],[141.534,38.632],[141.526,38.618],[141.519,38.603],[141.512,38.598],[141.469,38.569],[141.483,38.558],[141.498,38.542],[141.516,38.536],[141.53,38.549],[141.541,38.534],[141.548,38.519],[141.548,38.502],[141.544,38.482],[141.53,38.483],[141.523,38.49],[141.519,38.498],[141.516,38.509],[141.501,38.47],[141.494,38.461],[141.501,38.458],[141.505,38.455],[141.505,38.451],[141.508,38.446],[141.483,38.441],[141.472,38.436],[141.469,38.429],[141.476,38.419],[141.476,38.409],[141.476,38.402],[141.487,38.392],[141.498,38.399],[141.519,38.402],[141.537,38.399],[141.548,38.385],[141.534,38.39],[141.519,38.39],[141.508,38.385],[141.501,38.372],[141.526,38.36],[141.53,38.34],[141.53,38.318],[141.544,38.303],[141.537,38.296],[141.526,38.267],[141.519,38.27],[141.49,38.292],[141.483,38.296],[141.469,38.296],[141.462,38.299],[141.462,38.306],[141.462,38.313],[141.469,38.318],[141.469,38.323],[141.458,38.331],[141.426,38.343],[141.429,38.35],[141.44,38.372],[141.429,38.38],[141.418,38.38],[141.411,38.379],[141.397,38.377],[141.386,38.38],[141.375,38.385],[141.354,38.402],[141.332,38.409],[141.303,38.407],[141.231,38.394],[141.202,38.385],[141.181,38.372],[141.174,38.348],[141.174,38.325],[141.17,38.323],[141.152,38.323],[141.148,38.33],[141.13,38.372],[141.123,38.367],[141.116,38.365],[141.105,38.367],[141.098,38.372],[141.08,38.362],[141.066,38.346],[141.055,38.33],[141.048,38.309],[141.058,38.314],[141.069,38.314],[141.08,38.311],[141.084,38.303],[141.08,38.294],[141.073,38.289],[141.062,38.284],[141.051,38.279],[141.019,38.245],[140.986,38.206],[140.968,38.171],[140.925,38.049],[140.918,38.007],[140.918,37.965],[140.932,37.892],[140.932,37.889],[140.958,37.85],[140.994,37.799],[141.004,37.764],[141.008,37.75],[141.019,37.74],[141.022,37.727],[141.022,37.706],[141.019,37.698],[141.008,37.685],[141.008,37.679],[141.012,37.673],[141.026,37.658],[141.03,37.647],[141.04,37.377],[141.037,37.345],[141.015,37.271],[141.015,37.24],[141.008,37.227],[141.008,37.134],[141.004,37.122],[140.986,37.09],[140.976,37.002],[140.961,36.967],[140.925,36.938],[140.918,36.936],[140.893,36.931],[140.86,36.915],[140.835,36.908],[140.821,36.894],[140.814,36.891],[140.803,36.886],[140.803,36.874],[140.803,36.857],[140.796,36.847],[140.792,36.837],[140.752,36.785],[140.742,36.768],[140.695,36.617],[140.637,36.54],[140.623,36.506],[140.608,36.433],[140.612,36.418],[140.623,36.379],[140.626,36.364],[140.616,36.337],[140.58,36.305],[140.565,36.283],[140.565,36.246],[140.58,36.161],[140.608,36.096],[140.644,36.013],[140.788,35.809],[140.832,35.761],[140.842,35.743],[140.853,35.738],[140.86,35.736],[140.864,35.734],[140.875,35.729],[140.878,35.721],[140.868,35.697],[140.86,35.687],[140.846,35.695],[140.839,35.704],[140.828,35.714],[140.803,35.709],[140.77,35.697],[140.72,35.682],[140.716,35.699],[140.662,35.689],[140.598,35.651],[140.482,35.565],[140.425,35.491],[140.385,35.381],[140.407,35.329],[140.414,35.302],[140.403,35.26],[140.4,35.223],[140.392,35.197],[140.378,35.177],[140.349,35.18],[140.331,35.158],[140.335,35.142],[140.32,35.13],[140.302,35.133],[140.295,35.147],[140.277,35.131],[140.252,35.135],[140.238,35.113],[140.202,35.115],[140.155,35.118],[140.133,35.123],[140.104,35.098],[140.101,35.076],[140.076,35.059],[140.054,35.059],[140.022,35.039],[139.989,35.02],[139.982,35.008],[139.975,34.99],[139.964,34.976],[139.964,34.959],[139.96,34.941],[139.953,34.929],[139.942,34.919],[139.928,34.907],[139.899,34.903],[139.881,34.902],[139.87,34.905],[139.856,34.902],[139.842,34.9],[139.838,34.905],[139.824,34.912],[139.824,34.922],[139.824,34.936],[139.809,34.944],[139.78,34.954],[139.755,34.956],[139.752,34.964],[139.752,34.976],[139.766,34.976],[139.784,34.974],[139.795,34.973],[139.809,34.976],[139.82,34.981],[139.827,34.99],[139.842,34.991],[139.86,34.986],[139.867,34.991],[139.87,35],[139.867,35.013],[139.856,35.022],[139.834,35.027],[139.834,35.037],[139.845,35.047],[139.849,35.059],[139.849,35.069],[139.838,35.088],[139.834,35.099],[139.838,35.135],[139.82,35.158],[139.824,35.17],[139.82,35.185],[139.824,35.199],[139.852,35.214],[139.867,35.224],[139.867,35.246],[139.849,35.272],[139.849,35.294],[139.809,35.305],[139.78,35.314],[139.78,35.319],[139.802,35.317],[139.824,35.329],[139.824,35.348],[139.838,35.359],[139.845,35.376],[139.892,35.364],[139.906,35.378],[139.906,35.393],[139.899,35.424],[139.914,35.434],[139.942,35.442],[139.96,35.456],[139.982,35.459],[140.007,35.474],[140.022,35.491],[140.043,35.513],[140.072,35.543],[140.09,35.54],[140.097,35.555],[140.101,35.567],[140.086,35.567],[140.083,35.586],[140.079,35.604],[140.065,35.616],[140.047,35.631],[140.032,35.641],[140.007,35.66],[139.996,35.657],[139.982,35.668],[139.95,35.672],[139.921,35.662],[139.939,35.636],[139.914,35.624],[139.896,35.614],[139.892,35.623],[139.881,35.624],[139.87,35.631],[139.863,35.631],[139.849,35.638],[139.842,35.63],[139.838,35.614],[139.824,35.623],[139.82,35.638],[139.806,35.638],[139.802,35.619],[139.788,35.603],[139.773,35.618],[139.777,35.641],[139.766,35.653],[139.759,35.631],[139.77,35.601],[139.784,35.581],[139.784,35.569],[139.798,35.54],[139.788,35.527],[139.788,35.513],[139.788,35.511],[139.777,35.501],[139.744,35.484],[139.716,35.464],[139.687,35.461],[139.665,35.467],[139.651,35.464],[139.644,35.454],[139.662,35.447],[139.68,35.439],[139.687,35.432],[139.683,35.418],[139.687,35.4],[139.676,35.402],[139.651,35.41],[139.636,35.402],[139.644,35.388],[139.658,35.376],[139.654,35.339],[139.651,35.327],[139.651,35.31],[139.647,35.299],[139.658,35.287],[139.665,35.299],[139.676,35.292],[139.694,35.268],[139.734,35.265],[139.744,35.25],[139.726,35.233],[139.73,35.229],[139.73,35.226],[139.734,35.223],[139.726,35.207],[139.69,35.209],[139.665,35.194],[139.662,35.179],[139.669,35.16],[139.68,35.15],[139.687,35.14],[139.676,35.136],[139.665,35.135],[139.64,35.14],[139.626,35.131],[139.615,35.135],[139.611,35.142],[139.615,35.153],[139.615,35.174],[139.6,35.202],[139.626,35.212],[139.618,35.219],[139.604,35.224],[139.597,35.239],[139.568,35.268],[139.568,35.277],[139.561,35.287],[139.55,35.288],[139.543,35.309],[139.528,35.302],[139.507,35.304],[139.485,35.3],[139.467,35.314],[139.413,35.319],[139.33,35.304],[139.284,35.297],[139.233,35.285],[139.183,35.263],[139.147,35.234],[139.143,35.184],[139.158,35.136],[139.122,35.15],[139.089,35.109],[139.078,35.076],[139.075,35.054],[139.107,35.049],[139.1,35.03],[139.096,35.012],[139.086,34.998],[139.1,34.974],[139.132,34.966],[139.143,34.942],[139.147,34.905],[139.14,34.871],[139.118,34.868],[139.1,34.856],[139.089,34.843],[139.086,34.829],[139.075,34.809],[139.06,34.792],[139.053,34.778],[139.042,34.768],[139.028,34.765],[139.017,34.755],[139.01,34.746],[138.999,34.733],[139.003,34.721],[138.996,34.714],[138.988,34.701],[138.985,34.684],[138.988,34.665],[138.992,34.65],[138.981,34.645],[138.974,34.645],[138.963,34.652],[138.942,34.66],[138.895,34.628],[138.862,34.613],[138.834,34.596],[138.819,34.603],[138.805,34.613],[138.794,34.627],[138.772,34.647],[138.78,34.664],[138.772,34.67],[138.765,34.675],[138.758,34.679],[138.751,34.682],[138.747,34.691],[138.747,34.709],[138.744,34.73],[138.758,34.738],[138.762,34.748],[138.776,34.751],[138.758,34.782],[138.747,34.814],[138.758,34.829],[138.762,34.846],[138.762,34.849],[138.762,34.87],[138.754,34.88],[138.762,34.893],[138.776,34.905],[138.79,34.907],[138.78,34.922],[138.772,34.932],[138.765,34.956],[138.762,34.979],[138.776,35.003],[138.787,35.027],[138.826,35.023],[138.855,35.018],[138.877,35.02],[138.895,35.02],[138.909,35.03],[138.855,35.079],[138.837,35.099],[138.805,35.121],[138.744,35.135],[138.697,35.138],[138.664,35.126],[138.636,35.116],[138.585,35.115],[138.553,35.096],[138.528,35.05],[138.499,35.032],[138.495,35.001],[138.506,34.991],[138.506,35.012],[138.52,35.02],[138.531,35.017],[138.513,34.979],[138.47,34.959],[138.43,34.944],[138.402,34.932],[138.366,34.917],[138.355,34.903],[138.348,34.888],[138.337,34.875],[138.33,34.854],[138.33,34.846],[138.34,34.826],[138.326,34.807],[138.315,34.799],[138.294,34.765],[138.25,34.74],[138.214,34.713],[138.2,34.66],[138.193,34.642],[138.2,34.621],[138.225,34.616],[138.24,34.603],[138.232,34.594],[138.189,34.601],[138.049,34.655],[137.966,34.667],[137.894,34.667],[137.793,34.64],[137.685,34.67],[137.595,34.677],[137.548,34.677],[137.426,34.667],[137.34,34.647],[137.142,34.589],[137.095,34.593],[137.044,34.581],[137.03,34.579],[137.016,34.579],[137.023,34.591],[137.03,34.598],[137.041,34.618],[137.052,34.647],[137.073,34.665],[137.102,34.638],[137.106,34.632],[137.109,34.625],[137.12,34.633],[137.12,34.638],[137.138,34.645],[137.152,34.652],[137.167,34.657],[137.199,34.674],[137.242,34.697],[137.26,34.704],[137.282,34.731],[137.3,34.728],[137.3,34.708],[137.296,34.691],[137.304,34.689],[137.311,34.706],[137.311,34.726],[137.332,34.721],[137.34,34.726],[137.311,34.736],[137.322,34.755],[137.325,34.767],[137.322,34.773],[137.296,34.797],[137.278,34.809],[137.268,34.804],[137.246,34.809],[137.224,34.816],[137.206,34.802],[137.196,34.807],[137.192,34.789],[137.188,34.77],[137.17,34.763],[137.17,34.784],[137.156,34.782],[137.142,34.789],[137.12,34.789],[137.102,34.785],[137.088,34.777],[137.073,34.785],[137.052,34.777],[137.03,34.78],[137.019,34.784],[137.001,34.802],[136.994,34.809],[136.976,34.826],[136.958,34.833],[136.962,34.858],[136.983,34.898],[136.98,34.924],[136.969,34.912],[136.958,34.885],[136.94,34.861],[136.933,34.846],[136.926,34.827],[136.915,34.775],[136.926,34.763],[136.936,34.746],[136.962,34.735],[136.972,34.713],[136.972,34.696],[136.947,34.699],[136.915,34.711],[136.879,34.728],[136.857,34.74],[136.846,34.753],[136.843,34.768],[136.854,34.787],[136.857,34.806],[136.864,34.821],[136.864,34.836],[136.857,34.856],[136.843,34.871],[136.828,34.871],[136.821,34.895],[136.821,34.92],[136.821,34.939],[136.825,34.954],[136.832,34.973],[136.843,34.99],[136.857,35.008],[136.864,35.025],[136.879,35.044],[136.882,35.071],[136.886,35.089],[136.872,35.093],[136.857,35.062],[136.85,35.04],[136.843,35.06],[136.843,35.076],[136.828,35.079],[136.839,35.032],[136.814,35.027],[136.81,35.049],[136.8,35.049],[136.8,35.023],[136.778,35.02],[136.753,35.027],[136.746,35.023],[136.724,35.027],[136.681,35.001],[136.659,34.985],[136.648,34.969],[136.648,34.963],[136.645,34.952],[136.641,34.947],[136.645,34.942],[136.663,34.941],[136.645,34.93],[136.648,34.912],[136.638,34.888],[136.616,34.853],[136.566,34.8],[136.533,34.765],[136.526,34.721],[136.522,34.703],[136.519,34.681],[136.522,34.675],[136.533,34.66],[136.537,34.657],[136.548,34.652],[136.544,34.64],[136.54,34.627],[136.54,34.616],[136.551,34.601],[136.569,34.596],[136.612,34.596],[136.634,34.591],[136.648,34.579],[136.663,34.566],[136.677,34.554],[136.753,34.513],[136.803,34.495],[136.814,34.486],[136.825,34.49],[136.839,34.49],[136.854,34.486],[136.861,34.48],[136.868,34.468],[136.872,34.458],[136.875,34.448],[136.882,34.437],[136.897,34.434],[136.908,34.434],[136.915,34.434],[136.926,34.424],[136.926,34.412],[136.918,34.377],[136.904,34.382],[136.893,34.382],[136.882,34.378],[136.875,34.37],[136.879,34.363],[136.886,34.356],[136.897,34.355],[136.911,34.355],[136.893,34.343],[136.89,34.336],[136.882,34.328],[136.89,34.318],[136.897,34.301],[136.9,34.282],[136.897,34.267],[136.886,34.26],[136.85,34.25],[136.836,34.247],[136.818,34.248],[136.796,34.253],[136.774,34.262],[136.774,34.274],[136.789,34.277],[136.81,34.274],[136.828,34.267],[136.843,34.26],[136.839,34.267],[136.839,34.275],[136.836,34.28],[136.85,34.274],[136.857,34.294],[136.846,34.307],[136.828,34.312],[136.807,34.307],[136.81,34.301],[136.81,34.297],[136.807,34.294],[136.807,34.287],[136.774,34.307],[136.756,34.296],[136.728,34.29],[136.702,34.296],[136.71,34.311],[136.724,34.331],[136.706,34.334],[136.677,34.326],[136.648,34.314],[136.666,34.309],[136.666,34.297],[136.656,34.285],[136.623,34.275],[136.609,34.265],[136.591,34.263],[136.573,34.28],[136.569,34.274],[136.566,34.272],[136.562,34.269],[136.562,34.26],[136.533,34.272],[136.522,34.274],[136.519,34.262],[136.512,34.252],[136.504,34.247],[136.515,34.23],[136.504,34.23],[136.472,34.238],[136.429,34.215],[136.418,34.204],[136.386,34.204],[136.335,34.184],[136.299,34.154],[136.296,34.125],[136.31,34.118],[136.317,34.115],[136.321,34.108],[136.314,34.095],[136.31,34.09],[136.299,34.086],[136.292,34.083],[136.285,34.081],[136.274,34.086],[136.26,34.105],[136.252,34.108],[136.245,34.103],[136.231,34.083],[136.22,34.074],[136.22,34.068],[136.234,34.068],[136.245,34.064],[136.249,34.056],[136.252,34.044],[136.27,34.029],[136.281,34.017],[136.278,34.012],[136.274,34.007],[136.274,33.98],[136.274,33.971],[136.26,33.966],[136.249,33.971],[136.238,33.983],[136.231,33.993],[136.22,33.981],[136.206,33.971],[136.206,33.965],[136.227,33.961],[136.234,33.948],[136.227,33.938],[136.213,33.944],[136.206,33.927],[136.198,33.921],[136.166,33.916],[136.159,33.914],[136.152,33.906],[136.144,33.894],[136.137,33.89],[136.126,33.89],[136.105,33.892],[136.069,33.846],[136.018,33.733],[135.993,33.686],[135.99,33.683],[135.982,33.652],[135.961,33.642],[135.957,33.625],[135.936,33.617],[135.939,33.603],[135.961,33.593],[135.946,33.578],[135.914,33.548],[135.896,33.542],[135.885,33.529],[135.828,33.514],[135.81,33.505],[135.799,33.495],[135.784,33.473],[135.792,33.453],[135.788,33.441],[135.774,33.445],[135.759,33.433],[135.756,33.451],[135.77,33.468],[135.766,33.482],[135.669,33.49],[135.637,33.495],[135.489,33.541],[135.446,33.551],[135.41,33.575],[135.399,33.583],[135.388,33.595],[135.388,33.608],[135.392,33.618],[135.381,33.637],[135.374,33.644],[135.37,33.645],[135.36,33.654],[135.342,33.657],[135.327,33.671],[135.342,33.694],[135.378,33.698],[135.403,33.701],[135.392,33.713],[135.342,33.745],[135.32,33.754],[135.313,33.765],[135.295,33.764],[135.266,33.781],[135.234,33.782],[135.23,33.799],[135.198,33.814],[135.172,33.838],[135.154,33.875],[135.118,33.894],[135.1,33.89],[135.064,33.885],[135.057,33.88],[135.061,33.89],[135.068,33.897],[135.057,33.902],[135.064,33.906],[135.079,33.906],[135.079,33.919],[135.068,33.931],[135.086,33.943],[135.1,33.954],[135.097,33.96],[135.079,33.96],[135.075,33.978],[135.093,33.992],[135.115,33.993],[135.129,33.998],[135.154,34.01],[135.162,34.025],[135.162,34.039],[135.154,34.049],[135.133,34.057],[135.111,34.066],[135.093,34.068],[135.115,34.101],[135.118,34.103],[135.126,34.106],[135.129,34.108],[135.129,34.113],[135.129,34.122],[135.122,34.137],[135.147,34.139],[135.187,34.135],[135.19,34.15],[135.18,34.166],[135.165,34.187],[135.147,34.186],[135.136,34.228],[135.118,34.242],[135.093,34.26],[135.061,34.267],[135.072,34.285],[135.104,34.318],[135.208,34.343],[135.255,34.377],[135.28,34.397],[135.32,34.429],[135.352,34.468],[135.374,34.485],[135.374,34.508],[135.374,34.518],[135.392,34.524],[135.399,34.534],[135.41,34.54],[135.414,34.557],[135.414,34.579],[135.417,34.61],[135.406,34.635],[135.403,34.659],[135.414,34.692],[135.399,34.686],[135.381,34.681],[135.363,34.689],[135.342,34.709],[135.316,34.708],[135.288,34.706],[135.288,34.681],[135.255,34.677],[135.255,34.701],[135.219,34.691],[135.241,34.65],[135.212,34.655],[135.205,34.677],[135.187,34.675],[135.183,34.652],[135.111,34.64],[135.079,34.628],[135.046,34.625],[135.018,34.642],[134.978,34.642],[134.96,34.643],[134.938,34.667],[134.906,34.677],[134.888,34.691],[134.834,34.721],[134.802,34.731],[134.762,34.757],[134.744,34.767],[134.697,34.777],[134.568,34.767],[134.56,34.768],[134.553,34.772],[134.55,34.773],[134.542,34.77],[134.539,34.767],[134.532,34.763],[134.524,34.76],[134.521,34.76],[134.506,34.762],[134.496,34.765],[134.492,34.773],[134.492,34.787],[134.485,34.785],[134.478,34.782],[134.474,34.777],[134.47,34.77],[134.47,34.762],[134.467,34.762],[134.463,34.762],[134.456,34.76],[134.431,34.731],[134.424,34.726],[134.409,34.726],[134.398,34.731],[134.391,34.738],[134.38,34.74],[134.37,34.736],[134.359,34.728],[134.352,34.716],[134.355,34.706],[134.326,34.704],[134.276,34.716],[134.247,34.718],[134.222,34.728],[134.208,34.728],[134.218,34.713],[134.226,34.708],[134.28,34.697],[134.272,34.696],[134.251,34.694],[134.244,34.691],[134.226,34.667],[134.222,34.664],[134.211,34.662],[134.197,34.652],[134.179,34.648],[134.172,34.647],[134.154,34.637],[134.161,34.632],[134.172,34.632],[134.179,34.632],[134.19,34.637],[134.179,34.615],[134.146,34.598],[134.114,34.586],[134.085,34.581],[134.071,34.586],[134.049,34.605],[134.028,34.61],[133.995,34.608],[133.981,34.606],[133.956,34.593],[133.938,34.588],[133.927,34.578],[133.93,34.561],[133.941,34.556],[133.959,34.564],[133.984,34.589],[134.002,34.594],[134.02,34.596],[134.035,34.593],[134.046,34.581],[134.046,34.564],[134.035,34.552],[134.017,34.544],[134.006,34.534],[134.006,34.53],[134.01,34.529],[134.013,34.52],[133.984,34.529],[133.966,34.507],[133.956,34.475],[133.938,34.451],[133.858,34.463],[133.822,34.463],[133.826,34.437],[133.794,34.442],[133.779,34.463],[133.768,34.488],[133.743,34.507],[133.736,34.502],[133.729,34.507],[133.725,34.517],[133.725,34.527],[133.718,34.52],[133.7,34.525],[133.686,34.52],[133.671,34.51],[133.642,34.502],[133.596,34.483],[133.585,34.476],[133.585,34.469],[133.578,34.463],[133.57,34.459],[133.549,34.458],[133.542,34.453],[133.538,34.449],[133.531,34.446],[133.47,34.424],[133.509,34.463],[133.524,34.483],[133.502,34.491],[133.491,34.49],[133.47,34.476],[133.455,34.473],[133.43,34.473],[133.419,34.468],[133.416,34.451]],[[134.69,33.828],[134.722,33.835],[134.74,33.84],[134.751,33.835],[134.733,33.826],[134.701,33.814],[134.665,33.799],[134.65,33.786],[134.618,33.782],[134.607,33.765],[134.578,33.764],[134.571,33.737],[134.546,33.733],[134.539,33.716],[134.456,33.671],[134.406,33.654],[134.377,33.635],[134.388,33.624],[134.362,33.602],[134.359,33.588],[134.352,33.581],[134.341,33.576],[134.326,33.58],[134.312,33.573],[134.316,33.556],[134.312,33.542],[134.298,33.531],[134.272,33.509],[134.244,33.461],[134.215,33.377],[134.208,33.34],[134.197,33.311],[134.197,33.298],[134.19,33.271],[134.19,33.249],[134.175,33.237],[134.157,33.269],[134.143,33.293],[134.128,33.289],[134.107,33.294],[134.107,33.314],[134.082,33.34],[134.038,33.384],[134.024,33.416],[133.995,33.424],[133.97,33.436],[133.941,33.46],[133.927,33.493],[133.855,33.5],[133.765,33.521],[133.74,33.537],[133.671,33.529],[133.606,33.515],[133.588,33.502],[133.545,33.487],[133.466,33.455],[133.452,33.431],[133.455,33.414],[133.441,33.402],[133.416,33.394],[133.39,33.39],[133.376,33.389],[133.365,33.387],[133.358,33.384],[133.347,33.375],[133.329,33.353],[133.322,33.352],[133.326,33.369],[133.318,33.372],[133.311,33.375],[133.293,33.365],[133.268,33.347],[133.254,33.326],[133.257,33.306],[133.254,33.294],[133.254,33.286],[133.261,33.279],[133.264,33.272],[133.264,33.267],[133.268,33.264],[133.272,33.259],[133.268,33.252],[133.264,33.249],[133.261,33.245],[133.257,33.242],[133.254,33.218],[133.243,33.206],[133.228,33.195],[133.214,33.188],[133.218,33.166],[133.225,33.159],[133.21,33.151],[133.203,33.163],[133.189,33.163],[133.164,33.137],[133.131,33.088],[133.106,33.061],[133.099,33.048],[133.099,33.033],[133.099,33.024],[133.092,33.019],[133.074,33.029],[133.052,33.039],[133.02,33.024],[133.002,32.987],[132.994,32.95],[133.009,32.904],[133.002,32.869],[132.991,32.862],[132.962,32.864],[132.955,32.852],[132.958,32.835],[132.955,32.815],[132.969,32.806],[132.976,32.794],[132.984,32.788],[133.005,32.772],[133.016,32.757],[133.027,32.74],[133.027,32.72],[133.002,32.712],[132.984,32.72],[132.976,32.725],[132.973,32.732],[132.962,32.751],[132.958,32.759],[132.94,32.771],[132.915,32.778],[132.894,32.774],[132.883,32.752],[132.872,32.769],[132.858,32.769],[132.843,32.761],[132.829,32.749],[132.811,32.74],[132.793,32.74],[132.771,32.745],[132.757,32.752],[132.728,32.774],[132.71,32.789],[132.663,32.779],[132.627,32.752],[132.62,32.772],[132.624,32.799],[132.645,32.826],[132.663,32.857],[132.692,32.884],[132.706,32.897],[132.71,32.909],[132.642,32.909],[132.627,32.906],[132.62,32.908],[132.577,32.931],[132.559,32.936],[132.573,32.923],[132.552,32.924],[132.537,32.931],[132.523,32.93],[132.519,32.909],[132.523,32.908],[132.534,32.899],[132.537,32.896],[132.519,32.889],[132.505,32.892],[132.5,32.895],[132.5,32.991],[132.501,32.994],[132.5,32.996],[132.5,33.178],[132.505,33.181],[132.501,33.198],[132.516,33.213],[132.537,33.218],[132.548,33.227],[132.537,33.242],[132.523,33.25],[132.541,33.262],[132.523,33.264],[132.508,33.257],[132.501,33.267],[132.5,33.268],[132.5,33.301],[132.505,33.304],[132.523,33.308],[132.526,33.314],[132.5,33.316],[132.5,33.624],[132.501,33.625],[132.602,33.661],[132.62,33.674],[132.645,33.689],[132.678,33.716],[132.696,33.757],[132.696,33.786],[132.688,33.814],[132.699,33.85],[132.706,33.877],[132.714,33.904],[132.757,33.911],[132.757,33.934],[132.771,33.956],[132.771,33.997],[132.8,34.014],[132.847,34.041],[132.861,34.056],[132.919,34.068],[132.922,34.084],[132.93,34.095],[132.926,34.112],[132.908,34.113],[132.897,34.113],[132.897,34.123],[132.915,34.12],[132.93,34.12],[132.944,34.142],[132.955,34.125],[132.962,34.122],[132.966,34.115],[132.976,34.108],[133.03,34.052],[133.059,33.992],[133.07,33.975],[133.077,33.96],[133.088,33.949],[133.11,33.941],[133.128,33.933],[133.146,33.931],[133.174,33.941],[133.21,33.948],[133.243,33.956],[133.25,33.975],[133.279,33.983],[133.3,33.981],[133.322,33.99],[133.34,33.99],[133.362,33.983],[133.416,33.987],[133.437,33.981],[133.488,33.966],[133.513,33.965],[133.531,33.971],[133.549,33.981],[133.563,33.993],[133.574,34.007],[133.588,34.02],[133.621,34.046],[133.635,34.061],[133.642,34.079],[133.65,34.125],[133.646,34.167],[133.642,34.184],[133.632,34.198],[133.621,34.211],[133.603,34.223],[133.588,34.231],[133.574,34.242],[133.56,34.26],[133.581,34.25],[133.61,34.238],[133.639,34.233],[133.653,34.238],[133.671,34.223],[133.7,34.231],[133.732,34.252],[133.754,34.27],[133.783,34.289],[133.844,34.312],[133.873,34.328],[133.884,34.338],[133.891,34.353],[133.898,34.365],[133.912,34.37],[133.92,34.37],[133.938,34.375],[133.948,34.377],[133.956,34.373],[133.97,34.365],[133.988,34.361],[134.002,34.353],[134.013,34.35],[134.02,34.35],[134.038,34.355],[134.046,34.355],[134.082,34.348],[134.089,34.355],[134.1,34.377],[134.118,34.36],[134.121,34.366],[134.125,34.382],[134.128,34.39],[134.143,34.392],[134.154,34.385],[134.157,34.375],[134.161,34.363],[134.161,34.334],[134.168,34.324],[134.182,34.321],[134.19,34.326],[134.211,34.348],[134.218,34.355],[134.236,34.341],[134.262,34.334],[134.272,34.323],[134.258,34.294],[134.298,34.275],[134.308,34.274],[134.323,34.269],[134.344,34.25],[134.359,34.247],[134.384,34.25],[134.398,34.25],[134.402,34.243],[134.406,34.235],[134.416,34.225],[134.442,34.208],[134.47,34.208],[134.496,34.225],[134.56,34.221],[134.582,34.23],[134.593,34.231],[134.607,34.252],[134.611,34.24],[134.6,34.228],[134.593,34.215],[134.611,34.216],[134.629,34.233],[134.647,34.24],[134.64,34.225],[134.629,34.209],[134.625,34.201],[134.625,34.194],[134.629,34.187],[134.607,34.184],[134.618,34.182],[134.629,34.177],[134.643,34.179],[134.636,34.166],[134.625,34.15],[134.622,34.14],[134.622,34.135],[134.604,34.112],[134.604,34.084],[134.607,34.068],[134.604,34.064],[134.596,34.046],[134.593,34.039],[134.596,34.03],[134.6,34.01],[134.604,34.002],[134.611,33.997],[134.625,33.998],[134.625,34.009],[134.636,34.01],[134.65,33.987],[134.661,33.97],[134.697,33.951],[134.69,33.943],[134.704,33.938],[134.701,33.921],[134.704,33.906],[134.69,33.895],[134.686,33.887],[134.672,33.882],[134.661,33.875],[134.647,33.853],[134.661,33.846],[134.719,33.848],[134.719,33.841],[134.708,33.841],[134.697,33.836],[134.69,33.835]],[[143.285,42],[143.265,41.987],[143.254,41.941],[143.24,41.928],[143.226,41.933],[143.204,41.947],[143.182,41.962],[143.172,41.972],[143.164,41.99],[143.153,42],[140.876,42],[140.893,41.992],[140.907,41.979],[140.976,41.914],[140.994,41.903],[141.012,41.894],[141.033,41.889],[141.058,41.887],[141.084,41.882],[141.105,41.872],[141.184,41.818],[141.199,41.8],[141.192,41.791],[141.145,41.786],[141.123,41.779],[141.105,41.771],[141.044,41.724],[141.008,41.712],[140.961,41.722],[140.875,41.759],[140.824,41.771],[140.774,41.771],[140.731,41.751],[140.709,41.746],[140.698,41.759],[140.706,41.774],[140.724,41.783],[140.734,41.793],[140.727,41.811],[140.709,41.825],[140.684,41.83],[140.659,41.827],[140.641,41.815],[140.63,41.798],[140.616,41.754],[140.605,41.735],[140.544,41.712],[140.536,41.705],[140.522,41.698],[140.472,41.686],[140.454,41.681],[140.432,41.644],[140.443,41.563],[140.432,41.531],[140.4,41.513],[140.274,41.482],[140.259,41.472],[140.241,41.457],[140.227,41.438],[140.22,41.418],[140.209,41.401],[140.184,41.404],[140.137,41.421],[140.126,41.42],[140.108,41.415],[140.101,41.413],[140.09,41.416],[140.061,41.431],[140.05,41.435],[140.04,41.443],[140.029,41.462],[140.014,41.502],[139.982,41.56],[139.978,41.582],[139.986,41.604],[140.004,41.634],[140.018,41.697],[140.072,41.761],[140.083,41.801],[140.086,41.805],[140.108,41.803],[140.119,41.805],[140.126,41.815],[140.13,41.823],[140.13,41.845],[140.13,41.852],[140.126,41.86],[140.122,41.865],[140.126,41.871],[140.133,41.876],[140.144,41.879],[140.148,41.891],[140.148,41.908],[140.151,41.914],[140.144,41.93],[140.14,41.948],[140.137,41.967],[140.144,41.982],[140.124,42]],[[138.459,38.07],[138.495,38.066],[138.542,38.076],[138.574,38.075],[138.574,38.036],[138.567,38.017],[138.524,37.963],[138.513,37.945],[138.499,37.907],[138.488,37.892],[138.369,37.828],[138.265,37.798],[138.243,37.796],[138.232,37.798],[138.222,37.803],[138.214,37.809],[138.211,37.82],[138.214,37.83],[138.225,37.835],[138.272,37.842],[138.283,37.848],[138.286,37.862],[138.286,37.906],[138.297,37.923],[138.33,37.951],[138.344,37.967],[138.315,37.997],[138.247,37.978],[138.232,38.007],[138.232,38.031],[138.236,38.053],[138.243,38.071],[138.254,38.09],[138.294,38.135],[138.312,38.167],[138.33,38.183],[138.348,38.193],[138.358,38.203],[138.402,38.242],[138.427,38.257],[138.47,38.313],[138.477,38.319],[138.488,38.323],[138.513,38.323],[138.52,38.318],[138.52,38.308],[138.506,38.242],[138.488,38.181],[138.445,38.102],[138.438,38.083],[138.438,38.064],[138.445,38.053],[138.452,38.053]],[[135.003,34.608],[135.028,34.591],[135.028,34.579],[135.018,34.566],[135.003,34.552],[134.996,34.53],[134.985,34.505],[134.956,34.485],[134.931,34.454],[134.902,34.419],[134.899,34.382],[134.895,34.373],[134.899,34.361],[134.899,34.35],[134.917,34.338],[134.92,34.321],[134.928,34.309],[134.949,34.287],[134.96,34.27],[134.938,34.263],[134.91,34.257],[134.884,34.245],[134.856,34.236],[134.834,34.226],[134.802,34.201],[134.751,34.193],[134.73,34.191],[134.726,34.209],[134.704,34.218],[134.701,34.221],[134.715,34.24],[134.722,34.253],[134.686,34.243],[134.665,34.265],[134.658,34.289],[134.668,34.302],[134.683,34.328],[134.704,34.323],[134.722,34.329],[134.798,34.448],[134.823,34.461],[134.841,34.469],[134.852,34.476],[134.856,34.483],[134.866,34.5],[134.87,34.51],[134.884,34.53],[134.924,34.545],[134.938,34.551],[134.964,34.581],[134.982,34.603]],[[134.366,34.554],[134.362,34.545],[134.366,34.537],[134.37,34.525],[134.373,34.513],[134.37,34.485],[134.348,34.431],[134.341,34.439],[134.334,34.444],[134.319,34.446],[134.305,34.446],[134.305,34.451],[134.326,34.454],[134.33,34.463],[134.319,34.469],[134.298,34.464],[134.283,34.453],[134.276,34.436],[134.262,34.421],[134.244,34.417],[134.247,34.453],[134.244,34.464],[134.222,34.473],[134.204,34.471],[134.186,34.466],[134.172,34.466],[134.161,34.48],[134.172,34.486],[134.172,34.497],[134.172,34.508],[134.175,34.52],[134.204,34.512],[134.229,34.518],[134.272,34.54],[134.283,34.544],[134.319,34.547],[134.355,34.554]],[[133.369,36.275],[133.383,36.258],[133.38,36.209],[133.372,36.197],[133.362,36.192],[133.354,36.204],[133.344,36.204],[133.333,36.199],[133.326,36.192],[133.336,36.185],[133.34,36.175],[133.336,36.165],[133.326,36.158],[133.318,36.158],[133.279,36.165],[133.257,36.165],[133.25,36.168],[133.203,36.202],[133.192,36.205],[133.189,36.215],[133.196,36.278],[133.21,36.297],[133.293,36.342],[133.293,36.33],[133.3,36.325],[133.311,36.324],[133.322,36.322],[133.322,36.318],[133.326,36.31],[133.329,36.305],[133.336,36.302],[133.347,36.298],[133.354,36.295],[133.358,36.288],[133.365,36.28]],[[137.048,37.153],[137.044,37.146],[137.044,37.137],[137.044,37.127],[137.037,37.121],[137.023,37.114],[137.005,37.114],[136.987,37.109],[136.972,37.102],[136.962,37.102],[136.947,37.097],[136.944,37.097],[136.936,37.109],[136.915,37.127],[136.904,37.144],[136.911,37.151],[136.918,37.148],[136.922,37.141],[136.929,37.137],[136.933,37.143],[136.94,37.144],[136.951,37.144],[136.958,37.148],[136.965,37.153],[136.972,37.153],[136.98,37.151],[136.99,37.146],[136.998,37.139],[137.008,37.141],[137.016,37.144],[137.026,37.156],[137.041,37.159]],[[133.074,36.128],[133.088,36.128],[133.088,36.118],[133.088,36.111],[133.074,36.107],[133.059,36.102],[133.052,36.085],[133.056,36.075],[133.056,36.067],[133.056,36.062],[133.045,36.055],[133.038,36.053],[133.027,36.057],[133.02,36.06],[133.016,36.065],[133.016,36.075],[133.016,36.08],[133.009,36.082],[133.002,36.082],[132.991,36.077],[132.994,36.067],[133.005,36.048],[132.994,36.038],[132.98,36.04],[132.966,36.048],[132.951,36.062],[132.969,36.082],[133.016,36.111],[133.038,36.131],[133.056,36.124]],[[132.555,34.071],[132.534,34.083],[132.5,34.082],[132.5,34.12],[132.508,34.132],[132.5,34.151],[132.5,34.159],[132.508,34.167],[132.519,34.174],[132.534,34.177],[132.544,34.177],[132.552,34.171],[132.548,34.166],[132.548,34.162],[132.544,34.159],[132.537,34.157],[132.548,34.145],[132.548,34.133],[132.548,34.122],[132.552,34.108],[132.577,34.118],[132.58,34.1],[132.57,34.076]],[[133.095,34.174],[133.099,34.176],[133.102,34.171],[133.095,34.16],[133.045,34.118],[133.027,34.112],[133.016,34.118],[133.016,34.137],[133.02,34.15],[133.027,34.154],[133.03,34.154],[133.038,34.154],[133.034,34.162],[133.027,34.176],[133.034,34.189],[133.056,34.194],[133.07,34.187],[133.077,34.181],[133.084,34.176]],[[132.998,34.208],[132.966,34.193],[132.955,34.198],[132.962,34.218],[132.969,34.223],[132.987,34.226],[132.991,34.231],[132.991,34.242],[132.987,34.248],[132.98,34.252],[132.969,34.253],[132.987,34.274],[133.009,34.29],[133.03,34.296],[133.045,34.274],[133.056,34.243],[133.052,34.223],[133.034,34.208]],[[132.642,34.014],[132.645,34.012],[132.645,34],[132.642,33.99],[132.642,33.983],[132.638,33.98],[132.634,33.975],[132.634,33.965],[132.62,33.954],[132.602,33.949],[132.588,33.956],[132.588,33.97],[132.595,33.981],[132.606,33.99],[132.613,33.993],[132.616,33.995],[132.624,33.998],[132.638,34.009]],[[132.922,34.277],[132.93,34.284],[132.933,34.275],[132.93,34.252],[132.919,34.233],[132.915,34.221],[132.904,34.213],[132.883,34.209],[132.865,34.208],[132.85,34.215],[132.843,34.228],[132.847,34.24],[132.854,34.245],[132.858,34.247],[132.886,34.257],[132.897,34.257],[132.908,34.263]],[[134.049,34.475],[134.038,34.478],[134.038,34.481],[134.038,34.483],[134.046,34.488],[134.056,34.488],[134.071,34.498],[134.085,34.5],[134.089,34.498],[134.096,34.491],[134.103,34.491],[134.103,34.49],[134.103,34.481],[134.085,34.459],[134.078,34.461],[134.067,34.466],[134.067,34.468]],[[139.791,33.136],[139.813,33.124],[139.838,33.117],[139.863,33.107],[139.878,33.088],[139.87,33.075],[139.845,33.046],[139.834,33.039],[139.82,33.041],[139.802,33.048],[139.788,33.058],[139.777,33.08],[139.744,33.119],[139.741,33.134],[139.752,33.146],[139.766,33.151]],[[132.739,34.198],[132.757,34.189],[132.76,34.177],[132.757,34.167],[132.746,34.162],[132.739,34.16],[132.739,34.162],[132.739,34.169],[132.732,34.171],[132.724,34.171],[132.699,34.181],[132.688,34.189],[132.696,34.199],[132.71,34.203],[132.728,34.199]],[[139.417,34.78],[139.438,34.772],[139.449,34.757],[139.456,34.738],[139.46,34.714],[139.456,34.691],[139.453,34.679],[139.442,34.677],[139.42,34.677],[139.359,34.703],[139.352,34.719],[139.352,34.767],[139.356,34.797],[139.402,34.789]],[[132.562,32.742],[132.57,32.734],[132.573,32.725],[132.57,32.717],[132.562,32.71],[132.548,32.705],[132.544,32.708],[132.541,32.722],[132.541,32.734],[132.544,32.745],[132.548,32.751],[132.555,32.747],[132.559,32.745]],[[133.714,34.397],[133.725,34.385],[133.725,34.372],[133.722,34.363],[133.714,34.36],[133.707,34.355],[133.704,34.351],[133.696,34.355],[133.689,34.366],[133.693,34.378],[133.704,34.392],[133.707,34.397]],[[139.269,34.395],[139.28,34.402],[139.291,34.414],[139.302,34.417],[139.302,34.4],[139.298,34.368],[139.284,34.336],[139.269,34.323],[139.255,34.341],[139.255,34.353],[139.266,34.388]],[[139.622,33.885],[139.629,33.872],[139.629,33.865],[139.622,33.857],[139.611,33.853],[139.593,33.855],[139.582,33.863],[139.579,33.88],[139.593,33.895],[139.611,33.897],[139.618,33.89]],[[139.374,41.523],[139.377,41.519],[139.381,41.514],[139.374,41.504],[139.345,41.494],[139.341,41.497],[139.338,41.511],[139.338,41.519],[139.341,41.524],[139.348,41.524],[139.356,41.523]],[[133.012,36.015],[133.023,36.026],[133.045,36.02],[133.066,36.006],[133.081,35.994],[133.066,35.994],[133.027,35.994],[133.023,35.996],[133.016,36.001],[133.012,36.008]],[[136.89,34.532],[136.897,34.539],[136.911,34.54],[136.904,34.532],[136.904,34.525],[136.89,34.522],[136.875,34.513],[136.857,34.51],[136.85,34.515],[136.864,34.522]],[[136.893,34.497],[136.9,34.503],[136.908,34.502],[136.908,34.495],[136.904,34.486],[136.89,34.48],[136.882,34.475],[136.879,34.483],[136.872,34.491]],[[133.12,36.109],[133.135,36.089],[133.124,36.064],[133.099,36.038],[133.081,36.021],[133.077,36.05],[133.081,36.08],[133.095,36.102]],[[139.489,34.061],[139.496,34.093],[139.525,34.113],[139.557,34.113],[139.575,34.09],[139.561,34.057],[139.536,34.037],[139.507,34.036]],[[136.8,34.876],[136.81,34.876],[136.825,34.861],[136.825,34.849],[136.814,34.846],[136.814,34.839],[136.807,34.839]],[[135.205,34.431],[135.241,34.454],[135.259,34.436],[135.223,34.417],[135.212,34.422]],[[133.092,36.118],[133.092,36.123],[133.113,36.114],[133.092,36.109]],[[140.043,31.445],[140.043,31.444],[140.04,31.444],[140.04,31.447]],[[140.043,31.444],[140.043,31.445],[140.047,31.444]],[[139.755,32.452],[139.759,32.47],[139.773,32.442]],[[139.298,33.651],[139.294,33.651],[139.298,33.651]]];
+// mountains: the experimenters shone light where the land is hard to cross   [lon, lat, radius km]
+const HILLS = [[138.73,35.36,14],[139.14,35.47,9],[139.03,35.80,13],[138.83,35.90,17],[139.45,36.76,10],[139.19,36.54,9],[138.55,36.40,11],[138.37,35.55,18],[140.11,36.23,3]];
+// main railway links between these places, simplified
+const RAIL = 'Tokyo-Kawasaki,Kawasaki-Yokohama,Yokohama-Fujisawa,Fujisawa-Odawara,Odawara-Numazu,Yokohama-Yokosuka,Tokyo-Tachikawa,Tachikawa-Hachioji,Hachioji-Otsuki,Otsuki-Kofu,Tokyo-Saitama,Saitama-Kumagaya,Kumagaya-Takasaki,Takasaki-Maebashi,Saitama-Oyama,Oyama-Utsunomiya,Utsunomiya-Nikko,Oyama-Ota,Ota-Maebashi,Tokyo-Kashiwa,Kashiwa-Tsuchiura,Tsuchiura-Mito,Mito-Hitachi,Kashiwa-Tsukuba,Tokyo-Funabashi,Funabashi-Chiba,Chiba-Narita,Narita-Choshi,Narita-Kashima,Kashima-Mito,Chiba-Mobara,Mobara-Choshi,Chiba-Kisarazu,Kisarazu-Tateyama,Tateyama-Mobara,Saitama-Kawagoe,Kawagoe-Hachioji,Kumagaya-Chichibu,Yokohama-Machida,Machida-Hachioji,Machida-Atsugi,Atsugi-Odawara,Mito-Oyama'.split(',');
 
-  // name, sensor angle, sensor distance, turn angle, decay, text
-  const PRESETS = [
-    ['Network', 45, 9, 45, 0.1, 'NETWORK: thin roads that join into loops, like veins or a road map.'],
-    ['Blobs', 60, 5, 60, 0.12, 'BLOBS: short sight makes the slime clump into blobs and cells.'],
-    ['Swirls', 22, 22, 12, 0.06, 'SWIRLS: long sight and gentle turns make big smooth curves and spirals.'],
-    ['Web', 30, 14, 25, 0.08, 'WEB: a fine web of crossing threads.']
-  ];
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+    if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+}
 
-  const PALETTES = {
-    hud:   [[0, 2, 4, 8], [0.25, 0, 50, 80], [0.6, 0, 200, 230], [1, 235, 255, 255]],
-    gold:  [[0, 6, 4, 0], [0.3, 110, 70, 0], [0.65, 255, 200, 20], [1, 255, 252, 200]],
-    neon:  [[0, 8, 2, 14], [0.3, 90, 15, 130], [0.65, 255, 61, 154], [1, 255, 235, 248]],
-    green: [[0, 2, 6, 3], [0.3, 10, 80, 30], [0.65, 80, 230, 90], [1, 230, 255, 220]]
+// ------------------------------------------------------------------
+// The tube network (the flow model used by Tero and colleagues, 2010)
+// ------------------------------------------------------------------
+const rnd = Math.random;
+function makeMesh(box, gap, land, food) {        // jittered triangular mesh over the land
+  const X = [], Y = [], id = new Map(), rowH = gap * 0.866;
+  const rows = Math.floor(box.h / rowH), cols = Math.floor(box.w / gap);
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    const x = box.x + c * gap + (r % 2) * gap / 2 + (rnd() - 0.5) * gap * 0.35, y = box.y + r * rowH + (rnd() - 0.5) * gap * 0.35;
+    if (land && !land(x, y)) continue;
+    id.set(r * 10000 + c, X.length); X.push(x); Y.push(y);
+  }
+  const U = [], V = [];
+  const link = (a, b) => { if (b === undefined) return; if (land && !land((X[a] + X[b]) / 2, (Y[a] + Y[b]) / 2)) return; U.push(a); V.push(b); };
+  for (const [key, a] of id) {
+    const r = Math.floor(key / 10000), c = key % 10000, s = r % 2;
+    link(a, id.get(key + 1)); link(a, id.get((r + 1) * 10000 + c + s));
+    if (c + s - 1 >= 0) link(a, id.get((r + 1) * 10000 + c + s - 1));
+  }
+  // every food source becomes a mesh point of its own
+  const F = [];
+  for (const [fx, fy] of food) {
+    const near = [];
+    for (let i = 0; i < X.length; i++) { const d = Math.hypot(X[i] - fx, Y[i] - fy); if (d < gap * 1.5) near.push([d, i]); }
+    near.sort((a, b) => a[0] - b[0]);
+    if (!near.length) { let bd = Infinity, bi = 0; for (let i = 0; i < X.length; i++) { const d = Math.hypot(X[i] - fx, Y[i] - fy); if (d < bd) { bd = d; bi = i; } } near.push([bd, bi]); }
+    const a = X.length; X.push(fx); Y.push(fy); F.push(a);
+    for (const [, i] of near.slice(0, 6)) { U.push(a); V.push(i); }
+  }
+  return { X, Y, U, V, F, n: X.length, m: U.length, gap };
+}
+function largestPart(G) {                          // food on a cut-off scrap of land cannot be reached
+  const p = Int32Array.from({ length: G.n }, (_, i) => i), f = i => { while (p[i] !== i) i = p[i] = p[p[i]]; return i; };
+  for (let e = 0; e < G.m; e++) p[f(G.U[e])] = f(G.V[e]);
+  return f;
+}
+function makeColony(G, cost) {
+  const { X, Y, U, V, n, m } = G;
+  const len = new Float64Array(m), res = new Float64Array(m), D = new Float64Array(m);
+  for (let e = 0; e < m; e++) {
+    len[e] = Math.max(0.3, Math.hypot(X[U[e]] - X[V[e]], Y[U[e]] - Y[V[e]]));
+    res[e] = len[e] * (cost ? cost((X[U[e]] + X[V[e]]) / 2, (Y[U[e]] + Y[V[e]]) / 2) : 1);
+    D[e] = 1;
+  }
+  return { G, len, res, D, flux: new Float64Array(m), live: Int32Array.from({ length: m }, (_, e) => e), p: new Float64Array(n), order: [], steps: 0,
+    r: new Float64Array(n), z: new Float64Array(n), d: new Float64Array(n), q: new Float64Array(n), diag: new Float64Array(n) };
+}
+// pressures that push a flow of I from city a to city b (conjugate gradients)
+function solve(C, a, b, I) {
+  const { G, D, res, live, p, r, z, d, q, diag } = C, { U, V, n } = G, L = live.length;
+  diag.fill(0);
+  for (let k = 0; k < L; k++) { const e = live[k], g = D[e] / res[e]; diag[U[e]] += g; diag[V[e]] += g; }
+  p.fill(0); r.fill(0); r[a] = I; r[b] = -I;
+  let rz = 0;
+  for (let i = 0; i < n; i++) { z[i] = diag[i] > 0 ? r[i] / diag[i] : 0; d[i] = z[i]; rz += r[i] * z[i]; }
+  const stop = rz * 1e-7;
+  for (let it = 0; it < 400 && rz > stop; it++) {
+    q.fill(0);
+    for (let k = 0; k < L; k++) { const e = live[k], u = U[e], v = V[e], f = D[e] / res[e] * (d[u] - d[v]); q[u] += f; q[v] -= f; }
+    let dq = 0; for (let i = 0; i < n; i++) dq += d[i] * q[i];
+    if (!(dq > 0)) break;
+    const al = rz / dq;
+    let nz = 0;
+    for (let i = 0; i < n; i++) { p[i] += al * d[i]; r[i] -= al * q[i]; z[i] = diag[i] > 0 ? r[i] / diag[i] : 0; nz += r[i] * z[i]; }
+    const be = nz / rz; rz = nz;
+    for (let i = 0; i < n; i++) d[i] = z[i] + be * d[i];
+  }
+}
+// one step: feed one pair of cities, then thicken busy tubes and thin idle ones
+function adapt(C, flow, gamma) {
+  const F = C.G.F, nf = F.length;
+  if (nf < 2) return;
+  if (!C.order.length) { C.order = Array.from({ length: nf }, (_, i) => i); for (let i = nf - 1; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [C.order[i], C.order[j]] = [C.order[j], C.order[i]]; } }
+  const s = C.order.pop(); let t = (rnd() * (nf - 1)) | 0; if (t >= s) t++;
+  solve(C, F[s], F[t], flow);
+  const { D, res, p, live, G } = C, dt = 0.045;
+  let w = 0;
+  for (let k = 0; k < live.length; k++) {
+    const e = live[k], Q = Math.abs(D[e] / res[e] * (p[G.U[e]] - p[G.V[e]])), g = Math.pow(Q, gamma);
+    D[e] += dt * (g / (1 + g) - D[e]);
+    if (D[e] > 2e-5) live[w++] = e; else D[e] = 0;
+  }
+  if (w < live.length) C.live = live.slice(0, w);
+  C.steps++;
+}
+
+// ------------------------------------------------------------------
+// Reading the network: keep the thick tubes that lead somewhere, then measure
+// ------------------------------------------------------------------
+const THICK = 0.006;
+function skeleton(C) {
+  const { G, D } = C, { U, V, F, n, m } = G;
+  const keep = new Uint8Array(m), deg = new Int32Array(n), at = Array.from({ length: n }, () => []), food = new Uint8Array(n);
+  F.forEach(i => { food[i] = 1; });
+  const add = e => { keep[e] = 1; deg[U[e]]++; deg[V[e]]++; at[U[e]].push(e); at[V[e]].push(e); };
+  for (let e = 0; e < m; e++) if (D[e] > THICK) add(e);
+  rescue(C, at, add);
+  const stack = []; for (let i = 0; i < n; i++) if (deg[i] === 1 && !food[i]) stack.push(i);
+  while (stack.length) {
+    const i = stack.pop(); if (deg[i] !== 1) continue;
+    for (const e of at[i]) if (keep[e]) { keep[e] = 0; const j = U[e] === i ? V[e] : U[e]; deg[i]--; deg[j]--; if (deg[j] === 1 && !food[j]) stack.push(j); }
+  }
+  // chains of points between junctions, straightened
+  const used = new Uint8Array(m), chains = [], node = i => food[i] || deg[i] !== 2;
+  const walk = (start, e) => {
+    const pts = [start]; let i = start;
+    while (e !== undefined && !used[e]) {
+      used[e] = 1; i = U[e] === i ? V[e] : U[e]; pts.push(i);
+      if (node(i)) break;
+      e = at[i].find(f => keep[f] && !used[f]);
+    }
+    return pts;
   };
-
-  const DEFAULTS = {
-    preset: 0, agents: 40000, speed: 2, bright: 0.5, palette: 'hud', spawn: 'random'
+  for (let i = 0; i < n; i++) if (deg[i] && node(i)) for (const e of at[i]) if (keep[e] && !used[e]) chains.push(walk(i, e));
+  for (let e = 0; e < m; e++) if (keep[e] && !used[e]) chains.push(walk(U[e], e));
+  // two tubes side by side between the same two points are really one road
+  const thick = ch => { let t = 0; for (let k = 1; k < ch.length; k++) { const e = at[ch[k - 1]].find(f => keep[f] && (U[f] === ch[k] || V[f] === ch[k])); t += e === undefined ? 0 : D[e]; } return t / Math.max(1, ch.length - 1); };
+  const groups = new Map(), drop = new Set();
+  for (const ch of chains) { const a = ch[0], b = ch[ch.length - 1], key = Math.min(a, b) + '-' + Math.max(a, b); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(ch); }
+  const close = (x, y) => x.every(i => y.some(j => Math.hypot(G.X[i] - G.X[j], G.Y[i] - G.Y[j]) < G.gap * 3.5));
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((x, y) => thick(y) - thick(x));
+    for (let i = 1; i < g.length; i++) if (g.slice(0, i).some(h => !drop.has(h) && close(g[i], h))) drop.add(g[i]);
+  }
+  for (const ch of drop) for (let k = 1; k < ch.length; k++) { const e = at[ch[k - 1]].find(f => keep[f] && (U[f] === ch[k] || V[f] === ch[k])); if (e !== undefined) keep[e] = 0; }
+  return { keep, deg, chains: chains.filter(c => !drop.has(c)) };
+}
+// a place left hanging by a very faint tube is still joined: follow that tube back to the rest
+function rescue(C, at, add) {
+  const { G, D } = C, { U, V, F, n } = G, inside = new Uint8Array(n);
+  const flood = start => { const q = [start]; inside[start] = 1; while (q.length) { const i = q.pop(); for (const e of at[i]) { const j = U[e] === i ? V[e] : U[e]; if (!inside[j]) { inside[j] = 1; q.push(j); } } } };
+  flood(F[0]);
+  if (F.every(i => inside[i])) return;
+  const all = Array.from({ length: n }, () => []);
+  for (const e of C.live) { all[U[e]].push(e); all[V[e]].push(e); }
+  for (const f of F) {
+    if (inside[f]) continue;
+    const dist = new Float64Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), open = [[0, f]];
+    dist[f] = 0;
+    while (open.length) {
+      let best = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[best][0]) best = k;
+      const [d, i] = open[best]; open[best] = open[open.length - 1]; open.pop();
+      if (d > dist[i]) continue;
+      if (inside[i]) { for (let j = i; j !== f; ) { const e = from[j]; add(e); j = U[e] === j ? V[e] : U[e]; } flood(f); break; }
+      for (const e of all[i]) { const j = U[e] === i ? V[e] : U[e], w = d + C.len[e] / (D[e] + 1e-4); if (w < dist[j]) { dist[j] = w; from[j] = e; open.push([w, j]); } }
+    }
+  }
+}
+function simplify(pts, X, Y, tol) {
+  if (pts.length < 3) return pts;
+  const a = pts[0], b = pts[pts.length - 1], dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy) || 1e-9;
+  let far = 0, at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i], d = a === b ? Math.hypot(X[p] - X[a], Y[p] - Y[a]) : Math.abs((X[p] - X[a]) * dy - (Y[p] - Y[a]) * dx) / L;
+    if (d > far) { far = d; at = i; }
+  }
+  if (far <= tol) return [a, b];
+  return simplify(pts.slice(0, at + 1), X, Y, tol).slice(0, -1).concat(simplify(pts.slice(at), X, Y, tol));
+}
+// links: [[a, b, length]] over points 0..n-1; food: the point numbers of the cities
+function measure(n, links, food) {
+  const at = Array.from({ length: n }, () => []);
+  links.forEach(([a, b, L], k) => { at[a].push([b, L, k]); at[b].push([a, L, k]); });
+  const total = links.reduce((s, l) => s + l[2], 0);
+  const paths = src => {
+    const d = new Float64Array(n).fill(Infinity), heap = [[0, src]]; d[src] = 0;
+    while (heap.length) {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= last[0]) break; heap[i] = heap[c]; i = c; } heap[i] = last; }
+      const [dist, u] = top; if (dist > d[u]) continue;
+      for (const [v, L] of at[u]) if (dist + L < d[v]) { d[v] = dist + L; let i = heap.length; heap.push(null); while (i) { const up = (i - 1) >> 1; if (heap[up][0] <= d[v]) break; heap[i] = heap[up]; i = up; } heap[i] = [d[v], v]; }
+    }
+    return d;
   };
-  const S = {
-    agents: 40000, sa: 45, sd: 9, ta: 45, decay: 0.1, step: 1, dep: 1, diff: 0.5,
-    speed: 2, bright: 0.5, palette: 'hud', spawn: 'random',
-    playing: true, tool: 'add', stepCount: 0, preset: 0
+  let trip = 0, pairs = 0;
+  const reach = new Int32Array(food.length);
+  for (let i = 0; i < food.length; i++) {
+    const d = paths(food[i]);
+    for (let j = i + 1; j < food.length; j++) if (d[food[j]] < Infinity) { trip += d[food[j]]; pairs++; reach[i]++; reach[j]++; }
+  }
+  const joined = food.length ? Math.max(...reach) + 1 : 0;
+  // bridges: links whose loss would cut something off
+  const num = new Int32Array(n), low = new Int32Array(n), bridge = new Uint8Array(links.length);
+  let t = 0;
+  for (let s = 0; s < n; s++) {
+    if (num[s] || !at[s].length) continue;
+    const st = [[s, -1, 0]]; num[s] = low[s] = ++t;
+    while (st.length) {
+      const f = st[st.length - 1], [u, via] = f;
+      if (f[2] < at[u].length) {
+        const [v, , k] = at[u][f[2]++]; if (k === via) continue;
+        if (!num[v]) { num[v] = low[v] = ++t; st.push([v, k, 0]); } else low[u] = Math.min(low[u], num[v]);
+      } else { st.pop(); if (st.length) { const w = st[st.length - 1][0]; low[w] = Math.min(low[w], low[u]); if (low[u] > num[w]) bridge[via] = 1; } }
+    }
+  }
+  const safe = total ? 1 - links.reduce((s, l, k) => s + (bridge[k] ? l[2] : 0), 0) / total : 0;
+  return { total, joined, trip: pairs ? trip / pairs : 0, safe };
+}
+function shortestTree(pts) {                       // shortest set of straight links joining everything
+  const n = pts.length, d = new Array(n).fill(Infinity), seen = new Array(n).fill(false); let L = 0; if (n) d[0] = 0;
+  for (let k = 0; k < n; k++) {
+    let u = -1; for (let i = 0; i < n; i++) if (!seen[i] && (u < 0 || d[i] < d[u])) u = i;
+    seen[u] = true; L += d[u];
+    for (let v = 0; v < n; v++) if (!seen[v]) d[v] = Math.min(d[v], Math.hypot(pts[u][0] - pts[v][0], pts[u][1] - pts[v][1]));
+  }
+  return L;
+}
+function summary(C, sk) {
+  const { X, Y, F } = C.G, id = new Map(), links = [];
+  const at = i => { if (!id.has(i)) id.set(i, id.size); return id.get(i); };
+  const food = F.map(at);
+  for (const ch of sk.chains) {
+    const p = simplify(ch, X, Y, 3);
+    let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(X[p[i]] - X[p[i - 1]], Y[p[i]] - Y[p[i - 1]]);
+    links.push([at(ch[0]), at(ch[ch.length - 1]), L]);
+  }
+  return measure(id.size, links, food);
+}
+
+
+const MAPS = [['japan', 'TOKYO, JAPAN'], ['random', 'RANDOM'], ['circle', 'CIRCLE'], ['own', 'CUSTOM']];
+const PRESETS = [
+  ['Network', 45, 9, 45, 10, 'Thin roads that join into loops, like veins or a road map.'],
+  ['Blobs', 60, 5, 60, 12, 'Short sight makes the slime clump into blobs and cells.'],
+  ['Swirls', 22, 22, 12, 6, 'Long sight and gentle turns make big smooth curves and spirals.'],
+  ['Web', 30, 14, 25, 8, 'A fine web of crossing threads.']
+];
+const PALETTES = {
+  hud:   ['HUD CYAN', [[0, 2, 4, 8], [0.25, 0, 50, 80], [0.6, 0, 200, 230], [1, 235, 255, 255]]],
+  gold:  ['SLIME GOLD', [[0, 6, 4, 0], [0.3, 110, 70, 0], [0.65, 255, 200, 20], [1, 255, 252, 200]]],
+  neon:  ['NEON PINK', [[0, 8, 2, 14], [0.3, 90, 15, 130], [0.65, 255, 61, 154], [1, 255, 235, 248]]],
+  green: ['GREEN', [[0, 2, 6, 3], [0.3, 10, 80, 30], [0.65, 80, 230, 90], [1, 230, 255, 220]]]
+};
+const SPAWNS = [['random', 'EVERYWHERE'], ['centre', 'IN THE MIDDLE'], ['ring', 'ON A RING']];
+
+const DEFAULTS = { mode: 'exp', look: 'organic', map: 'japan', speed: 0, count: 24, flow: 40, gamma: 18, names: true, hills: true, rail: false,
+  agents: 40000, preset: 0, sa: 45, sd: 9, ta: 45, decay: 10, bright: 5, palette: 'gold', spawn: 'random' };
+const S = Object.assign({ playing: true, tool: 'look' }, DEFAULTS);
+
+// ------------------------------------------------------------------
+// The network experiment
+// ------------------------------------------------------------------
+const JAPAN_BOX = { x: 0, y: 0, w: 2.75 * KX, h: (36.95 - 34.55) * KM };
+const japanFood = CITIES.map(c => geo(c[2], c[1]));
+const japanNames = CITIES.map(c => c[0]);
+const coast = COAST.map(r => r.map(c => geo(c[0], c[1])));
+const [edgeL, edgeB] = geo(132.5, 30.8), [edgeR, edgeT] = geo(146, 42);   // where the coast data was cut
+const hills = HILLS.map(h => [...geo(h[0], h[1]), h[2]]);
+const railPairs = RAIL.map(s => s.split('-').map(n => japanNames.indexOf(n)));
+const railStats = measure(japanFood.length, railPairs.map(([a, b]) => [a, b, Math.hypot(japanFood[a][0] - japanFood[b][0], japanFood[a][1] - japanFood[b][1])]), japanNames.map((_, i) => i));
+
+let food = [], names = [], box = JAPAN_BOX, hasLand = true, treeLen = 0;
+let C = null, sk = null, info = null, phase = 'spread', clock = 0, reachAt = null, acc = 0, past = [], calm = 0;
+let waiting = false, compare = false;
+
+const inLand = (x, y) => coast.some(r => inPoly(x, y, r));
+const isJapan = () => S.map === 'japan';                   // the untouched map, with railways to compare
+
+function grow() {                                          // start again from a single blob
+  compare = false; sk = null; info = null; acc = 0; past = []; calm = 0; clock = 0;
+  treeLen = shortestTree(food);
+  if (food.length < 3) { C = null; O = null; phase = 'spread'; return; }
+  const gap = hasLand ? 4.6 : Math.sqrt(box.w * box.h / 2300);
+  // on the Tokyo map the dish has a ragged rim around the places, so nothing grows to a straight edge
+  const onDish = isJapan() ? (x, y) => inLand(x, y) && food.some(([fx, fy]) => Math.hypot(x - fx, y - fy) < 27 + 7 * wob(x * 0.16, y * 0.16)) : inLand;
+  const G = makeMesh(box, gap, hasLand ? onDish : null, food);
+  C = makeColony(G, hasLand && S.hills ? (x, y) => hills.some(h => Math.hypot(x - h[0], y - h[1]) < h[2]) ? 4 : 1 : null);
+  // how soon the spreading front reaches each point (from the first food)
+  const at = Array.from({ length: G.n }, () => []);
+  for (let e = 0; e < G.m; e++) { const w = C.len[e] * (0.4 + 1.6 * rnd()) * C.res[e] / C.len[e]; at[G.U[e]].push([G.V[e], w]); at[G.V[e]].push([G.U[e], w]); }
+  reachAt = new Float64Array(G.n).fill(Infinity);
+  const open = [[0, G.F[0]]]; reachAt[G.F[0]] = 0;
+  while (open.length) {
+    let best = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[best][0]) best = i;
+    const [d, u] = open[best]; open[best] = open[open.length - 1]; open.pop();
+    if (d > reachAt[u]) continue;
+    for (const [v, w] of at[u]) if (d + w < reachAt[v]) { reachAt[v] = d + w; open.push([reachAt[v], v]); }
+  }
+  let far = 0; for (const d of reachAt) if (d < Infinity && d > far) far = d;
+  for (let i = 0; i < G.n; i++) reachAt[i] /= far || 1;
+  phase = 'spread';
+  slimeReset();
+}
+function read() { if (C) { sk = skeleton(C); info = summary(C, sk); } }
+function thin(count) {                                     // some steps of the flow model
+  for (let i = 0; i < count; i++) {
+    adapt(C, S.flow / 10, S.gamma / 10);
+    if (C.steps % 40 === 0) {
+      read();
+      past.push(info.total);
+      const old = past[past.length - 4];
+      calm = old && Math.abs(old - info.total) < old * 0.012 ? calm + 1 : 0;
+      if (C.steps >= 600 && calm >= 4) { phase = 'settled'; compare = isJapan() ? 'over' : false; return; }
+    }
+  }
+}
+
+function loadMap(kind) {
+  S.map = kind; waiting = false;
+  if (kind === 'japan') { box = JAPAN_BOX; hasLand = true; food = japanFood.map(p => p.slice()); names = japanNames.slice(); }
+  else {
+    const F = freeArea(), h = 260, w = h * clamp((F.r - F.l) / (F.b - F.t), 0.6, 2.2);
+    box = { x: 0, y: 0, w, h }; hasLand = false; food = []; names = [];
+    if (kind === 'random') { let tries = 0; while (food.length < S.count && tries++ < 3000) { const p = [w * (0.05 + 0.9 * Math.random()), h * (0.07 + 0.86 * Math.random())]; if (food.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > Math.min(w, h) / Math.sqrt(S.count) * 0.6)) food.push(p); } }
+    else if (kind === 'circle') for (let i = 0; i < S.count; i++) food.push([w / 2 + Math.cos(i / S.count * TAU) * w * 0.43, h / 2 + Math.sin(i / S.count * TAU) * h * 0.43]);
+    else waiting = true;
+  }
+  S.tool = kind === 'own' ? 'add' : 'look';
+  grow(); home();
+}
+// adding or removing food makes the map your own, and waits for START
+function editFood(fn) {
+  fn(); S.map = 'own'; waiting = true; grow(); syncUI();
+}
+
+// ------------------------------------------------------------------
+// Swarm art (thousands of agents laying trails)
+// ------------------------------------------------------------------
+const MAXA = 100000;
+let MW = 480, MH = 300;
+const ax = new Float32Array(MAXA), ay = new Float32Array(MAXA), aa = new Float32Array(MAXA);
+let T = new Float32Array(0), Tb = new Float32Array(0), foods = [], foodIdx = new Int32Array(0), artSteps = 0, img = null, img32 = null;
+const off = document.createElement('canvas'), offctx = off.getContext('2d');
+const lut = new Uint32Array(256);
+
+function buildLut() {
+  const st = PALETTES[S.palette][1];
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    let a = st[0], b = st[st.length - 1];
+    for (let s = 0; s < st.length - 1; s++) if (t >= st[s][0] && t <= st[s + 1][0]) { a = st[s]; b = st[s + 1]; break; }
+    const u = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
+    const mix = k => Math.round(a[k] + (b[k] - a[k]) * u);
+    lut[i] = (255 << 24) | (mix(3) << 16) | (mix(2) << 8) | mix(1);
+  }
+}
+function artSize() {                                       // a slime map shaped like the free screen space
+  const F = freeArea(), ratio = clamp((F.r - F.l) / (F.b - F.t), 0.5, 2.4);
+  MW = Math.round(Math.sqrt(160000 * ratio)); MH = Math.round(MW / ratio);
+  T = new Float32Array(MW * MH); Tb = new Float32Array(MW * MH);
+  off.width = MW; off.height = MH; img = offctx.createImageData(MW, MH); img32 = new Uint32Array(img.data.buffer);
+  foods = []; rebuildFood();
+}
+function spawn(i0, i1) {
+  for (let i = i0; i < i1; i++) {
+    const a = Math.random() * TAU;
+    if (S.spawn === 'random') { ax[i] = Math.random() * MW; ay[i] = Math.random() * MH; aa[i] = a; }
+    else if (S.spawn === 'ring') { const R = Math.min(MW, MH) * 0.42; ax[i] = MW / 2 + Math.cos(a) * R; ay[i] = MH / 2 + Math.sin(a) * R; aa[i] = a + Math.PI + (Math.random() - 0.5) * 0.4; }
+    else { const r = Math.sqrt(Math.random()) * 28; ax[i] = MW / 2 + Math.cos(a) * r; ay[i] = MH / 2 + Math.sin(a) * r; aa[i] = Math.random() * TAU; }
+  }
+}
+function artRestart() { T.fill(0); spawn(0, MAXA); artSteps = 0; }
+function rebuildFood() {
+  const list = [], R = 3;
+  for (const f of foods) for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    if (dx * dx + dy * dy > R * R) continue;
+    const x = Math.round(f.x) + dx, y = Math.round(f.y) + dy;
+    if (x >= 0 && y >= 0 && x < MW && y < MH) list.push(y * MW + x);
+  }
+  foodIdx = Int32Array.from(list);
+}
+function sense(x, y) {
+  let ix = Math.floor(x) % MW; if (ix < 0) ix += MW;
+  let iy = Math.floor(y) % MH; if (iy < 0) iy += MH;
+  return T[iy * MW + ix];
+}
+function artStep() {
+  const SA = S.sa * Math.PI / 180, SD = S.sd, TA = S.ta * Math.PI / 180;
+  for (let i = 0; i < S.agents; i++) {
+    let x = ax[i], y = ay[i], a = aa[i];
+    const f = sense(x + Math.cos(a) * SD, y + Math.sin(a) * SD);
+    const l = sense(x + Math.cos(a - SA) * SD, y + Math.sin(a - SA) * SD);
+    const r = sense(x + Math.cos(a + SA) * SD, y + Math.sin(a + SA) * SD);
+    if (f > l && f > r) { /* straight ahead is best */ }
+    else if (f < l && f < r) a += Math.random() < 0.5 ? -TA : TA;
+    else if (l > r) a -= TA;
+    else if (r > l) a += TA;
+    x += Math.cos(a); y += Math.sin(a);
+    if (x < 0) x += MW; else if (x >= MW) x -= MW;
+    if (y < 0) y += MH; else if (y >= MH) y -= MH;
+    ax[i] = x; ay[i] = y; aa[i] = a;
+    T[((y | 0) * MW) + (x | 0)] += 1;
+  }
+  // spread the trail a little and let it fade
+  for (let y = 0; y < MH; y++) {
+    const o = y * MW;
+    for (let x = 0; x < MW; x++) Tb[o + x] = (T[o + (x ? x - 1 : MW - 1)] + T[o + x] + T[o + (x === MW - 1 ? 0 : x + 1)]) / 3;
+  }
+  const keep = 1 - S.decay / 100;
+  for (let y = 0; y < MH; y++) {
+    const o = y * MW, up = (y ? y - 1 : MH - 1) * MW, dn = (y === MH - 1 ? 0 : y + 1) * MW;
+    for (let x = 0; x < MW; x++) {
+      const v = (T[o + x] * 0.5 + (Tb[up + x] + Tb[o + x] + Tb[dn + x]) / 6) * keep;
+      T[o + x] = v > 12 ? 12 : v;
+    }
+  }
+  for (let k = 0; k < foodIdx.length; k++) if (T[foodIdx[k]] < 6) T[foodIdx[k]] = 6;
+  artSteps++;
+}
+
+// ------------------------------------------------------------------
+// Organic slime: thousands of little agents, as in the first version,
+// living on whatever the network model has grown so far
+// ------------------------------------------------------------------
+const NA = 24000;
+const gx = new Float32Array(NA), gy = new Float32Array(NA), ga = new Float32Array(NA);
+let O = null, japanLand = null, slimeDue = 0;
+const glut = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  const st = PALETTES.gold[1], t = i / 255;
+  let a = st[0], b = st[st.length - 1];
+  for (let k = 0; k < st.length - 1; k++) if (t >= st[k][0] && t <= st[k + 1][0]) { a = st[k]; b = st[k + 1]; break; }
+  const u = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]), mix = k => Math.round(a[k] + (b[k] - a[k]) * u);
+  glut[i] = (Math.min(255, i * 3) << 24) | (mix(3) << 16) | (mix(2) << 8) | mix(1);
+}
+function landMask(w, h, cell) {                           // which slime cells are dry land
+  if (!hasLand) return new Uint8Array(w * h).fill(1);
+  const can = document.createElement('canvas'); can.width = w; can.height = h;
+  const cx = can.getContext('2d', { willReadFrequently: true });
+  cx.beginPath();
+  for (const ring of coast) { ring.forEach(([x, y], i) => i ? cx.lineTo(x / cell, y / cell) : cx.moveTo(x / cell, y / cell)); cx.closePath(); }
+  cx.fill();
+  const px = cx.getImageData(0, 0, w, h).data, mask = new Uint8Array(w * h);
+  for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3] > 40 ? 1 : 0;
+  return mask;
+}
+function slimeReset() {
+  if (!C) { O = null; return; }
+  const cell = Math.sqrt(box.w * box.h / 130000), w = Math.ceil(box.w / cell), h = Math.ceil(box.h / cell);
+  const can = document.createElement('canvas'); can.width = w; can.height = h;
+  const cx = can.getContext('2d'), img = cx.createImageData(w, h);
+  const land = hasLand ? (japanLand || (japanLand = landMask(w, h, cell))).slice() : landMask(w, h, cell);
+  for (const [x, y] of food) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {       // harbour towns
+    const px = Math.round(x / cell) + dx, py = Math.round(y / cell) + dy;
+    if (px >= 0 && py >= 0 && px < w && py < h) land[py * w + px] = 1;
+  }
+  O = { w, h, cell, land, can, cx, img, img32: new Uint32Array(img.data.buffer), T: new Float32Array(w * h), Tb: new Float32Array(w * h),
+    G: new Float32Array(w * h), W: new Float32Array(w * h), Wb: new Float32Array(w * h), cells: [], tick: 0, left: 150, shown: '' };
+  const fx = food[0][0] / cell, fy = food[0][1] / cell;
+  for (let i = 0; i < NA; i++) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 9; gx[i] = clamp(fx + Math.cos(a) * r, 0, w - 1); gy[i] = clamp(fy + Math.sin(a) * r, 0, h - 1); ga[i] = Math.random() * TAU; }
+}
+// wavy paths, so tubes wander like a living thing and not like a ruler
+const warpX = (x, y) => x + 1.3 * Math.sin(y * 0.23 + 1.7 * Math.sin(x * 0.12));
+const warpY = (x, y) => y + 1.3 * Math.sin(x * 0.19 + 1.7 * Math.sin(y * 0.14));
+function blot(x, y, value, r) {                            // x, y in cells
+  const { G, w, h } = O, R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const px = (x | 0) + dx, py = (y | 0) + dy, d = Math.hypot(dx, dy);
+    if (d > r + 0.3 || px < 0 || py < 0 || px >= w || py >= h) continue;
+    const v = value * (1 - 0.4 * d / (r + 1)), i = py * w + px;
+    if (v > G[i]) G[i] = v;
+  }
+}
+function tube(x0, y0, x1, y1, value, r) {                  // km
+  const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / O.cell));
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+    blot(warpX(x, y) / O.cell, warpY(x, y) / O.cell, value, r);
+  }
+}
+function buildGuide() {                                    // where the slime likes to be right now
+  const { G, cell } = O, { U, V, X, Y } = C.G, patch = C.G.gap * 0.75 / cell;
+  G.fill(0);
+  const ramp = phase === 'spread' ? 0 : phase === 'settled' ? 1 : clamp((C.steps - 20) / 200, 0, 1);
+  if (ramp < 1) for (const e of C.live) for (const i of [U[e], V[e]]) {
+    if (phase !== 'spread') blot(X[i] / cell, Y[i] / cell, 0.09 * (1 - ramp), patch);
+    else if (reachAt[i] <= clock) blot(X[i] / cell, Y[i] / cell, reachAt[i] > clock - 0.08 ? 0.5 : 0.09, patch);
+  }
+  if (ramp > 0) for (const e of C.live) {
+    const d = C.D[e];
+    if (phase === 'settled' && sk ? !sk.keep[e] : d <= 0.004) continue;
+    tube(X[U[e]], Y[U[e]], X[V[e]], Y[V[e]], clamp(Math.sqrt(d) * 1.7, 0.3, 1) * ramp, d > 0.2 ? 2 : d > 0.04 ? 1.4 : 0.8);
+  }
+  food.forEach(([x, y], i) => { if (phase !== 'spread' || i === 0) blot(x / cell, y / cell, 1, i ? 3.4 : 5); });
+  O.cells.length = 0;
+  for (let i = 0; i < G.length; i++) if (G[i] > 0.05 && O.land[i]) O.cells.push(i);
+}
+function scatterSlime() {                                  // straight onto the finished network
+  if (!O) return;
+  buildGuide();
+  for (let i = 0; i < NA && O.cells.length; i++) { const c = O.cells[(Math.random() * O.cells.length) | 0]; gx[i] = c % O.w; gy[i] = (c / O.w) | 0; ga[i] = Math.random() * TAU; }
+}
+function slimeStep() {
+  const { w, h, T, Tb, G, land, cells } = O;
+  if (O.shown !== phase || O.tick % 8 === 0) { buildGuide(); O.shown = phase; }
+  O.tick++;
+  const SA = 0.75, SD = 6, TA = 0.7;
+  const sniff = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return -1; const i = (y | 0) * w + (x | 0); return land[i] ? T[i] + 6 * G[i] : -1; };
+  for (let i = 0; i < NA; i++) {
+    let x = gx[i], y = gy[i], a = ga[i];
+    const f = sniff(x + Math.cos(a) * SD, y + Math.sin(a) * SD);
+    const l = sniff(x + Math.cos(a - SA) * SD, y + Math.sin(a - SA) * SD);
+    const r = sniff(x + Math.cos(a + SA) * SD, y + Math.sin(a + SA) * SD);
+    if (f > l && f > r) a += (Math.random() - 0.5) * 0.2;
+    else if (f < l && f < r) a += Math.random() < 0.5 ? -TA : TA;
+    else a += l > r ? -TA : TA;
+    const nx = x + Math.cos(a), ny = y + Math.sin(a);
+    if (nx < 0 || ny < 0 || nx >= w || ny >= h || !land[(ny | 0) * w + (nx | 0)]) a = Math.random() * TAU;
+    else { x = nx; y = ny; }
+    const at = (y | 0) * w + (x | 0);
+    if (G[at] < 0.02 && cells.length && Math.random() < 0.06) { const c = cells[(Math.random() * cells.length) | 0]; x = c % w; y = (c / w) | 0; }
+    else T[at] += 0.7;
+    gx[i] = x; gy[i] = y; ga[i] = a;
+  }
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let x = 0; x < w; x++) Tb[o + x] = (T[o + (x ? x - 1 : 0)] + T[o + x] + T[o + (x === w - 1 ? x : x + 1)]) / 3;
+  }
+  for (let y = 0; y < h; y++) {
+    const o = y * w, up = (y ? y - 1 : y) * w, dn = (y === h - 1 ? y : y + 1) * w;
+    for (let x = 0; x < w; x++) {
+      const i = o + x;
+      let v = land[i] ? (T[i] * 0.4 + (Tb[up + x] + Tb[i] + Tb[dn + x]) * 0.2) * 0.84 : 0;
+      const floor = G[i] * 2.6;
+      if (v < floor) v += (floor - v) * 0.3;
+      T[i] = v > 9 ? 9 : v;
+    }
+  }
+}
+// once it has settled, whatever trails off into empty land shrinks to the faint trace a real mold leaves
+function finishedMask() {
+  buildGuide();
+  const { G, w, h } = O, mask = new Uint8Array(w * h), R = 2;
+  for (let i = 0; i < G.length; i++) if (G[i] > 0.05) {
+    const x = i % w, y = (i / w) | 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++)
+      if (dx * dx + dy * dy <= R * R + 1 && x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) mask[i + dy * w + dx] = 1;
+  }
+  const soft = new Float32Array(w * h), tmp = new Float32Array(w * h);             // feather the edge
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -2; k <= 2; k++) m += mask[y * w + clamp(x + k, 0, w - 1)]; tmp[y * w + x] = m / 5; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -2; k <= 2; k++) m += tmp[clamp(y + k, 0, h - 1) * w + x]; soft[y * w + x] = Math.min(1, m / 3.2); }
+  O.mask = soft; O.maskFor = sk;
+}
+function drawSlime() {
+  const { T, img32, w, h, cell } = O;
+  let mask = null, fade = 1;
+  if (phase === 'settled' && sk) {
+    if (O.maskFor !== sk) finishedMask();
+    mask = O.mask; fade = 1 - 0.83 * clamp((150 - O.left) / 110, 0, 1);       // a gentle withdrawal, not a jump
+  }
+  for (let i = 0; i < T.length; i++) {
+    let t = Math.min(255, T[i] * 40);
+    if (mask) t *= fade + (1 - fade) * mask[i];
+    img32[i] = glut[t | 0];
+  }
+  O.cx.putImageData(O.img, 0, 0);
+  ctx.drawImage(O.can, sx(0), sy(0), w * cell * view.k, h * cell * view.k);
+}
+
+// ------------------------------------------------------------------
+// Real mold: drawn the way the living one looks on a dish. Flat yellow,
+// a mesh that creeps out first, then lumpy veins and pools round the oats
+// ------------------------------------------------------------------
+let dish = null;
+const noise = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+const wob = (x, y) => Math.sin(x * 0.71 + 2.1 * Math.sin(y * 0.47)) * Math.sin(y * 0.63 + 1.7 * Math.sin(x * 0.39));
+const bendX = (x, y) => x + 1.5 * wob(x * 0.45, y * 0.45) + 0.45 * wob(y * 1.9, x * 1.9);
+const bendY = (x, y) => y + 1.5 * wob(y * 0.45 + 9, x * 0.45) + 0.45 * wob(x * 1.9, y * 1.9 + 4);
+function blobPath(cx, x, y, r, seed) {                     // an uneven round shape
+  for (let k = 0; k <= 18; k++) {
+    const a = k / 18 * TAU, q = r * (0.72 + 0.56 * noise(seed, k % 18));
+    k ? cx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : cx.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+  }
+  cx.closePath();
+}
+function paintDish() {
+  const scale = Math.min(5, 1300 / Math.max(box.w, box.h));
+  if (!dish || dish.box !== box) {
+    const can = document.createElement('canvas');
+    can.width = Math.ceil(box.w * scale); can.height = Math.ceil(box.h * scale);
+    dish = { box, scale, can, cx: can.getContext('2d') };
+  }
+  const { cx, can } = dish, { U, V, X, Y } = C.G;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, can.width, can.height);
+  cx.setTransform(scale, 0, 0, scale, 0, 0); cx.lineCap = 'round'; cx.lineJoin = 'round';
+  const spreading = phase === 'spread', done = phase === 'settled' && sk;
+  const ramp = spreading ? 0 : done ? 1 : clamp(C.steps / 260, 0, 1);
+  const here = i => !spreading || reachAt[i] <= clock;
+  cx.save();
+  if (hasLand) {
+    cx.beginPath();
+    for (const ring of coast) { ring.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath(); }
+    cx.clip();
+  }
+  // the thin film it first covers the ground with
+  if (ramp < 1) {
+    cx.fillStyle = 'rgb(196,158,18)'; cx.globalAlpha = 0.3 * (1 - ramp); cx.beginPath();
+    const seen = new Set();
+    for (const e of C.live) for (const i of [U[e], V[e]]) if (!seen.has(i)) { seen.add(i); if (here(i)) blobPath(cx, X[i], Y[i], C.G.gap * 0.85, i); }
+    cx.fill(); cx.globalAlpha = 1;
+  }
+  // veins, as short pieces of uneven thickness
+  const veins = [];
+  for (const e of C.live) {
+    if (!here(U[e]) || !here(V[e]) || (done ? !sk.keep[e] : C.D[e] <= 0.003)) continue;
+    const front = spreading && Math.max(reachAt[U[e]], reachAt[V[e]]) > clock - 0.09;
+    const grown = front ? 1.7 : 0.8, later = 0.55 + 3.1 * Math.pow(C.D[e], 0.7);
+    const wide = grown + (later - grown) * ramp, x0 = X[U[e]], y0 = Y[U[e]], x1 = X[V[e]], y1 = Y[V[e]];
+    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.3)), pts = [];
+    for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; pts.push([bendX(x, y), bendY(x, y)]); }
+    veins.push({ e, wide, front, pts });
+  }
+  const stroke = (colour, grow, share) => {
+    cx.strokeStyle = colour;
+    for (const v of veins) for (let k = 1; k < v.pts.length; k++) {
+      const [ax0, ay0] = v.pts[k - 1], [bx, by] = v.pts[k];
+      cx.lineWidth = Math.max(0.25, v.wide * (0.78 + 0.45 * Math.abs(wob(bx * 1.3, by * 1.3))) * share + grow);
+      cx.beginPath(); cx.moveTo(ax0, ay0); cx.lineTo(bx, by); cx.stroke();
+    }
   };
-
-  // the agents
-  const ax = new Float32Array(MAXA), ay = new Float32Array(MAXA), aa = new Float32Array(MAXA);
-  // the trail map
-  let T = new Float32Array(MW * MH), Tb = new Float32Array(MW * MH);
-  let foods = [];                    // {x, y}
-  let foodIdx = new Int32Array(0);
-
-  const off = document.createElement('canvas');
-  off.width = MW; off.height = MH;
-  const offctx = off.getContext('2d');
-  const img = offctx.createImageData(MW, MH);
-  const img32 = new Uint32Array(img.data.buffer);
-  const lut = new Uint32Array(256);
-  let W = 0, H = 0, dpr = 1, boxX = 0, boxY = 0, boxW = 1, boxH = 1;
-
-  // ------------------------------------------------------------------
-  // Colours
-  // ------------------------------------------------------------------
-  function buildLut(name) {
-    const st = PALETTES[name];
-    for (let i = 0; i < 256; i++) {
-      const t = i / 255;
-      let a = st[0], b = st[st.length - 1];
-      for (let s = 0; s < st.length - 1; s++) {
-        if (t >= st[s][0] && t <= st[s + 1][0]) { a = st[s]; b = st[s + 1]; break; }
-      }
-      const u = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]);
-      const r = Math.round(a[1] + (b[1] - a[1]) * u);
-      const g = Math.round(a[2] + (b[2] - a[2]) * u);
-      const bl = Math.round(a[3] + (b[3] - a[3]) * u);
-      lut[i] = (255 << 24) | (bl << 16) | (g << 8) | r;
+  // side twigs, the fine feelers a living vein keeps putting out
+  cx.strokeStyle = 'rgba(214,176,24,.8)';
+  for (const v of veins) {
+    if (noise(v.e, 3) > (spreading ? (v.front ? 0.9 : 0.25) : 0.55)) continue;
+    let [x, y] = v.pts[(noise(v.e, 5) * v.pts.length) | 0];
+    let a = noise(v.e, 7) * TAU;
+    for (let k = 0; k < 5; k++) {
+      const nx = x + Math.cos(a) * 1.05, ny = y + Math.sin(a) * 1.05;
+      cx.lineWidth = 0.75 - k * 0.12; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(nx, ny); cx.stroke();
+      x = nx; y = ny; a += (noise(v.e, 11 + k) - 0.5) * 1.8;
     }
   }
+  stroke('#7d600a', 0.6, 1);                               // edge
+  stroke('#dcb214', 0, 1);                                 // body
+  stroke('#f2d436', -0.35, 0.42);                          // the stream inside
+  // pools round each oat flake it has reached
+  const F = C.G.F;
+  food.forEach(([x, y], i) => {
+    if (spreading && i > 0 && reachAt[F[i]] > clock) return;
+    cx.fillStyle = '#d9af12'; cx.beginPath(); blobPath(cx, x, y, i ? 3.4 : 7, i + 40); cx.fill();
+    cx.fillStyle = '#f0cf2c'; cx.beginPath(); blobPath(cx, x, y, i ? 2.2 : 4.6, i + 90); cx.fill();
+  });
+  cx.restore();
+  dish.key = dishKey();
+}
+const dishKey = () => [phase, C.steps, Math.round(clock * 60), food.length, S.hills].join();
+function drawReal() {
+  const now = performance.now();
+  if (!dish || dish.owner !== C || (dish.key !== dishKey() && now - dish.at > 90)) { paintDish(); dish.owner = C; dish.at = now; }
+  ctx.drawImage(dish.can, sx(0), sy(0), dish.can.width / dish.scale * view.k, dish.can.height / dish.scale * view.k);
+}
+function drawOats(small) {
+  const r = clamp(view.k * 1.7, small ? 2 : 3, 9);
+  food.forEach(([x, y], i) => {
+    ctx.fillStyle = '#d8c497'; ctx.strokeStyle = '#7b6538'; ctx.lineWidth = 1;
+    ctx.save(); ctx.translate(sx(x), sy(y)); ctx.rotate(noise(i, 1) * 3.14); ctx.scale(1, 0.68);
+    ctx.beginPath(); blobPath(ctx, 0, 0, r * (i ? 1 : 1.5), i + 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#efe2bd'; ctx.beginPath(); blobPath(ctx, -r * 0.15, -r * 0.2, r * 0.42, i + 23); ctx.fill();
+    ctx.restore();
+  });
+}
 
-  // ------------------------------------------------------------------
-  // Placing the agents
-  // ------------------------------------------------------------------
-  function spawn(i0, i1) {
-    for (let i = i0; i < i1; i++) {
-      if (S.spawn === 'random') {
-        ax[i] = Math.random() * MW; ay[i] = Math.random() * MH; aa[i] = Math.random() * TAU;
-      } else if (S.spawn === 'ring') {
-        const a = Math.random() * TAU, R = 125;
-        ax[i] = MW / 2 + Math.cos(a) * R; ay[i] = MH / 2 + Math.sin(a) * R;
-        aa[i] = a + PI + (Math.random() - 0.5) * 0.4;
-      } else {
-        const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 28;
-        ax[i] = MW / 2 + Math.cos(a) * r; ay[i] = MH / 2 + Math.sin(a) * r;
-        aa[i] = Math.random() * TAU;
-      }
-    }
+// ------------------------------------------------------------------
+// Camera
+// ------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
+const cam = { z: 1, x: 0, y: 0 };
+let goal = null, ease = null;
+const view = { k: 1, x: 0, y: 0 };                          // pixels per unit, screen position of world 0,0
+const world = () => S.mode === 'art' ? { x: 0, y: 0, w: MW, h: MH } : box;
+
+function freeArea() {
+  if (hudHidden) return { l: 14, r: W - 14, t: 14, b: H - 14 };
+  const wide = W > 900, open = $('ctl').classList.contains('show') && (wide || !compare);
+  const l = wide && open ? 336 : 12, r = W - 12;
+  const bar = $('result').offsetTop + $('result').offsetHeight + 8;
+  let t = wide ? bar : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : bar;
+  if (compare === 'over') t += 24;
+  const b = $('dock').offsetTop - 8;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function updateCamera(dt, snap) {
+  const F = freeArea(), e = snap || !ease ? 1 : 1 - Math.exp(-10 * dt), B = world();
+  let bx = B.x, by = B.y, bw = B.w, bh = B.h;
+  if (S.mode === 'exp' && hasLand) { bx = 25; by = 14; bw = 205; bh = 240; }          // frame the places, not the far sea
+  const want = { ox: (F.l + F.r) / 2, oy: (F.t + F.b) / 2, fit: Math.min((F.r - F.l - 10) / bw, (F.b - F.t - 10) / bh), cx: bx + bw / 2, cy: by + bh / 2 };
+  if (!ease || snap) ease = Object.assign({}, want);
+  for (const key in want) ease[key] += (want[key] - ease[key]) * e;
+  if (goal) {
+    const z = cam.z * Math.pow(goal.z / cam.z, e);
+    const u = Math.abs(goal.z - cam.z) > 1e-9 ? (1 / z - 1 / cam.z) / (1 / goal.z - 1 / cam.z) : e;
+    cam.x += (goal.x - cam.x) * u; cam.y += (goal.y - cam.y) * u; cam.z = z;
+    if (Math.abs(goal.z / cam.z - 1) < 1e-4) { Object.assign(cam, goal); goal = null; }
   }
-  function restart() {
-    T.fill(0);
-    spawn(0, MAXA);
-    S.stepCount = 0;
+  view.k = ease.fit * cam.z;
+  view.x = ease.ox - (ease.cx + cam.x) * view.k;
+  view.y = ease.oy - (ease.cy + cam.y) * view.k;
+}
+function zoomAt(px, py, f) {
+  if (compare === 'side') return;
+  const g = goal || cam, z = clamp(g.z * f, 0.4, 12), mx = px - ease.ox, my = py - ease.oy, k0 = ease.fit * g.z, k1 = ease.fit * z;
+  goal = { z, x: g.x + mx / k0 - mx / k1, y: g.y + my / k0 - my / k1 };
+}
+function home() { goal = null; cam.z = 1; cam.x = cam.y = 0; ease = null; }
+const sx = x => view.x + x * view.k, sy = y => view.y + y * view.k;
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+function drawLand() {
+  ctx.beginPath();
+  for (const ring of coast) { ring.forEach(([x, y]) => ctx.lineTo(sx(x), sy(y))); ctx.closePath(); ctx.moveTo(sx(ring[0][0]), sy(ring[0][1])); }
+  const agar = S.look === 'real' && S.mode === 'exp';
+  ctx.fillStyle = agar ? '#34332b' : '#10222c';
+  const path = new Path2D();
+  for (const ring of coast) { ring.forEach(([x, y], i) => i ? path.lineTo(sx(x), sy(y)) : path.moveTo(sx(x), sy(y))); path.closePath(); }
+  ctx.fill(path);
+  // outline the real shore only, not the straight cuts at the far edges
+  const cut = (a, b, k, v) => Math.abs(a[k] - v) < 0.5 && Math.abs(b[k] - v) < 0.5;
+  ctx.strokeStyle = agar ? '#8b8770' : '#4f94aa'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const ring of coast) ring.forEach((q, i) => {
+    const p = ring[(i + ring.length - 1) % ring.length];
+    if (cut(p, q, 0, edgeL) || cut(p, q, 0, edgeR) || cut(p, q, 1, edgeT) || cut(p, q, 1, edgeB)) return;
+    ctx.moveTo(sx(p[0]), sy(p[1])); ctx.lineTo(sx(q[0]), sy(q[1]));
+  });
+  ctx.stroke();
+  if (!S.hills) return;
+  ctx.save(); ctx.clip(path);
+  for (const [x, y, r] of hills) {
+    const g = ctx.createRadialGradient(sx(x), sy(y), 0, sx(x), sy(y), r * view.k * 1.25);
+    g.addColorStop(0, 'rgba(150,185,220,.17)'); g.addColorStop(0.7, 'rgba(150,185,220,.09)'); g.addColorStop(1, 'rgba(150,185,220,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx(x), sy(y), r * view.k * 1.25, 0, TAU); ctx.fill();
   }
-
-  // ------------------------------------------------------------------
-  // Food
-  // ------------------------------------------------------------------
-  function rebuildFood() {
-    const list = [];
-    const R = 3;
-    foods.forEach((f) => {
-      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
-        if (dx * dx + dy * dy > R * R) continue;
-        const x = Math.round(f.x) + dx, y = Math.round(f.y) + dy;
-        if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
-        list.push(y * MW + x);
-      }
-    });
-    foodIdx = Int32Array.from(list);
+  ctx.restore();
+}
+// tubes drawn in a few thickness groups; each item is [group, list of nodes]
+const bucket = d => Math.min(5, (Math.sqrt(d) * 7) | 0);
+function drawTubes(list, scale) {
+  const { X, Y } = C.G, groups = [[], [], [], [], [], []];
+  for (const [g, nodes] of list) groups[g].push(nodes);
+  const unit = clamp(view.k * scale / 3, 0.55, 2.6);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const glow of [true, false]) groups.forEach((g, i) => {
+    if (!g.length || (glow && i < 2)) return;
+    ctx.strokeStyle = glow ? 'rgba(255,190,20,.16)' : ['#a37f0c', '#bd940c', '#d4a80d', '#efbd14', '#ffcf2e', '#ffe36b'][i];
+    ctx.lineWidth = (1.5 + i * 0.7) * unit * (glow ? 3 : 1);
+    ctx.beginPath();
+    for (const nodes of g) nodes.forEach((n, k) => k ? ctx.lineTo(sx(X[n]), sy(Y[n])) : ctx.moveTo(sx(X[n]), sy(Y[n])));
+    ctx.stroke();
+  });
+  ctx.lineCap = 'butt';
+}
+// the finished roads, with the mesh zigzag smoothed away
+function tidy() {
+  const { U, V, X, Y, n } = C.G, width = new Map();
+  for (const e of C.live) if (sk.keep[e]) width.set(U[e] * n + V[e], C.D[e]).set(V[e] * n + U[e], C.D[e]);
+  return sk.chains.map(ch => {
+    let d = 0; for (let k = 1; k < ch.length; k++) d += width.get(ch[k - 1] * n + ch[k]) || 0;
+    return [bucket(d / Math.max(1, ch.length - 1)), simplify(ch, X, Y, 3)];
+  });
+}
+function drawMold() {
+  if (!C) return;
+  if (S.look === 'real') { if (!waiting) drawReal(); return; }
+  if (S.look === 'organic') { if (O && !waiting) drawSlime(); return; }
+  if (phase === 'spread') {
+    if (waiting) return;
+    const { U, V, X, Y } = C.G, front = [], behind = [];
+    for (const e of C.live) {
+      const t = Math.max(reachAt[U[e]], reachAt[V[e]]);
+      if (t <= clock) (t > clock - 0.07 ? front : behind).push(e);
+    }
+    const unit = clamp(view.k / 3, 0.5, 2.2);
+    for (const [list, colour, w] of [[behind, '#8f7210', 1.6], [front, '#ffe14d', 2.8]]) {
+      ctx.strokeStyle = colour; ctx.lineWidth = w * unit; ctx.lineCap = 'round'; ctx.beginPath();
+      for (const e of list) { ctx.moveTo(sx(X[U[e]]), sy(Y[U[e]])); ctx.lineTo(sx(X[V[e]]), sy(Y[V[e]])); }
+      ctx.stroke(); ctx.lineCap = 'butt';
+    }
+    return;
   }
-
-  // ------------------------------------------------------------------
-  // One step of the simulation
-  // ------------------------------------------------------------------
-  function sample(x, y) {
-    let ix = Math.floor(x) % MW; if (ix < 0) ix += MW;
-    let iy = Math.floor(y) % MH; if (iy < 0) iy += MH;
-    return T[iy * MW + ix];
-  }
-
-  function step() {
-    const na = S.agents;
-    const SA = S.sa * PI / 180, SD = S.sd, TA = S.ta * PI / 180, ST = S.step, DEP = S.dep;
-    for (let i = 0; i < na; i++) {
-      let x = ax[i], y = ay[i], a = aa[i];
-      const f = sample(x + Math.cos(a) * SD, y + Math.sin(a) * SD);
-      const l = sample(x + Math.cos(a - SA) * SD, y + Math.sin(a - SA) * SD);
-      const r = sample(x + Math.cos(a + SA) * SD, y + Math.sin(a + SA) * SD);
-      if (f > l && f > r) { /* straight ahead is best */ }
-      else if (f < l && f < r) a += Math.random() < 0.5 ? -TA : TA;
-      else if (l > r) a -= TA;
-      else if (r > l) a += TA;
-      x += Math.cos(a) * ST; y += Math.sin(a) * ST;
-      if (x < 0) x += MW; else if (x >= MW) x -= MW;
-      if (y < 0) y += MH; else if (y >= MH) y -= MH;
-      ax[i] = x; ay[i] = y; aa[i] = a;
-      T[((y | 0) * MW) + (x | 0)] += DEP;
+  if (phase === 'settled' && sk) { drawTubes(sk.roads || (sk.roads = tidy()), 1); return; }
+  const list = [], { U, V } = C.G;
+  for (const e of C.live) if (C.D[e] > 0.004) list.push([bucket(C.D[e]), [U[e], V[e]]]);
+  drawTubes(list, 1);
+}
+function drawRail(dotted) {
+  ctx.strokeStyle = '#ff2b2b'; ctx.lineWidth = dotted ? 3.2 : 2.2; ctx.lineCap = 'round';
+  ctx.setLineDash(dotted ? [1, 7] : []);
+  ctx.beginPath();
+  for (const [a, b] of railPairs) { ctx.moveTo(sx(japanFood[a][0]), sy(japanFood[a][1])); ctx.lineTo(sx(japanFood[b][0]), sy(japanFood[b][1])); }
+  ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+}
+function drawFood(small) {
+  const r = clamp(view.k * 2.1, small ? 2 : 3, 8);
+  ctx.fillStyle = '#f7ecc8'; ctx.strokeStyle = '#6a5520'; ctx.lineWidth = 1;
+  if (S.look === 'real') drawOats(small);
+  else food.forEach(([x, y], i) => {
+    const big = i === 0 ? 1.5 : 1;
+    ctx.beginPath(); ctx.ellipse(sx(x), sy(y), r * big, r * big * 0.72, (i * 2.4) % 3.14, 0, TAU); ctx.fill(); ctx.stroke();
+  });
+  if (!S.names || !names.length || (small && view.k < 1.6)) return;
+  // put each name on the first side of its dot that is free
+  ctx.font = '10px "Space Mono", monospace'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(2,4,8,.95)'; ctx.lineWidth = 3.5; ctx.lineJoin = 'round';
+  const covered = (px, py, w) => {                          // how much slime is under a label there
+    if (!O || S.look !== 'organic' || S.mode !== 'exp') return 0;
+    let sum = 0;
+    for (let k = 0; k <= 6; k++) for (const dy of [-7, -3, 0]) {
+      const x = Math.floor((px + w * k / 6 - view.x) / view.k / O.cell), y = Math.floor((py + dy - view.y) / view.k / O.cell);
+      if (x >= 0 && y >= 0 && x < O.w && y < O.h) sum += O.G[y * O.w + x];
     }
-
-    // spread the trail a little (blur) and let it fade
-    for (let y = 0; y < MH; y++) {
-      const o = y * MW;
-      for (let x = 0; x < MW; x++) {
-        const l = x === 0 ? MW - 1 : x - 1, r = x === MW - 1 ? 0 : x + 1;
-        Tb[o + x] = (T[o + l] + T[o + x] + T[o + r]) * (1 / 3);
-      }
-    }
-    const diff = S.diff, keep = 1 - S.decay;
-    for (let y = 0; y < MH; y++) {
-      const o = y * MW, up = (y === 0 ? MH - 1 : y - 1) * MW, dn = (y === MH - 1 ? 0 : y + 1) * MW;
-      for (let x = 0; x < MW; x++) {
-        const blur = (Tb[up + x] + Tb[o + x] + Tb[dn + x]) * (1 / 3);
-        let v = (T[o + x] * (1 - diff) + blur * diff) * keep;
-        if (v > 12) v = 12;
-        T[o + x] = v;
-      }
-    }
-    // food keeps giving off a strong smell
-    for (let k = 0; k < foodIdx.length; k++) if (T[foodIdx[k]] < 6) T[foodIdx[k]] = 6;
-    S.stepCount++;
-  }
-
-  // ------------------------------------------------------------------
-  // Drawing
-  // ------------------------------------------------------------------
-  function draw() {
-    const gain = S.bright * 255 / 3;
-    for (let i = 0, n = MW * MH; i < n; i++) {
-      let t = T[i] * gain;
-      if (t > 255) t = 255;
-      img32[i] = lut[t | 0];
-    }
+    return sum;
+  };
+  const taken = food.map(([x, y]) => [sx(x) - 5, sy(y) - 5, 10, 10]);
+  food.forEach(([fx, fy], i) => {
+    if (!names[i]) return;
+    const x = sx(fx), y = sy(fy), w = ctx.measureText(names[i]).width;
+    const spots = [[x + 8, y - 5], [x + 8, y + 13], [x - 8 - w, y - 5], [x - 8 - w, y + 13], [x - w / 2, y - 10], [x - w / 2, y + 18]];
+    const free = spots.filter(([px, py]) => !taken.some(([bx, by, bw, bh]) => px < bx + bw && px + w > bx && py - 9 < by + bh && py + 2 > by));
+    let spot = null, least = Infinity;
+    free.forEach(([px, py], rank) => { const c = covered(px, py, w) + rank * 0.15; if (c < least) { least = c; spot = [px, py]; } });
+    if (!spot && (small || W < 600)) return;
+    const [px, py] = spot || spots[0];
+    taken.push([px, py - 9, w, 11]);
+    ctx.strokeText(names[i], px, py); ctx.fillText(names[i], px, py);
+  });
+}
+function drawKey() {
+  const F = freeArea(), y = F.t - 10;
+  ctx.font = 'bold 12px "Space Mono", monospace'; ctx.textAlign = 'left';
+  const parts = [['SLIME MOLD', '#ffcf2e', []], ['REAL RAILWAYS', '#ff2b2b', [1, 7]]];
+  const widths = parts.map(q => ctx.measureText(q[0]).width + 38);
+  let x = (F.l + F.r - widths[0] - widths[1] - 22) / 2;
+  parts.forEach(([text, colour, dash], i) => {
+    ctx.strokeStyle = ctx.fillStyle = colour; ctx.lineWidth = 3.4; ctx.setLineDash(dash); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x + 30, y - 4); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineCap = 'butt';
+    ctx.fillText(text, x + 38, y);
+    x += widths[i] + 22;
+  });
+}
+// the mold and the railways as two pictures
+function drawSide() {
+  const F = freeArea(), gap = 10, fw = F.r - F.l, fh = F.b - F.t, bw = 205, bh = 240;
+  const fit = (w, h) => Math.max(0.01, Math.min((w - 16) / bw, (h - 40) / bh));
+  const side = fit((fw - gap) / 2, fh) >= fit(fw, (fh - gap) / 2);
+  const w = side ? (fw - gap) / 2 : fw, h = side ? fh : (fh - gap) / 2, k = fit(w, h);
+  const keep = { k: view.k, x: view.x, y: view.y };
+  [['SLIME MOLD · ' + comma(info.total) + ' km', '#ffcf2e'], ['REAL RAILWAYS · ' + comma(railStats.total) + ' km', '#ff2b2b']].forEach(([title, colour], at) => {
+    const x = F.l + (side ? at * (w + gap) : 0), y = F.t + (side ? 0 : at * (h + gap));
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    view.k = k; view.x = x + w / 2 - 127 * k; view.y = y + (h + 24) / 2 - 134 * k;
+    drawLand();
+    if (at === 0) drawMold(); else drawRail(false);
+    drawFood(true);
+    ctx.fillStyle = 'rgba(3,4,8,.85)'; ctx.fillRect(x, y, w, 24);
+    ctx.textAlign = 'center'; ctx.fillStyle = colour; ctx.font = 'bold 12px "Space Mono", monospace'; ctx.fillText(title, x + w / 2, y + 16);
+    ctx.restore();
+    ctx.strokeStyle = colour + '66'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  });
+  Object.assign(view, keep);
+}
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#030408'; ctx.fillRect(0, 0, W, H);
+  if (S.mode === 'art') {
+    const gain = S.bright / 10 * 255 / 3;
+    for (let i = 0, n = MW * MH; i < n; i++) { const t = T[i] * gain; img32[i] = lut[t > 255 ? 255 : t | 0]; }
     offctx.putImageData(img, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(off, boxX, boxY, boxW, boxH);
-    ctx.strokeStyle = 'rgba(0,229,255,0.3)';
-    ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-    // the food
-    const k = boxW / MW;
-    ctx.strokeStyle = '#ffffff';
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 1.5;
-    foods.forEach((f) => {
-      ctx.beginPath(); ctx.arc(boxX + f.x * k, boxY + f.y * k, 3.4 * k, 0, TAU); ctx.fill(); ctx.stroke();
-    });
-
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(2,5,9,0.8)';
-    ctx.fillRect(boxX + 6, boxY + 6, 230, 22);
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText(S.agents.toLocaleString('en-US') + ' AGENTS  STEP ' + S.stepCount.toLocaleString('en-US'), boxX + 14, boxY + 22);
+    ctx.drawImage(off, view.x, view.y, MW * view.k, MH * view.k);
+    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1; ctx.strokeRect(view.x, view.y, MW * view.k, MH * view.k);
+    ctx.strokeStyle = '#fff'; ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5;
+    for (const f of foods) { ctx.beginPath(); ctx.arc(sx(f.x), sy(f.y), 3.4 * view.k, 0, TAU); ctx.fill(); ctx.stroke(); }
+    return;
   }
-
-  function updateStats() {
-    $('stSteps').textContent = S.stepCount.toLocaleString('en-US');
-    $('stAgents').textContent = S.agents.toLocaleString('en-US');
-    $('stFood').textContent = foods.length;
-    let c = 0;
-    for (let i = 0, n = MW * MH; i < n; i++) if (T[i] > 0.6) c++;
-    $('stArea').textContent = (c / (MW * MH) * 100).toFixed(1) + '%';
+  if (compare === 'side' && info && isJapan()) { drawSide(); return; }
+  if (hasLand) drawLand();
+  else { ctx.fillStyle = '#0a1219'; ctx.fillRect(sx(0), sy(0), box.w * view.k, box.h * view.k); ctx.strokeStyle = '#2a5566'; ctx.lineWidth = 1; ctx.strokeRect(sx(0), sy(0), box.w * view.k, box.h * view.k); }
+  drawMold();
+  if (compare === 'over' && isJapan()) { drawRail(true); drawKey(); }
+  else if (S.rail && isJapan()) drawRail(false);
+  if (C && !waiting && phase === 'spread' && S.look !== 'real') {                  // the blob it all starts from
+    ctx.fillStyle = 'rgba(255,214,50,.9)'; ctx.beginPath(); ctx.arc(sx(food[0][0]), sy(food[0][1]), 5 * view.k * (1 + 0.1 * Math.sin(performance.now() / 180)), 0, TAU); ctx.fill();
   }
-
-  let lastStats = 0;
-  function frame(t) {
-    if (S.playing) for (let s = 0; s < S.speed; s++) step();
-    draw();
-    if (t - lastStats > 250) { updateStats(); lastStats = t; }
-    requestAnimationFrame(frame);
+  drawFood(false);
+  if (food.length < 3) {
+    const F = freeArea();
+    ctx.fillStyle = '#7a8494'; ctx.font = '13px "Space Mono", monospace'; ctx.textAlign = 'center';
+    ctx.fillText('TAP TO ADD AT LEAST 3 FOODS', (F.l + F.r) / 2, (F.t + F.b) / 2);
   }
+}
 
-  // ------------------------------------------------------------------
-  // Mouse: place or remove food
-  // ------------------------------------------------------------------
-  let down = false, lastFood = null;
-  function mapPos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: (e.clientX - r.left - boxX) / boxW * MW, y: (e.clientY - r.top - boxY) / boxH * MH };
+// ------------------------------------------------------------------
+// Readouts
+// ------------------------------------------------------------------
+const running = () => S.playing && (S.mode === 'art' || (!waiting && phase !== 'settled' && !!C));
+function syncPlay() {
+  const on = running(), label = S.mode === 'exp' && waiting ? 'START' : on ? 'PAUSE' : 'PLAY';
+  if ($('btn-play').textContent !== label) $('btn-play').textContent = label;
+  $('btn-play').classList.toggle('active', !on);
+}
+function tiles(list) {
+  for (let i = 0; i < 6; i++) {
+    const b = $('s' + (i + 1)), tile = b.parentElement;
+    tile.classList.toggle('gone', !list[i]);
+    if (list[i]) { b.textContent = list[i][0]; $('l' + (i + 1)).textContent = list[i][1]; }
   }
-  function act(e) {
-    const p = mapPos(e);
-    if (p.x < 0 || p.y < 0 || p.x >= MW || p.y >= MH) return;
-    if (S.tool === 'add') {
-      if (lastFood && Math.hypot(p.x - lastFood.x, p.y - lastFood.y) < 9) return;
-      foods.push({ x: p.x, y: p.y });
-      lastFood = p;
-    } else {
-      foods = foods.filter((f) => Math.hypot(f.x - p.x, f.y - p.y) > 9);
-    }
-    rebuildFood();
+}
+function updateStats() {
+  const exp = S.mode === 'exp';
+  let html = '', state = '';
+  if (!exp) {
+    let c = 0; for (let i = 0; i < T.length; i++) if (T[i] > 0.6) c++;
+    tiles([[comma(artSteps), 'STEPS'], [comma(S.agents), 'AGENTS'], [String(foods.length), 'FOOD POINTS'], [(c / T.length * 100).toFixed(1) + '%', 'MAP COVERED']]);
+    $('stat').innerHTML = 'STEP <b>' + comma(artSteps) + '</b>';
+  } else {
+    const has = info && phase !== 'spread', km = v => has ? comma(v) + ' km' : '—', joined = has ? info.joined + ' / ' + food.length : '—';
+    if (isJapan()) tiles([[km(has && info.total), 'MOLD: LENGTH'], [comma(railStats.total) + ' km', 'RAIL: LENGTH'],
+      [km(has && info.trip), 'MOLD: AVG TRIP'], [comma(railStats.trip) + ' km', 'RAIL: AVG TRIP'],
+      [has ? Math.round(info.safe * 100) + '%' : '—', 'MOLD: BREAK-SAFE'], [Math.round(railStats.safe * 100) + '%', 'RAIL: BREAK-SAFE']]);
+    else tiles([[String(food.length), 'FOOD POINTS'], [joined, 'FOODS JOINED'], [km(has && info.total), 'TUBE LENGTH'],
+      [food.length > 1 ? comma(treeLen) + ' km' : '—', 'BARE MINIMUM TO JOIN'], [km(has && info.trip), 'AVERAGE TRIP'], [has ? Math.round(info.safe * 100) + '%' : '—', 'SURVIVES A BREAK']]);
+    let word, main = '', sub;
+    if (food.length < 3) { word = 'ADD FOOD'; sub = 'At least 3 are needed.'; }
+    else if (waiting) { word = 'READY'; sub = food.length + ' foods placed. Add more, or press START.'; }
+    else if (phase === 'settled') {
+      state = 'settled'; word = 'SETTLED';
+      main = info.joined + ' OF ' + food.length + ' PLACES JOINED';
+      sub = isJapan() ? 'The mold used ' + (info.total / railStats.total).toFixed(2) + '× the length of the railways.' : 'The network has stopped changing.';
+    } else if (!S.playing) { word = 'PAUSED'; sub = 'Press PLAY to carry on.'; }
+    else if (phase === 'spread') { state = 'learning'; word = 'SPREADING'; sub = 'The mold creeps out from ' + (names[0] || 'the first food') + ' looking for food.'; }
+    else { state = 'learning'; word = 'THINNING'; main = has ? info.joined + ' OF ' + food.length + ' PLACES JOINED' : ''; sub = 'Busy tubes grow thick. Idle tubes wither away.'; }
+    html = '<b>' + word + '</b>' + (main ? '<em>' + main + '</em>' : '') + '<span>' + sub + '</span>';
+    $('stat').innerHTML = 'STEP <b>' + comma(C ? C.steps : 0) + '</b>';
   }
-  cv.addEventListener('pointerdown', (e) => { down = true; lastFood = null; cv.setPointerCapture(e.pointerId); act(e); });
-  cv.addEventListener('pointermove', (e) => { if (down) act(e); });
-  cv.addEventListener('pointerup', () => { down = false; });
-  cv.addEventListener('pointercancel', () => { down = false; });
+  if ($('status').dataset.html !== html) { $('status').dataset.html = html; $('status').innerHTML = html; if (W <= 900) layout(); }
+  $('status').className = state;
+  $('status').classList.toggle('gone', !exp);
+  $('btn-go').hidden = !(exp && waiting && food.length >= 3);
+  $('views').hidden = !(exp && isJapan() && info && phase !== 'spread');
+  for (const b of $('views').children) b.classList.toggle('active', b.dataset.view === (compare || ''));
+  document.body.classList.toggle('comparing', !!compare);
+  syncPlay();
+}
 
-  // ------------------------------------------------------------------
-  // Controls
-  // ------------------------------------------------------------------
-  function setPreset(i) {
-    const p = PRESETS[i];
-    S.preset = i; S.sa = p[1]; S.sd = p[2]; S.ta = p[3]; S.decay = p[4];
-    $('sa').value = S.sa; $('saV').innerHTML = S.sa + '&deg;';
-    $('sd').value = S.sd; $('sdV').textContent = S.sd;
-    $('ta').value = S.ta; $('taV').innerHTML = S.ta + '&deg;';
-    $('decay').value = S.decay; $('decayV').textContent = S.decay.toFixed(2);
-    $('presetInfo').textContent = p[5];
-    document.querySelectorAll('#presets .btn').forEach((b, j) => b.classList.toggle('on', j === i));
-  }
-  PRESETS.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.textContent = p[0];
-    b.addEventListener('click', () => { setPreset(i); restart(); });
-    $('presets').appendChild(b);
-  });
-
-  function customChange() {
-    document.querySelectorAll('#presets .btn').forEach((b) => b.classList.remove('on'));
-    $('presetInfo').textContent = 'Your own settings. Small changes in how the agents look and turn can change the whole picture.';
-  }
-  $('sa').addEventListener('input', (e) => { S.sa = Number(e.target.value); $('saV').innerHTML = S.sa + '&deg;'; customChange(); });
-  $('sd').addEventListener('input', (e) => { S.sd = Number(e.target.value); $('sdV').textContent = S.sd; customChange(); });
-  $('ta').addEventListener('input', (e) => { S.ta = Number(e.target.value); $('taV').innerHTML = S.ta + '&deg;'; customChange(); });
-  $('decay').addEventListener('input', (e) => { S.decay = Number(e.target.value); $('decayV').textContent = S.decay.toFixed(2); customChange(); });
-  $('agents').addEventListener('input', (e) => {
-    const old = S.agents;
-    S.agents = Number(e.target.value);
-    $('agentsV').textContent = S.agents.toLocaleString('en-US');
-    if (S.agents > old) spawn(old, S.agents);
-  });
-
-  function setPlaying(on) {
-    S.playing = on;
-    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
-  }
-  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
-  $('restartBtn').addEventListener('click', restart);
-  $('speed').addEventListener('input', (e) => { S.speed = Number(e.target.value); $('speedV').textContent = S.speed; });
-  $('bright').addEventListener('input', (e) => { S.bright = Number(e.target.value); $('brightV').textContent = S.bright.toFixed(2).replace(/0$/, ''); });
-  $('palSel').addEventListener('change', (e) => { S.palette = e.target.value; buildLut(S.palette); });
-  $('spawnSel').addEventListener('change', (e) => { S.spawn = e.target.value; restart(); });
-
-  function setTool(t) {
-    S.tool = t;
-    $('toolAdd').classList.toggle('on', t === 'add');
-    $('toolErase').classList.toggle('on', t === 'erase');
-  }
-  $('toolAdd').addEventListener('click', () => setTool('add'));
-  $('toolErase').addEventListener('click', () => setTool('erase'));
-  $('clearFoodBtn').addEventListener('click', () => { foods = []; rebuildFood(); });
-  $('scatterBtn').addEventListener('click', () => {
-    foods = [];
-    let tries = 0;
-    while (foods.length < 12 && tries++ < 500) {
-      const p = { x: 25 + Math.random() * (MW - 50), y: 22 + Math.random() * (MH - 44) };
-      if (foods.every((f) => Math.hypot(f.x - p.x, f.y - p.y) > 55)) foods.push(p);
-    }
-    rebuildFood();
-  });
-
-  function resetAll() {
-    const D = DEFAULTS;
-    S.agents = D.agents; $('agents').value = D.agents; $('agentsV').textContent = D.agents.toLocaleString('en-US');
-    S.speed = D.speed; $('speed').value = D.speed; $('speedV').textContent = D.speed;
-    S.bright = D.bright; $('bright').value = D.bright; $('brightV').textContent = D.bright;
-    S.palette = D.palette; $('palSel').value = D.palette; buildLut(D.palette);
-    S.spawn = D.spawn; $('spawnSel').value = D.spawn;
-    foods = []; rebuildFood();
-    setTool('add');
+// ------------------------------------------------------------------
+// Interface
+// ------------------------------------------------------------------
+const rate = () => Math.round(20 * Math.pow(10, (S.speed - 10) / 22));           // experiment: steps a second
+const artRate = () => clamp(Math.round(1 + S.speed / 10), 1, 5);                  // art: steps a frame
+function syncUI() {
+  for (const id of ['speed', 'count', 'flow', 'gamma', 'agents', 'sa', 'sd', 'ta', 'decay', 'bright']) $(id).value = S[id];
+  const art = S.mode === 'art', shape = S.map === 'random' || S.map === 'circle';
+  $('speedV').textContent = art ? '×' + artRate() : rate() + '/s';
+  if (!shape) $('count').value = food.length;
+  $('countV').textContent = shape ? S.count : food.length;
+  $('count').disabled = !shape; $('count').parentElement.classList.toggle('off', !shape);
+  $('flowV').textContent = (S.flow / 10).toFixed(1); $('gammaV').textContent = (S.gamma / 10).toFixed(1);
+  $('agentsV').textContent = comma(S.agents); $('saV').textContent = S.sa + '°'; $('sdV').textContent = S.sd; $('taV').textContent = S.ta + '°';
+  $('decayV').textContent = (S.decay / 100).toFixed(2); $('brightV').textContent = (S.bright / 10).toFixed(1);
+  document.querySelectorAll('.only-exp').forEach(e => e.classList.toggle('gone', art));
+  document.querySelectorAll('.only-art').forEach(e => e.classList.toggle('gone', !art));
+  $('mode-exp').classList.toggle('on', !art); $('mode-art').classList.toggle('on', art);
+  for (const [box_, key] of [['maps', S.map], ['presets', String(S.preset)], ['palettes', S.palette], ['spawns', S.spawn]])
+    for (const b of $(box_).children) b.classList.toggle('on', b.dataset.key === key);
+  for (const t of ['look', 'add', 'remove']) $('tool-' + t).classList.toggle('on', S.tool === t);
+  for (const k of ['organic', 'real', 'tubes']) $('look-' + k).classList.toggle('on', S.look === k);
+  for (const k of ['names', 'hills', 'rail']) $('sh-' + k).classList.toggle('on', S[k]);
+  $('sh-names').classList.toggle('gone', !names.some(Boolean)); $('sh-hills').classList.toggle('gone', !hasLand); $('sh-rail').classList.toggle('gone', !isJapan());
+  $('mapNote').textContent = isJapan() ? 'The 2010 experiment, recreated: 36 places around Tokyo, the start.'
+    : S.map === 'own' ? 'Your own foods. The first one is where the mold starts. Then press START.' : 'A made-up map. Set the number with FOOD POINTS.';
+  $('presetInfo').textContent = S.preset >= 0 ? PRESETS[S.preset][5] : 'Your own settings. Small changes can change the whole picture.';
+  $('toolNote').textContent = S.tool === 'look' ? 'Drag to move around. Nothing changes.' : S.tool === 'add' ? 'Tap to place food.' : 'Tap a food to remove it.';
+  $('hint').textContent = art && S.tool !== 'look' ? 'TAP OR DRAG FOR FOOD · SCROLL OR PINCH TO ZOOM' : 'DRAG TO MOVE · SCROLL OR PINCH TO ZOOM';
+}
+function setPlaying(on) { S.playing = on; syncPlay(); }
+function start() { waiting = false; setPlaying(true); }
+function togglePlay() {
+  if (S.mode === 'exp' && waiting) start();
+  else if (running()) setPlaying(false);
+  else {
+    if (S.mode === 'exp' && phase === 'settled') { phase = 'thin'; calm = 0; past = []; compare = false; if (O) O.left = 150; }
     setPlaying(true);
-    setPreset(D.preset);
-    restart();
   }
-  $('resetBtn').addEventListener('click', resetAll);
+  updateStats();
+}
+function restart() {
+  if (S.mode === 'art') artRestart(); else { waiting = false; grow(); }
+  setPlaying(true); updateStats();
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setTool(t) { S.tool = t; if (t !== 'look') compare = false; syncUI(); }
+function setMode(m) {
+  S.mode = m; compare = false; S.tool = m === 'art' || S.map === 'own' ? 'add' : 'look';
+  $('status').dataset.html = '';
+  syncUI(); updateStats(); layout();
+  if (m === 'art') { artSize(); artRestart(); }
+  home(); setPlaying(true); syncUI(); updateStats();
+}
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+}
+function setPreset(i) {
+  const p = PRESETS[i];
+  S.preset = i; S.sa = p[1]; S.sd = p[2]; S.ta = p[3]; S.decay = p[4];
+}
+function resetAll() {
+  Object.assign(S, DEFAULTS);
+  buildLut(); loadMap('japan'); syncUI(); setPlaying(true); updateStats(); layout();
+}
+function finish() {                                       // run straight to the end
+  if (!C) return;
+  waiting = false; if (phase === 'spread') phase = 'thin';
+  finishing = 3000; setPlaying(true);
+}
+let finishing = 0;
 
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+function share() {
+  const q = new URLSearchParams({ mode: S.mode, v: S.speed });
+  if (S.mode === 'art') Object.entries({ ag: S.agents, sa: S.sa, sd: S.sd, ta: S.ta, de: S.decay, br: S.bright, c: S.palette, sp: S.spawn }).forEach(([k, v]) => q.set(k, v));
+  else {
+    Object.entries({ lk: S.look, m: S.map, n: S.count, f: S.flow, g: S.gamma, h: S.hills ? 1 : 0 }).forEach(([k, v]) => q.set(k, v));
+    if (!isJapan()) q.set('p', [Math.round(box.w), Math.round(box.h), hasLand ? 1 : 0].join('x') + '_' + food.map(p => Math.round(p[0] * 10) + '.' + Math.round(p[1] * 10)).join('_'));
+  }
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+    .then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('mode')) return null;
+  const num = (k, a, b, d) => { const v = parseInt(q.get(k), 10); return Number.isFinite(v) ? clamp(v, a, b) : d; };
+  S.mode = q.get('mode') === 'art' ? 'art' : 'exp'; S.speed = num('v', 0, 40, 0);
+  S.agents = num('ag', 1000, MAXA, 40000); S.sa = num('sa', 5, 90, 45); S.sd = num('sd', 2, 40, 9); S.ta = num('ta', 3, 90, 45); S.decay = num('de', 1, 40, 10); S.bright = num('br', 2, 30, 5);
+  if (PALETTES[q.get('c')]) S.palette = q.get('c');
+  if (SPAWNS.some(x => x[0] === q.get('sp'))) S.spawn = q.get('sp');
+  if (S.mode === 'art') S.preset = PRESETS.findIndex(p => p[1] === S.sa && p[2] === S.sd && p[3] === S.ta && p[4] === S.decay);
+  S.count = num('n', 4, 60, 24); S.flow = num('f', 25, 90, 40); S.gamma = num('g', 12, 24, 18); S.hills = q.get('h') !== '0';
+  S.look = ['organic', 'real', 'tubes'].includes(q.get('lk')) ? q.get('lk') : 'organic';
+  const m = MAPS.some(x => x[0] === q.get('m')) ? q.get('m') : 'japan';
+  if (!q.has('p')) return { map: m };
+  const parts = q.get('p').split('_'), [w, h, land] = parts[0].split('x').map(Number), pts = parts.slice(1, 81).map(s => s.split('.').map(v => Number(v) / 10));
+  if (!(w > 0 && h > 0) || !pts.every(p => p.length === 2 && p.every(Number.isFinite))) return { map: 'japan' };
+  return { map: m === 'japan' ? 'own' : m, w, h, land: !!land, pts };
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'slime-mold-step-' + (S.mode === 'art' ? artSteps : C ? C.steps : 0) + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['A CLEVER MOLD', 'Physarum has no brain. Yet it joins scattered food with a tidy network of tubes.'],
+  ['SPREAD, THEN THIN', 'It first spreads everywhere from Tokyo. Then tubes that carry a lot grow thick, and the rest wither.'],
+  ['AGAINST THE RAILWAYS', 'When it settles, compare its tubes (yellow) with the main railways (red dots).'],
+  ['YOUR OWN FOOD', 'Choose CUSTOM, tap to place food, then press START.'],
+  ['SWARM ART', 'Switch to SWARM ART to watch thousands of tiny agents paint living patterns.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+// ---------- pointer ----------
+const ptrs = new Map();
+let mode = null, pinch = null, down = null, lastPaint = null;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+const toWorld = (px, py) => [(px - view.x) / view.k, (py - view.y) / view.k];
+function paint(px, py) {                                  // swarm art: tap or drag to place or remove food
+  const [x, y] = toWorld(px, py);
+  if (x < 0 || y < 0 || x >= MW || y >= MH) return;
+  if (S.tool === 'add') { if (lastPaint && Math.hypot(x - lastPaint[0], y - lastPaint[1]) < 9) return; foods.push({ x, y }); lastPaint = [x, y]; }
+  else foods = foods.filter(f => Math.hypot(f.x - x, f.y - y) > 9);
+  rebuildFood();
+}
+function tap(px, py) {
+  if (S.tool === 'look') return;
+  const [x, y] = toWorld(px, py);
+  let at = -1, best = 16;
+  food.forEach(([fx, fy], i) => { const d = Math.hypot(sx(fx) - px, sy(fy) - py); if (d < best) { best = d; at = i; } });
+  if (S.tool === 'remove') { if (at >= 0) editFood(() => { food.splice(at, 1); names.splice(at, 1); }); }
+  else if (at < 0) {
+    if (food.length >= 80) showToast('80 FOODS IS THE LIMIT');
+    else if (hasLand ? !inLand(x, y) : x < 0 || y < 0 || x > box.w || y > box.h) showToast('THE MOLD CANNOT REACH THERE');
+    else editFood(() => { food.push([x, y]); names.push(''); });
+  }
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (compare === 'side') { compare = false; updateStats(); return; }
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  goal = null;
+  if (ptrs.size === 2) { mode = 'pinch'; pinch = pinchState(); down = null; return; }
+  if (ptrs.size > 2) return;
+  down = { x: e.clientX, y: e.clientY, button: e.button };
+  mode = S.mode === 'art' && S.tool !== 'look' && e.button === 0 ? 'paint' : 'pan';
+  if (mode === 'paint') { lastPaint = null; paint(e.clientX, e.clientY); }
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY };
+  if (down && Math.hypot(p.x - down.x, p.y - down.y) < 5) return;       // still a tap
+  down = null;
+  ptrs.set(e.pointerId, p);
+  if (mode === 'paint') paint(p.x, p.y);
+  else if (mode === 'pan') { cv.classList.add('dragging'); cam.x -= (p.x - prev.x) / view.k; cam.y -= (p.y - prev.y) / view.k; }
+  else if (mode === 'pinch' && ptrs.size === 2) {
+    const now = pinchState(), z = clamp(cam.z * (pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1), 0.4, 12), k0 = ease.fit * cam.z, k1 = ease.fit * z;
+    cam.x += (pinch.x - ease.ox) / k0 - (now.x - ease.ox) / k1; cam.y += (pinch.y - ease.oy) / k0 - (now.y - ease.oy) / k1; cam.z = z;
+    pinch = now;
+  }
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (e.type === 'pointerup' && down && down.button === 0 && mode === 'pan' && S.mode === 'exp' && !compare) tap(down.x, down.y);
+  down = null;
+  if (!ptrs.size) { mode = null; cv.classList.remove('dragging'); }
+  else if (mode === 'pinch') mode = 'pan';
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  zoomAt(e.clientX, e.clientY, e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018));
+}, { passive: false });
+
+function buildUI() {
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  const chips = (id, list, fn) => { for (const [key, label] of list) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.key = key; b.textContent = label; b.addEventListener('click', () => fn(key)); $(id).appendChild(b); } };
+  chips('maps', MAPS, k => { loadMap(k); if (k === 'own') showToast('TAP THE MAP TO PLACE FOOD, THEN PRESS START'); setPlaying(true); syncUI(); updateStats(); });
+  chips('presets', PRESETS.map((p, i) => [String(i), p[0].toUpperCase()]), k => { setPreset(+k); syncUI(); artRestart(); });
+  chips('palettes', Object.entries(PALETTES).map(([k, v]) => [k, v[0]]), k => { S.palette = k; buildLut(); syncUI(); });
+  chips('spawns', SPAWNS, k => { S.spawn = k; syncUI(); artRestart(); });
+  for (const id of ['speed', 'count', 'flow', 'gamma', 'agents', 'sa', 'sd', 'ta', 'decay', 'bright']) $(id).addEventListener('input', e => {
+    const old = S.agents;
+    S[id] = +e.target.value;
+    if (id === 'agents' && S.agents > old) spawn(old, S.agents);
+    if (['sa', 'sd', 'ta', 'decay'].includes(id)) S.preset = -1;
+    syncUI();
   });
+  // a change in how the mold behaves grows it again (if you had paused, it stays paused)
+  for (const id of ['flow', 'gamma']) $(id).addEventListener('change', () => { grow(); updateStats(); });
+  $('count').addEventListener('change', () => { loadMap(S.map); syncUI(); updateStats(); });
+  click('mode-exp', () => setMode('exp')); click('mode-art', () => setMode('art'));
+  for (const t of ['look', 'add', 'remove']) click('tool-' + t, () => setTool(t));
+  click('btn-scatter', () => {
+    foods = [];
+    for (let tries = 0; foods.length < 12 && tries < 500; tries++) {
+      const p = { x: 25 + Math.random() * (MW - 50), y: 22 + Math.random() * (MH - 44) };
+      if (foods.every(f => Math.hypot(f.x - p.x, f.y - p.y) > 55)) foods.push(p);
+    }
+    rebuildFood();
+  });
+  click('btn-clear', () => { foods = []; rebuildFood(); });
+  for (const k of ['organic', 'real', 'tubes']) click('look-' + k, () => { S.look = k; if (k === 'organic') { scatterSlime(); if (O) O.left = 150; } syncUI(); });
+  click('sh-names', () => { S.names = !S.names; syncUI(); });
+  click('sh-rail', () => { S.rail = !S.rail; syncUI(); });
+  click('sh-hills', () => { S.hills = !S.hills; syncUI(); grow(); updateStats(); });
+  click('btn-step', () => { if (!C) return; waiting = false; setPlaying(false); if (phase === 'spread') { phase = 'thin'; clock = 1; } phase = 'thin'; compare = false; thin(50); read(); if (O) { scatterSlime(); for (let i = 0; i < 40; i++) slimeStep(); } updateStats(); });
+  click('btn-finish', finish);
+  for (const b of $('views').children) b.addEventListener('click', () => { compare = b.dataset.view || false; updateStats(); });
 
-  // ------------------------------------------------------------------
-  // Size and start
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    const k = Math.min((W - 20) / MW, (H - 40) / MH);
-    boxW = MW * k; boxH = MH * k;
-    boxX = (W - boxW) / 2; boxY = (H - boxH) / 2 - 6;
-  }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  click('btn-play', togglePlay);
+  click('btn-go', togglePlay);
+  click('btn-restart', restart);
+  click('btn-reset', resetAll);
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  const centre = () => { const F = freeArea(); return [(F.l + F.r) / 2, (F.t + F.b) / 2]; };
+  click('btn-zin', () => zoomAt(...centre(), 1.5));
+  click('btn-zout', () => zoomAt(...centre(), 1 / 1.5));
+  click('btn-home', () => { goal = { z: 1, x: 0, y: 0 }; });
+  click('btn-save', saveImage); click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
 
-  resize();
-  buildLut(S.palette);
-  setPreset(DEFAULTS.preset);
-  restart();
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (compare) { compare = false; updateStats(); }
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === 't') restart();
+    else if (k === 'x') resetAll();
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'l') setTool('look');
+    else if (k === 'a') setTool('add');
+    else if (k === 'd') setTool('remove');
+    else if (k === 's' && S.mode === 'exp') $('btn-step').click();
+    else if (k === 'f' && S.mode === 'exp') finish();
+    else if (k === 'r') $('btn-home').click();
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
+
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.top = W > 900 ? '' : ($('result').offsetTop + $('result').offsetHeight + 8) + 'px'; $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout(); ease = null;
+}
+let prevT = performance.now(), statsT = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 1 / 15); prevT = now;
+  if (running() && !document.hidden) {
+    if (S.mode === 'art') { const t0 = performance.now(); for (let i = 0; i < artRate() && performance.now() - t0 < 40; i++) artStep(); }
+    else if (phase === 'spread') {
+      clock += dt * Math.max(0.08, rate() / 320);
+      if (clock >= 1.05) { phase = 'thin'; updateStats(); }
+    } else {
+      acc += finishing ? 3000 : rate() * dt;
+      const t0 = performance.now();
+      while (acc >= 1 && phase === 'thin' && performance.now() - t0 < 14) { thin(1); acc--; if (finishing) finishing--; }
+      acc = Math.min(acc, 1);
+      if (phase === 'settled') { const jumped = finishing > 0; finishing = 0; read(); if (jumped) scatterSlime(); updateStats(); }
+    }
+  }
+  if (S.mode === 'exp' && S.look === 'organic' && O && !waiting && !document.hidden) {
+    if (running()) { for (slimeDue += 0.4 + S.speed * 0.03; slimeDue >= 1; slimeDue--) slimeStep(); }
+    else if (phase === 'settled' && O.left > 0) { slimeStep(); O.left--; }      // settle in, then lie still
+  }
+  updateCamera(dt);
+  draw();
+  if (now - statsT > 200) { updateStats(); statsT = now; }
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+const shared = readHash();
+buildLut();
+buildUI();
+resize();
+window.addEventListener('resize', resize);
+if (shared && shared.pts) {
+  S.map = shared.map; box = { x: 0, y: 0, w: shared.w, h: shared.h }; hasLand = shared.land; food = shared.pts; names = food.map(() => '');
+  grow();
+} else loadMap(shared ? shared.map : S.map);
+updateStats(); layout();
+if (S.mode === 'art') { artSize(); artRestart(); }
+syncUI(); updateStats();
+updateCamera(0, true);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
 
 <script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
-
 <script src="/tools-data.js"></script>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->

@@ -1,527 +1,1691 @@
 <!DOCTYPE html>
+<!--
+Crystal Growth: Snowflakes, Crystals and Lightning - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crystal Growth (Diffusion-Limited Aggregation) Simulator | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Grow snowflakes, branching crystals, window frost and lightning strikes, and change the weather while they grow.">
+
+<title>Crystal Growth Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/crystal-growth">
+<meta property="og:title" content="Crystal Growth: snowflakes, frost and lightning">
+<meta property="og:description" content="Grow your own snowflake, frost or lightning strike.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/crystal-growth">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/crystal-growth.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* colony pieces */
+  #ctl{background:rgba(14,4,7,.95);}
+  #run{display:flex;gap:6px;} #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #cv{cursor:crosshair;}
+  .rangewrap>span{flex:0 0 84px;white-space:nowrap;} #cv.dragging{cursor:grabbing;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:8px;}
+  .keys{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;}
+  #result{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(700px,calc(100vw - 670px));z-index:56;text-align:center;pointer-events:none;}
+  #result .stats{grid-template-columns:repeat(6,1fr);gap:5px;}
+  #result .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:5px 4px;}
+  #result .stat b{font-size:15px;white-space:nowrap;}
+  #result .stat span{display:block;line-height:1.35;}
+  #status{display:inline-block;margin-top:7px;padding:5px 22px 6px;color:var(--dim);background:rgba(3,4,8,.9);border:2px solid #7a849488;}
+  #status b{display:block;font-size:22px;letter-spacing:6px;line-height:1.3;}
+  #status em{display:block;font-style:normal;font-size:13px;letter-spacing:1px;color:#fff;margin-top:2px;}
+  #status i{display:block;font-style:normal;font-size:10px;color:#c8d1df;margin-bottom:3px;}
+  #status span{display:block;font-size:9.5px;letter-spacing:.6px;color:#c8d1df;}
+  #status.learning{color:#ff2b2b;border-color:#ff2b2b;background:rgba(60,4,4,.92);box-shadow:0 0 22px rgba(255,43,43,.45);}
+  #status.settled{color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.92);box-shadow:0 0 22px rgba(61,255,138,.45);}
+  body.hud-hidden #result{opacity:0;}
+  @media (max-width:1400px){ #result{width:min(700px,calc(100vw - 670px));} #result .stat b{font-size:13px;} }
+  @media (max-width:1180px){ #result .stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:900px){
+    #result{top:40px;width:calc(100vw - 20px);}
+    #result .stats{grid-template-columns:repeat(3,1fr);gap:4px;}
+    #result .stat{padding:3px;}
+    #result .stat span{font-size:7.5px;letter-spacing:.5px;}
+    #status{margin-top:4px;padding:1px 14px 2px;}
+    #status b{font-size:15px;letter-spacing:4px;}
+    #status span,#status i{display:none;}
+    #status em{font-size:9.5px;letter-spacing:.3px;margin:0;}
+    #ctl{max-height:40vh;}
+    @supports (height:100dvh){ #ctl{max-height:40dvh;} }
   }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: #020509;
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
-  .seg.c2 { grid-template-columns: repeat(2, 1fr); }
-  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
-  .seg .btn { padding: 7px 2px; text-align: center; font-size: 12px; }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  select {
-    background: #02050a;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 7px;
-    font: inherit;
-    flex: 1;
-    min-width: 0;
-  }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  #status { border: 1px solid var(--amber); color: var(--amber); padding: 8px; line-height: 1.45; margin-bottom: 8px; min-height: 54px; }
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+  .sample{font:inherit;font-size:9px;letter-spacing:1px;color:var(--dim);background:rgba(0,0,0,.4);border:1px solid #ffffff22;padding:4px;cursor:pointer;}
+  .sample canvas{display:block;width:100%;height:46px;margin-bottom:3px;}
+  .sample:hover{color:#fff;border-color:var(--red-dim);}
+  .sample.on{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,43,43,.35);}
+  #views{display:flex;justify-content:center;gap:5px;margin-top:6px;}
+  #views[hidden]{display:none;}
+  #views .btn{pointer-events:auto;background:rgba(3,4,8,.92);white-space:nowrap;}
+  #views .btn.active{color:var(--red);border-color:var(--red);}
+  body.hud-hidden #views .btn{pointer-events:none;}
+  @media (max-width:900px){ #views{margin-top:3px;} #views .btn{padding:3px 8px;} }
+  @media (max-width:900px){ body.comparing #ctl{visibility:hidden;} }
+  .rangewrap.off{opacity:.3;filter:grayscale(1);cursor:not-allowed;}
+  .rangewrap.off input{pointer-events:none;}
+  #toast{top:auto;bottom:118px;}   /* keeps messages off the LEARNING sign */
+  #btn-go{pointer-events:auto;margin-top:7px;padding:9px 34px;font-size:15px;letter-spacing:4px;color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.95);box-shadow:0 0 18px rgba(61,255,138,.4);}
+  #btn-go[hidden]{display:none;}
+  body.hud-hidden #btn-go{pointer-events:none;}
+  @media (max-width:900px){ #btn-go{margin-top:3px;padding:4px 22px;font-size:12px;} }
+  #btn-fresh{order:1;color:#3dff8a;border:1px dashed #3dff8a;background:rgba(3,44,20,.6);}
+  #btn-fresh:hover{background:rgba(6,80,36,.8);color:#fff;}
+  #btn-fresh.on{border-style:solid;background:#3dff8a;color:#03140a;box-shadow:0 0 14px rgba(61,255,138,.45);}
+  /* crystal growth pieces */
+  #result .stats{grid-template-columns:repeat(4,1fr);}
+  #status{padding:3px 20px 4px;margin-top:6px;}
+  #status b{display:inline-block;font-size:19px;letter-spacing:5px;vertical-align:middle;}
+  #status em{display:inline-block;margin:0 0 0 12px;vertical-align:middle;}
+  .gone{display:none !important;}
+  #status span{max-width:min(560px,80vw);}
+  @media (max-width:900px){ #ctl{max-height:36vh !important;} }      /* phones: panel is open from the start, so keep it short */
+  #exSteps{margin:8px 0 0;padding-left:22px;font-size:9.5px;line-height:1.45;color:#8a8f98;}
+  #exSteps li{margin-bottom:5px;opacity:.55;}
+  #exSteps li b{display:block;letter-spacing:1px;}
+  #exSteps li.past{opacity:.8;}
+  #exSteps li.on{opacity:1;color:#fff;border-left:2px solid var(--red);padding-left:6px;}
+  body.ex #status span{display:block !important;max-width:min(560px,86vw);}
+  body.story .nostory{opacity:.3;pointer-events:none;}
+  #examples{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+  #examples .chip{font-size:8.5px;letter-spacing:0;padding:7px 3px;}
+  #exNote{border:1px solid #ffb00066;color:#ffd27a;background:#ffb0000d;padding:7px 8px;margin-top:7px;}
+  body:not(.m-snow) .only-snow, body:not(.m-crystal) .only-crystal, body:not(.m-bolt) .only-bolt{display:none !important;}
+  #modes{margin-top:10px;flex-wrap:nowrap;}
+  #modes .chip{flex:1;}
+  #samples{grid-template-columns:repeat(4,1fr);gap:4px;margin-top:2px;}
+  #samples .sample{padding:3px 2px;font-size:8px;letter-spacing:0;min-width:0;}
+  #samples .sample canvas{width:100%;height:auto;display:block;}
+  #cv{touch-action:none;cursor:crosshair;}
+  #cv.dragging{cursor:grabbing;}
+  @media (max-width:900px){ #status b{font-size:14px;letter-spacing:3px;} #status em{margin-left:8px;} #result .stat b{font-size:11px;} #result .stat span{font-size:6.5px;letter-spacing:0;} }
 </style>
 </head>
-<body>
+<body class="m-snow">
 
-<header>
-  <span class="logo">RV·CRYSTAL</span>
-  <span class="subtitle">CRYSTAL GROWTH &mdash; DIFFUSION-LIMITED AGGREGATION &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">COOLING THE AIR</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint">Click or drag on the picture to add extra crystal seeds. The crystal will grow around them.</div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
 
-  <aside>
+<div id="result">
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><span id="l1"></span></div>
+    <div class="stat"><b id="s2">0</b><span id="l2"></span></div>
+    <div class="stat"><b id="s3">0</b><span id="l3"></span></div>
+    <div class="stat"><b id="s4">0</b><span id="l4"></span></div>
+  </div>
+  <div id="status"></div>
+  <div><button class="btn" id="btn-go" hidden>▶ START</button></div>
+</div>
 
-    <div class="block">
-      <h3>START</h3>
-      <div class="seg c2">
-        <button class="btn on" id="modePoint">ONE SEED (SNOWFLAKE)</button>
-        <button class="btn" id="modeLine">GROUND LINE (LIGHTNING)</button>
-      </div>
-      <div class="row">
-        <label for="symSel">Copies in a circle (one seed only)</label>
-        <select id="symSel">
-          <option value="1">None (wild)</option>
-          <option value="2">2</option>
-          <option value="4">4</option>
-          <option value="6" selected>6 (snowflake)</option>
-          <option value="8">8</option>
-          <option value="12">12</option>
-        </select>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Stickiness (low = fat and round)</span><b id="stickV">100%</b></div>
-        <input type="range" id="stick" min="3" max="100" step="1" value="100">
-      </div>
-      <div class="row">
-        <label for="colSel">Colours</label>
-        <select id="colSel">
-          <option value="rainbow" selected>Rainbow by age</option>
-          <option value="ice">Ice (white to blue)</option>
-          <option value="fire">Fire (yellow to red)</option>
-        </select>
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Grow again from the start (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+    <div class="chips" id="modes">
+      <button class="chip" data-mode="snow" title="1">SNOWFLAKE</button>
+      <button class="chip" data-mode="crystal" title="2">CRYSTAL</button>
+      <button class="chip" data-mode="bolt" title="3">LIGHTNING</button>
+    </div>
+
+    <h4>REAL LIFE EXAMPLES</h4>
+    <div id="examples"></div>
+    <div class="note gone" id="exNote"></div>
+    <ol class="gone" id="exSteps"></ol>
+
+    <div class="only-snow">
+      <h4>KIND OF FLAKE</h4>
+      <div id="samples"></div>
+      <div class="chips" style="margin-top:8px"><button class="chip" id="btn-new" title="N">SURPRISE ME</button><button class="chip" id="btn-weather">CHANGING WEATHER</button></div>
+      <div class="note">With changing weather, the air shifts while the flake falls, so no two come out alike.</div>
+    </div>
+
+    <div class="only-crystal">
+      <h4>START FROM</h4>
+      <div class="chips" id="starts"></div>
+      <div class="note" id="startInfo"></div>
+      <div id="symBox">
+        <h4>COPIES IN A CIRCLE</h4>
+        <div class="chips" id="syms"></div>
       </div>
     </div>
 
-    <div class="block">
-      <h3>SIMULATION</h3>
-      <div class="row">
-        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
-        <button class="btn amber" id="restartBtn">RESTART</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed</span><b id="speedV">3</b></div>
-        <input type="range" id="speed" min="1" max="10" step="1" value="3">
-      </div>
+    <div class="only-bolt">
+      <h4>THE STORM</h4>
+      <div class="chips"><button class="chip" id="btn-storm">KEEP STRIKING</button><button class="chip" id="btn-sound">THUNDER SOUND</button><button class="chip" id="btn-rods">REMOVE RODS</button></div>
+      <div class="note">Tap the sky to plant a lightning rod that reaches up to that spot, then see if the bolt finds it.</div>
     </div>
 
-    <div class="block">
-      <h3>WHAT IS HAPPENING</h3>
-      <div id="status"></div>
-      <div class="stats">
-        <div class="stat"><b id="stCount">0</b><span>PARTICLES STUCK</span></div>
-        <div class="stat"><b id="stRadius">0</b><span>CRYSTAL SIZE (RADIUS)</span></div>
-        <div class="stat"><b id="stDim">-</b><span>FRACTAL DIMENSION (ROUGH)</span></div>
-        <div class="stat"><b id="stWalk">0</b><span>WANDERERS IN THE AIR</span></div>
-      </div>
-      <div class="info">A flat solid shape has dimension 2, and a thin line has dimension 1. This crystal is in between, usually between 1.5 and 1.7. That in-between number is what "fractal" means.</div>
-    </div>
+    <h4>SLIDERS</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="1" max="10" step="1"><b id="speedV"></b></div>
+    <div class="rangewrap only-snow"><span>MOISTURE</span><input id="beta" type="range" min="30" max="95" step="1"><b id="betaV"></b></div>
+    <div class="rangewrap only-snow"><span>FROST RATE</span><input id="gamma" type="range" min="0" max="100" step="1"><b id="gammaV"></b></div>
+    <div class="rangewrap only-crystal nostory"><span>STICKINESS</span><input id="stick" type="range" min="2" max="100" step="1"><b id="stickV"></b></div>
+    <div class="rangewrap only-crystal nostory"><span>WIND</span><input id="wind" type="range" min="-100" max="100" step="5"><b id="windV"></b></div>
+    <div class="rangewrap only-bolt"><span>STRAIGHTNESS</span><input id="eta" type="range" min="10" max="45" step="1"><b id="etaV"></b></div>
+    <div class="note only-snow">Move these while a flake is growing. The new outer parts follow the new weather and the old parts stay.</div>
+    <div class="note only-crystal">Low stickiness gives fat, mossy crystals. High gives thin, open arms.</div>
+    <div class="note only-bolt">Low values give a bushy bolt with many forks. High values give a straighter one.</div>
 
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info">
-        A single particle sits in the middle. Then <b>one tiny wandering particle at a time</b> is released far away. It moves randomly, step by step, in any direction.
-        When it touches the crystal, <b>it sticks</b>. Then the next one is released.
-        That is all, but the crystal grows long, branching arms. The tips catch most of the wanderers, and the gaps between arms stay hidden. So thin branches get longer and the gaps never fill.
-        <br><br>
-        This is how real <b>snowflakes, frost, lightning, mineral crystals, and copper in a battery bath</b> grow.
-        The method is called <b>diffusion-limited aggregation</b>.
-      </div>
-    </div>
+    <div class="nostory"><h4>COLOURS</h4>
+    <div class="chips" id="palettes"></div></div>
 
-  </aside>
-</main>
+    <h4>WHAT IS THIS?</h4>
+    <div class="note only-snow">A snowflake starts as a tiny six sided bit of ice. Water vapour drifts towards it and freezes on. Tips stick out into fresh air, so they grow fastest and sprout side branches. This model was published by Clifford Reiter in 2005.</div>
+    <div class="note only-crystal">Tiny particles wander at random until they touch the crystal and stick. Tips catch most of them, so arms grow and the gaps never fill. Copper in a battery bath and some mineral deposits grow like this. It is called diffusion limited aggregation.</div>
+    <div class="note only-bolt">A bolt feels its way down from the cloud. Each new step is more likely where the electric field is strongest, which is near tips and tall objects. When one branch reaches the ground, the whole path flashes.</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THESE MODELS</h3>
+  <p><b>SNOWFLAKES</b> Clifford A. Reiter, "A local cellular model for snow crystal growth", 2005.</p>
+  <p><b>CRYSTALS</b> Diffusion limited aggregation, T. A. Witten and L. M. Sander, 1981.</p>
+  <p><b>LIGHTNING</b> The dielectric breakdown model, L. Niemeyer, L. Pietronero and H. J. Wiesmann, 1984.</p>
+  <p>These are simple models that copy the shapes. They are flat, and they are not full physics.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => Math.round(n).toLocaleString('en-US');
+const TAU = Math.PI * 2;
 
-  const N = 512;                         // the crystal lives on a 512 x 512 grid
-  const C = N >> 1;
-  const DEFAULTS = { mode: 'point', sym: 6, stick: 100, color: 'rainbow', speed: 3 };
-  const S = {
-    mode: 'point', sym: 6, stick: 1, color: 'rainbow', speed: 3,
-    playing: true, full: false
-  };
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
 
-  const grid = new Uint8Array(N * N);
-  const off = document.createElement('canvas');
-  off.width = N; off.height = N;
-  const offctx = off.getContext('2d');
-  const img = offctx.createImageData(N, N);
-  const img32 = new Uint32Array(img.data.buffer);
-  const BG = (255 << 24) | (11 << 16) | (7 << 8) | 4;
+// name, moisture (beta), frost rate (gamma)
+const FLAKES = [
+  ['Fern', 0.30, 0.0001], ['Leafy', 0.35, 0.001], ['Feather', 0.50, 0.0001], ['Stellar', 0.40, 0.003],
+  ['Broad', 0.60, 0.01], ['Sectors', 0.65, 0.0001], ['Needle', 0.90, 0.001], ['Plate', 0.95, 0.035]
+];
+const STARTS = [['seed', 'ONE SEED', 'A single speck in the middle.'], ['ground', 'THE GROUND', 'Trees of crystal rise from the floor.'],
+  ['frost', 'WINDOW FROST', 'Ferns creep in from the edges of the glass.'], ['own', 'MY OWN DOTS', 'Tap to place seeds, then press START.']];
+const PALETTES = {
+  snow: [['ice', 'ICE'], ['aurora', 'AURORA'], ['gold', 'GOLD']],
+  crystal: [['rainbow', 'RAINBOW BY AGE'], ['ice', 'ICE'], ['copper', 'COPPER'], ['fire', 'FIRE'], ['gold', 'GOLD'], ['rock', 'STONE'], ['wood', 'WOOD'], ['dish', 'LAB DISH']],
+  bolt: [['violet', 'VIOLET'], ['blue', 'BLUE'], ['amber', 'AMBER']]
+};
+// key, button, title on the status sign when finished, explanation
+const EXAMPLES = [
+  ['frost', 'WINDOW FROST', 'Water vapour freezes onto cold glass, starting at the edges and at tiny scratches. The same ice has to be cleared from windscreens and aircraft wings.'],
+  ['battery', 'BATTERY SHORT', 'While a battery charges, metal can grow back as thin branches. If they reach the other side, the battery shorts and may catch fire. Battery makers work hard to stop this.'],
+  ['rock', 'FERN IN A ROCK', 'Water carrying manganese seeps along a crack in stone and leaves dark branches behind. They are often mistaken for fossil ferns.'],
+  ['bacteria', 'BACTERIA COLONY', 'When food is scarce, some bacteria spread in a branching shape like this. The arms that reach furthest find the most food.'],
+  ['burn', 'HIGH VOLTAGE BURN', 'High voltage leaves branching burns called Lichtenberg figures on wood and plastic. Never try this: home attempts have killed people.'],
+  ['rod', 'LIGHTNING ROD', 'A tall metal rod gives the bolt an easy way down, and a thick wire carries the current safely into the ground. It usually gets hit, not always.'],
+  ['city', 'CITY SKYLINE', 'Tall buildings are struck far more often than low ones, because the electric field crowds around their tops. Press RESTART a few times and count.'],
+  ['snowfall', 'REAL SNOWFALL', 'Each flake falls through its own mix of cold and damp air, so its arms record a history that no other flake shares.']
+];
+// what is happening as each of the other examples runs: [how far along, title, explanation]; the last is the ending
+const STEPS = {
+  frost: [[0, 'COLD GLASS', 'Damp air meets freezing glass. Ice starts at the edges and at tiny scratches.'],
+    [0.15, 'FIRST FERNS', 'Water vapour turns straight into ice where it touches the tips.'],
+    [0.45, 'BRANCHES COMPETE', 'Tips that stick out catch more vapour and grow faster. The gaps behind are starved.'],
+    [0.8, 'GLASS FILLING UP', 'Neighbouring ferns crowd each other, leaving thin dark gaps.'],
+    [1, 'FROSTED WINDOW', 'This is why a windscreen can turn white on a freezing morning.']],
+  bacteria: [[0, 'A SMALL START', 'A few bacteria sit in the middle of a dish that has very little food.'],
+    [0.2, 'FOOD RUNS LOW', 'Cells in the middle use up what is near, so new growth is mostly at the edge.'],
+    [0.5, 'ARMS REACH OUT', 'The tips meet fresh food first and pull further ahead.'],
+    [0.8, 'NEAR THE WALL', 'The inner gaps stay empty because the outer arms take the food.'],
+    [1, 'BRANCHING COLONY', 'Living cells have made the same kind of shape as a crystal.']],
+  burn: [[0, 'VOLTAGE APPLIED', 'Current forces its way into the surface from one point.'],
+    [0.2, 'THE WOOD CHARS', 'Where current flows, the wood gets hot and turns to carbon.'],
+    [0.5, 'CHAR CARRIES IT ON', 'Carbon conducts better than wood, so the burn pushes on from its tips.'],
+    [0.8, 'BRANCHES SPREAD', 'Each tip competes to carry the current, leaving a tree shaped scar.'],
+    [1, 'LICHTENBERG FIGURE', 'Never try this yourself. Home attempts have killed people.']],
+  rod: [[0, 'CHARGE BUILDS', 'The base of the cloud collects charge and stresses the air below.'],
+    [0.12, 'A LEADER STEPS DOWN', 'A faint channel moves down in short jumps, trying many directions.'],
+    [0.45, 'THE ROD PULLS', 'The electric field is strong at the sharp tip and draws the leader towards it.'],
+    [1, 'THE ROD TOOK IT', 'The current runs down the rod and its wire safely into the ground.', 'THE ROD WAS MISSED', 'A rod improves the odds but cannot promise. Press RESTART.']],
+  city: [[0, 'CHARGE BUILDS', 'A storm cloud collects charge over the city.'],
+    [0.12, 'A LEADER STEPS DOWN', 'A faint channel moves down in short jumps, trying many directions.'],
+    [0.4, 'TALL TOPS COMPETE', 'The field crowds around high points, so tall buildings are the likeliest targets.'],
+    [1, 'A BUILDING WAS HIT', 'The bright flash is the current rushing through the finished path.', 'THE GROUND WAS HIT', 'The leader slipped between the buildings. It happens. Press RESTART.']],
+  snowfall: [[0, 'A TINY SEED', 'Water freezes in a cloud, usually on a speck of dust, as a six sided crystal.'],
+    [0.12, 'SIX ARMS', 'The six corners stick out, catch more vapour and become arms.'],
+    [0.45, 'SIDE BRANCHES', 'As the flake drifts into different air, new side branches sprout.'],
+    [0.8, 'ARMS IN STEP', 'All six arms are in the same air at the same moment, so they grow alike.'],
+    [1, 'ONE OF A KIND', 'The finished shape is a record of the air it fell through.']]
+};
+// slow enough for each step to be read
+const PACE = { frost: 4, bacteria: 2, burn: 2, rod: 1, city: 1, snowfall: 3 };
+const DEFAULTS = { flake: 1, beta: 0.35, gamma: 0.001, weather: false, start: 'seed', sym: 6, stick: 1, wind: 0, eta: 2, speed: 4, storm: false, sound: false,
+  pal: { snow: 'ice', crystal: 'rainbow', bolt: 'violet' } };
+const fresh = () => Object.assign({}, DEFAULTS, { pal: Object.assign({}, DEFAULTS.pal) });
+const S = Object.assign(fresh(), { mode: 'snow', playing: true, done: false, waiting: false, example: null });
 
-  let count = 0, maxR = 0, minY = N;
-  let px = new Int16Array(4096), py = new Int16Array(4096), np = 0;
-  let W = 0, H = 0, dpr = 1, boxX = 0, boxY = 0, boxS = 1;
+// the frost rate slider is logarithmic: 0 to 100 covers 0.00005 to 0.05
+const gammaOf = v => 0.00005 * Math.pow(1000, v / 100);
+const gammaSlider = g => Math.round(100 * Math.log(Math.max(g, 0.00005) / 0.00005) / Math.log(1000));
 
-  // fast random numbers
-  let rs = 2463534242;
-  function rnd() { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; }
+// ------------------------------------------------------------------
+// The view: every mode draws into a "world" rectangle that can be zoomed
+// ------------------------------------------------------------------
+const cam = { z: 1, x: 0, y: 0 };
+let goal = null, ease = null, viewStamp = 0, lastKey = '';
+const view = { k: 1, x: 0, y: 0 };
+const world = { w: 100, h: 100 };
 
-  // ------------------------------------------------------------------
-  // Colours
-  // ------------------------------------------------------------------
-  function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
-  function hslPack(h) {
-    const s = 0.9, l = 0.58;
-    const k = (n) => (n + h / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return pack(Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255));
+function freeArea(panelShut) {
+  if (hudHidden) return { l: 0, r: W, t: 0, b: H };
+  const wide = W > 900, open = $('ctl').classList.contains('show') && !(panelShut && !wide);
+  const l = wide && open ? 336 : 10, r = W - 10;
+  const bar = $('result').offsetTop + $('result').offsetHeight + 6;
+  const t = wide ? bar : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : bar;
+  const b = $('dock').offsetTop - 4;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function updateCamera(dt, snap) {
+  const F = freeArea(), e = snap || !ease ? 1 : 1 - Math.exp(-10 * dt);
+  const want = { ox: (F.l + F.r) / 2, oy: (F.t + F.b) / 2, fit: Math.min((F.r - F.l) / world.w, (F.b - F.t) / world.h) };
+  if (!ease || snap) ease = Object.assign({}, want);
+  for (const key in want) ease[key] += (want[key] - ease[key]) * e;
+  if (goal) {
+    const z = cam.z * Math.pow(goal.z / cam.z, e);
+    const u = Math.abs(goal.z - cam.z) > 1e-9 ? (1 / z - 1 / cam.z) / (1 / goal.z - 1 / cam.z) : e;
+    cam.x += (goal.x - cam.x) * u; cam.y += (goal.y - cam.y) * u; cam.z = z;
+    if (Math.abs(goal.z / cam.z - 1) < 1e-4) { Object.assign(cam, goal); goal = null; }
   }
-  function colorFor(r) {
-    if (S.color === 'rainbow') return hslPack((count / 55) % 360);
-    const t = Math.min(1, r / (N / 2 - 12));
-    if (S.color === 'ice') return pack(Math.round(235 - 235 * t), Math.round(250 - 110 * t), 255);
-    return pack(255, Math.round(240 - 200 * t), Math.round(150 - 150 * t));
-  }
+  view.k = ease.fit * cam.z;
+  view.x = ease.ox - (world.w / 2 + cam.x) * view.k;
+  view.y = ease.oy - (world.h / 2 + cam.y) * view.k;
+  const key = view.k.toFixed(4) + ',' + view.x.toFixed(1) + ',' + view.y.toFixed(1) + ',' + W + ',' + H;
+  if (key !== lastKey) { lastKey = key; viewStamp = performance.now(); }
+}
+function zoomAt(px, py, f) {
+  const g = goal || cam, z = clamp(g.z * f, 0.6, 14), mx = px - ease.ox, my = py - ease.oy, k0 = ease.fit * g.z, k1 = ease.fit * z;
+  goal = { z, x: g.x + mx / k0 - mx / k1, y: g.y + my / k0 - my / k1 };
+}
+function home() { goal = null; cam.z = 1; cam.x = cam.y = 0; ease = null; }
+const toWorld = (px, py) => [(px - view.x) / view.k, (py - view.y) / view.k];
+const toScreen = c => c.setTransform(view.k * dpr, 0, 0, view.k * dpr, view.x * dpr, view.y * dpr);
+// on a phone the panel closes after a choice, so shape the picture as if it were shut
+function freeShape() { const F = freeArea(true); return clamp((F.r - F.l) / (F.b - F.t), 0.55, 2.4); }
 
-  // ------------------------------------------------------------------
-  // Placing particles
-  // ------------------------------------------------------------------
-  function remember(x, y) {
-    if (np >= px.length) {
-      const a = new Int16Array(px.length * 2); a.set(px); px = a;
-      const b = new Int16Array(py.length * 2); b.set(py); py = b;
-    }
-    px[np] = x; py[np] = y; np++;
-  }
-  function put(x, y) {
-    if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) return;
-    const i = y * N + x;
-    if (grid[i]) return;
-    grid[i] = 1;
-    const dx = x - C, dy = y - C;
-    const r = Math.sqrt(dx * dx + dy * dy);
-    img32[i] = colorFor(r);
-    count++;
-    remember(x, y);
-    if (S.mode === 'point') { if (r > maxR) maxR = r; }
-    else if (y < minY) minY = y;
-  }
-  // a particle stuck at (x, y): also place its copies around the circle
-  function stickAt(x, y) {
-    put(x, y);
-    if (S.mode === 'point' && S.sym > 1) {
-      const dx = x - C, dy = y - C;
-      for (let j = 1; j < S.sym; j++) {
-        const a = TAU * j / S.sym, ca = Math.cos(a), sa = Math.sin(a);
-        put(C + Math.round(dx * ca - dy * sa), C + Math.round(dx * sa + dy * ca));
+// ------------------------------------------------------------------
+// SNOWFLAKE: Reiter's model on one twelfth of a hexagon (the rest is mirror images)
+// ------------------------------------------------------------------
+const Snow = (function () {
+  function makeFlake(R) {
+    const key = (a, b) => a * (R + 2) + b, map = new Int32Array((R + 2) * (R + 2)).fill(-1), cells = [];
+    for (let a = 0; a <= R; a++) for (let b = Math.ceil(a / 2); b <= a; b++) { map[key(a, b)] = cells.length; cells.push([a, b]); }
+    // which stored cell is the mirror image of hex cell (x, y)
+    const rep = (x, y) => { let p = Math.abs(x), q = Math.abs(y), r = Math.abs(x + y), t; if (p < q) { t = p; p = q; q = t; } if (p < r) { t = p; p = r; r = t; } if (q < r) q = r; return p > R ? -1 : map[key(p, q)]; };
+    const n = cells.length, nb = new Int32Array(n * 6), DIR = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+    cells.forEach(([a, b], i) => { DIR.forEach(([dx, dy], d) => { nb[i * 6 + d] = rep(a + dx, -b + dy); }); });
+    const s = new Float64Array(n), u = new Float64Array(n), rec = new Uint8Array(n), born = new Int32Array(n), edge = Uint8Array.from(cells, c => c[0] >= R ? 1 : 0);
+    const F = { R, n, rep, s, born, steps: 0, radius: 0, frozen: 1 };
+    F.reset = beta => { s.fill(beta); born.fill(-1); s[0] = 1; born[0] = 0; F.steps = 0; F.radius = 0; F.frozen = 1; };
+    F.step = (beta, gamma) => {
+      const step = ++F.steps;
+      for (let i = 0; i < n; i++) {
+        let r = s[i] >= 1 ? 1 : 0;
+        for (let d = i * 6, e = d + 6; !r && d < e; d++) { const j = nb[d]; if (j >= 0 && s[j] >= 1) r = 1; }
+        rec[i] = r; u[i] = r ? 0 : s[i];
       }
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Start over
-  // ------------------------------------------------------------------
-  function restart() {
-    grid.fill(0);
-    img32.fill(BG);
-    count = 0; maxR = 0; minY = N; np = 0;
-    S.full = false;
-    if (S.mode === 'point') {
-      put(C, C);
-    } else {
-      for (let x = 1; x < N - 1; x++) {
-        const i = (N - 2) * N + x;
-        grid[i] = 1;
-        img32[i] = colorFor(0);
-        remember(x, N - 2);
+      for (let i = 0; i < n; i++) {
+        if (edge[i]) { s[i] = beta; continue; }               // the air far away
+        const d = i * 6;
+        const sum = u[nb[d]] + u[nb[d + 1]] + u[nb[d + 2]] + u[nb[d + 3]] + u[nb[d + 4]] + u[nb[d + 5]];
+        const v = u[i] + 0.5 * (sum / 6 - u[i]) + (rec[i] ? s[i] + gamma : 0);
+        s[i] = v;
+        if (v >= 1 && born[i] < 0) { born[i] = step; F.frozen++; if (cells[i][0] > F.radius) F.radius = cells[i][0]; }
       }
-      count = N - 2; minY = N - 2;
-    }
+    };
+    return F;
   }
-
-  // ------------------------------------------------------------------
-  // The wandering particles
-  // ------------------------------------------------------------------
-  const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
-  let walkers = 0;
-
-  function grow(msBudget) {
-    if (S.full) return;
-    const t0 = performance.now();
-    const stick = S.stick;
-    const point = S.mode === 'point';
-    let spawnR = point ? maxR + 10 : 0, killR = 0, spawnY = 0;
-    if (point) {
-      killR = Math.min(spawnR + 60, N / 2 - 3);
-      if (spawnR > N / 2 - 14) { S.full = true; return; }
-    } else {
-      spawnY = Math.max(3, minY - 30);
-      if (minY < 20) { S.full = true; return; }
+  const R = 170, SIZE = innerWidth > 900 ? 960 : 640, STOP = Math.round(R * 0.9);
+  const flake = makeFlake(R);
+  // for every pixel: the three nearest hex cells and how much of each to use
+  function pixelMap(F, size, span) {
+    const idx = new Int32Array(size * size * 3).fill(-1), wt = new Float32Array(size * size * 2), Q = Math.sqrt(3) / 2;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const hx = (x + 0.5 - size / 2) / size * span, hy = (y + 0.5 - size / 2) / size * span;
+      const r = hy / Q, q = hx - r / 2, q0 = Math.floor(q), r0 = Math.floor(r), fq = q - q0, fr = r - r0, i = y * size + x;
+      const tri = fq + fr < 1 ? [[q0, r0, 1 - fq - fr], [q0 + 1, r0, fq], [q0, r0 + 1, fr]] : [[q0 + 1, r0 + 1, fq + fr - 1], [q0 + 1, r0, 1 - fr], [q0, r0 + 1, 1 - fq]];
+      for (let t = 0; t < 3; t++) idx[i * 3 + t] = F.rep(tri[t][0], tri[t][1]);
+      wt[i * 2] = tri[0][2]; wt[i * 2 + 1] = tri[1][2];
     }
-    let killR2 = killR * killR;
-
-    while (performance.now() - t0 < msBudget) {
-      // one new particle, released far from the crystal
-      let x, y;
-      if (point) {
-        const a = rnd() * TAU;
-        x = C + Math.round(Math.cos(a) * spawnR);
-        y = C + Math.round(Math.sin(a) * spawnR);
-      } else {
-        x = 1 + ((rnd() * (N - 2)) | 0);
-        y = spawnY;
-      }
-      walkers++;
-      const maxSteps = point ? 4000 : 40000;
-      for (let s = 0; s < maxSteps; s++) {
-        const r4 = (rnd() * 4) | 0;
-        const nx = x + DX[r4];
-        const ny = y + DY[r4];
-        if (point) {
-          if (nx < 1 || ny < 1 || nx >= N - 1 || ny >= N - 1) break;
-          const ddx = nx - C, ddy = ny - C;
-          if (ddx * ddx + ddy * ddy > killR2) break;
-        } else {
-          if (nx < 1 || nx > N - 2 || ny < 2 || ny > N - 3) continue;   // side walls bounce the wanderer back
-          if (ny < spawnY - 25) continue;           // soft ceiling: walkers bounce back down
+    return { idx, wt };
+  }
+  function paint(F, map, size, image, pal) {
+    const n = F.n, high = new Float32Array(n), col = new Float32Array(n * 3), s = F.s, born = F.born, age = Math.max(1, F.steps);
+    for (let i = 0; i < n; i++) {
+      if (born[i] < 0) continue;
+      const thick = 1 - Math.exp(-(s[i] - 1) * 0.8), t = born[i] / age, ring = 0.84 + 0.16 * Math.cos(born[i] / age * 95);       // faint growth rings
+      high[i] = 0.6 + 0.4 * thick;
+      let r, g, b;
+      if (pal === 'gold') { r = 255; g = 180 + 66 * thick; b = 70 + 130 * thick * thick; }
+      else if (pal === 'aurora') { const h = (190 + t * 150) / 60, x = 1 - Math.abs(h % 2 - 1); const c = h < 4 ? [70, 70 + 185 * x, 255] : h < 5 ? [70 + 185 * x, 70, 255] : [255, 70, 70 + 185 * x]; r = c[0] + (255 - c[0]) * thick * 0.55; g = c[1] + (255 - c[1]) * thick * 0.55; b = c[2] + (255 - c[2]) * thick * 0.55; }
+      else { r = 55 + 190 * thick; g = 150 + 103 * thick; b = 232 + 23 * thick; }
+      col[i * 3] = r * ring; col[i * 3 + 1] = g * ring; col[i * 3 + 2] = b * ring;
+    }
+    const d = image.data, { idx, wt } = map, hmap = paint.h && paint.h.length >= size * size ? paint.h : (paint.h = new Float32Array(size * size));
+    for (let p = 0; p < size * size; p++) {
+      const a = idx[p * 3], b = idx[p * 3 + 1], c = idx[p * 3 + 2], wa = wt[p * 2], wb = wt[p * 2 + 1], wc = 1 - wa - wb;
+      hmap[p] = (a >= 0 ? high[a] * wa : 0) + (b >= 0 ? high[b] * wb : 0) + (c >= 0 ? high[c] * wc : 0);
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const p = y * size + x, o = p * 4, h = hmap[p];
+      const a = idx[p * 3], b = idx[p * 3 + 1], c = idx[p * 3 + 2];
+      // faint vapour around the flake
+      const air = a >= 0 && born[a] < 0 ? Math.min(1, s[a]) : 0;
+      let r = 3 + air * 7, g = 6 + air * 13, bl = 12 + air * 26;
+      if (h > 0.02) {
+        let wa = a >= 0 && born[a] >= 0 ? wt[p * 2] : 0, wb = b >= 0 && born[b] >= 0 ? wt[p * 2 + 1] : 0, wc = c >= 0 && born[c] >= 0 ? 1 - wt[p * 2] - wt[p * 2 + 1] : 0;
+        const tw = wa + wb + wc;
+        if (tw > 1e-6) {
+          wa /= tw; wb /= tw; wc /= tw;
+          const cr = (wa ? col[a * 3] * wa : 0) + (wb ? col[b * 3] * wb : 0) + (wc ? col[c * 3] * wc : 0);
+          const cg = (wa ? col[a * 3 + 1] * wa : 0) + (wb ? col[b * 3 + 1] * wb : 0) + (wc ? col[c * 3 + 1] * wc : 0);
+          const cb = (wa ? col[a * 3 + 2] * wa : 0) + (wb ? col[b * 3 + 2] * wb : 0) + (wc ? col[c * 3 + 2] * wc : 0);
+          const gx = (x + 2 < size ? hmap[p + 2] : h) - (x > 1 ? hmap[p - 2] : h), gy = (y + 2 < size ? hmap[p + 2 * size] : h) - (y > 1 ? hmap[p - 2 * size] : h);
+          const light = clamp(0.86 + (gx + gy) * 1.4, 0.4, 1.45), cover = clamp((h - 0.12) * 2.4, 0, 1);
+          r += (cr * light - r) * cover; g += (cg * light - g) * cover; bl += (cb * light - bl) * cover;
         }
-        if (grid[ny * N + nx]) continue;          // blocked: stay where we are
-        x = nx; y = ny;
-        const i = y * N + x;
-        if (grid[i - 1] || grid[i + 1] || grid[i - N] || grid[i + N]) {
-          if (stick >= 1 || rnd() < stick) { stickAt(x, y); break; }
-        }
       }
+      d[o] = r; d[o + 1] = g; d[o + 2] = bl; d[o + 3] = 255;
     }
   }
+  const layer = document.createElement('canvas'); layer.width = layer.height = SIZE;
+  const lx = layer.getContext('2d'), image = lx.createImageData(SIZE, SIZE);
+  let map = null, dirty = true, beta = 0.35, gamma = 0.001, mood = null;
 
-  // ------------------------------------------------------------------
-  // Drawing
-  // ------------------------------------------------------------------
+  function reset() {
+    if (!map) map = pixelMap(flake, SIZE, R * 1.93);
+    world.w = world.h = SIZE;
+    beta = S.beta; gamma = S.gamma;
+    flake.reset(beta); dirty = true;
+    mood = { next: 40, beta: S.beta, gamma: S.gamma };
+  }
+  function grow() {
+    const want = Math.round(0.4 * Math.pow(S.speed, 2.2)) + 1, t0 = performance.now();
+    for (let i = 0; i < want && performance.now() - t0 < 14; i++) {
+      if (S.weather && flake.steps >= mood.next) {          // the flake drifts into different air
+        mood.next += 60 + Math.random() * 260;
+        mood.beta = clamp(S.beta + (Math.random() - 0.5) * 0.4, 0.3, 0.92);
+        mood.gamma = clamp(S.gamma * Math.pow(12, Math.random() - 0.5), 0.00005, 0.02);
+      }
+      beta += ((S.weather ? mood.beta : S.beta) - beta) * 0.05;
+      gamma = S.weather ? mood.gamma : S.gamma;
+      flake.step(beta, gamma);
+      dirty = true;
+      if (flake.radius >= STOP || flake.steps > 80000) { S.done = true; break; }
+    }
+  }
   function draw() {
-    offctx.putImageData(img, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(off, boxX, boxY, boxS, boxS);
-    ctx.strokeStyle = 'rgba(0,229,255,0.3)';
-    ctx.strokeRect(boxX, boxY, boxS, boxS);
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(2,5,9,0.8)';
-    ctx.fillRect(boxX + 6, boxY + 6, 260, 22);
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText((S.mode === 'point' ? 'SEED' : 'GROUND LINE') + '   PARTICLES ' + count.toLocaleString('en-US'), boxX + 14, boxY + 22);
+    if (dirty) { paint(flake, map, SIZE, image, S.pal.snow); lx.putImageData(image, 0, 0); dirty = false; }
+    toScreen(ctx);
+    ctx.drawImage(layer, 0, 0);
+  }
+  // small pictures of each kind, grown a little at a time
+  const mini = makeFlake(64), miniMap = pixelMap(mini, 96, 64 * 1.9);
+  let at = 0;
+  function growThumb() {
+    if (at >= FLAKES.length) return;
+    const f = FLAKES[at], c = document.querySelectorAll('#samples canvas')[at], x = c.getContext('2d');
+    if (!growThumb.on) { mini.reset(f[1]); growThumb.on = true; }
+    for (let i = 0, t0 = performance.now(); mini.radius < 56 && performance.now() - t0 < 10; i++) mini.step(f[1], f[2]);
+    if (mini.radius >= 56) {
+      const im = x.createImageData(96, 96); paint(mini, miniMap, 96, im, 'ice'); x.putImageData(im, 0, 0);
+      growThumb.on = false; at++;
+    }
+  }
+  return {
+    reset, grow, draw, growThumb, redraw() { dirty = true; },
+    get thumbs() { return at; },
+    stats() { return [[comma(flake.steps), 'STEPS'], [Math.round(flake.radius / STOP * 100) + '%', 'GROWN'], [comma(flake.frozen * 11), 'ICE CELLS'], [beta.toFixed(2), 'MOISTURE NOW']]; },
+    status() {
+      if (S.done) return ['COMPLETE', 'SIX ARMS', 'Press RESTART, or pick another kind.', 'settled'];
+      return ['GROWING', '', 'Vapour drifts in and freezes on the tips first.', 'learning'];
+    }
+  };
+})();
+
+// ------------------------------------------------------------------
+// CRYSTAL: particles wander until they touch, and stick
+// ------------------------------------------------------------------
+const Crystal = (function () {
+  const MAX = 60000, X = new Float32Array(MAX), Y = new Float32Array(MAX), P = new Int32Array(MAX), BASE = new Int32Array(MAX), weight = new Float32Array(MAX), next = new Int32Array(MAX);
+  let n = 0, ww = 800, wh = 560, maxR = 10, top = 560, cap = 30000, walkers = 0, dim = '-', dimAt = 0;
+  let head, mid, far, gw, gh, mw, mh, fw, fh;
+  const FINE = 4, MID = 12, FAR = 40;
+  const layer = document.createElement('canvas'), lx = layer.getContext('2d');
+  let drawn = 0, stamp = -1, builtAt = 0, builtN = 0, backKey = '';
+  const backdrop = document.createElement('canvas');
+  // the surface the crystal grows on: stone, wood, a lab dish, or plain dark
+  function paintBackdrop() {
+    const key = S.pal.crystal + '|' + S.start + '|' + ww;
+    if (key === backKey) return;
+    backKey = key; backdrop.width = ww * 2; backdrop.height = wh * 2;
+    const c = backdrop.getContext('2d'); c.scale(2, 2);
+    const p = S.pal.crystal;
+    c.fillStyle = p === 'rock' ? '#cdbb98' : p === 'wood' ? '#c49258' : p === 'dish' ? '#0b1410' : S.start === 'frost' ? '#071421' : '#030710';
+    c.fillRect(0, 0, ww, wh);
+    if (p === 'rock') for (let i = 0; i < ww * 14; i++) { c.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '90,70,45,' : '255,248,225,') + Math.random() * 0.22 + ')'; const r = Math.random() * 1.8; c.fillRect(Math.random() * ww, Math.random() * wh, r, r); }
+    if (p === 'wood') for (let y = -20; y < wh + 20; y += 3 + Math.random() * 7) {
+      c.strokeStyle = 'rgba(95,52,20,' + (0.08 + Math.random() * 0.28) + ')'; c.lineWidth = 0.6 + Math.random() * 2.6; c.beginPath();
+      const phase = y * 0.05;
+      for (let x = 0; x <= ww; x += 8) c.lineTo(x, y + 9 * Math.sin(x * 0.008 + phase) + 4 * Math.sin(x * 0.023 + phase * 2));
+      c.stroke();
+    }
+    if (p === 'dish') {
+      const R = Math.min(ww, wh) / 2 - 2, g = c.createRadialGradient(ww / 2, wh / 2, 0, ww / 2, wh / 2, R);
+      g.addColorStop(0, '#3a3318'); g.addColorStop(1, '#221d10');
+      c.fillStyle = g; c.beginPath(); c.arc(ww / 2, wh / 2, R, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(210,240,255,.55)'; c.lineWidth = 3; c.stroke();
+      c.lineWidth = 1; c.beginPath(); c.arc(ww / 2, wh / 2, R - 6, 0, TAU); c.stroke();
+    }
+  }
+  const HW = () => ww / 2, HH = () => wh / 2;
+
+  function insert(x, y, parent, base) {
+    if (n >= MAX || x < 0 || y < 0 || x >= ww || y >= wh) return -1;
+    const i = n++;
+    X[i] = x; Y[i] = y; P[i] = parent; BASE[i] = base === undefined ? i : base;
+    const c = ((y / FINE) | 0) * gw + ((x / FINE) | 0);
+    next[i] = head[c]; head[c] = i;
+    mid[((y / MID) | 0) * mw + ((x / MID) | 0)]++;
+    far[((y / FAR) | 0) * fw + ((x / FAR) | 0)]++;
+    const r = Math.hypot(x - HW(), y - HH()); if (r > maxR) maxR = r;
+    if (parent >= 0 && y < top) top = y;
+    return i;
+  }
+  const symmetric = () => S.start === 'seed' && S.sym > 1;
+  // a particle has stuck: add it, and its copies around the circle
+  function stick(x, y, parent) {
+    if (!symmetric()) { insert(x, y, parent); return; }
+    const base = n, dx = x - HW(), dy = y - HH();
+    for (let j = 0; j < S.sym; j++) {
+      const a = TAU * j / S.sym, ca = Math.cos(a), sa = Math.sin(a);
+      // the matching copy of the parent, if the parent came in a set of copies
+      const b = parent >= 0 ? BASE[parent] : -1;
+      const pj = b >= 0 && b + S.sym <= base && BASE[b + S.sym - 1] === b ? b + (parent - b + j) % S.sym : parent;
+      insert(HW() + dx * ca - dy * sa, HH() + dx * sa + dy * ca, pj, base);
+    }
+  }
+  function reset() {
+    wh = 560; ww = Math.round(560 * freeShape());
+    world.w = ww; world.h = wh;
+    gw = Math.ceil(ww / FINE); gh = Math.ceil(wh / FINE); mw = Math.ceil(ww / MID); mh = Math.ceil(wh / MID); fw = Math.ceil(ww / FAR); fh = Math.ceil(wh / FAR);
+    head = new Int32Array(gw * gh).fill(-1); mid = new Int32Array(mw * mh); far = new Int32Array(fw * fh);
+    n = 0; maxR = 8; top = wh; walkers = 0; dim = '-';
+    cap = S.start === 'frost' ? Math.round(ww * 24) : S.start === 'ground' ? Math.round(ww * 22) : 45000;
+    cap = Math.min(cap, MAX - 64);
+    if (S.start === 'seed') insert(HW(), HH(), -1);
+    else if (S.start === 'ground') for (let x = 3; x < ww - 2; x += 6) insert(x, wh - 3, -1);
+    else if (S.start === 'frost') {
+      for (let x = 4; x < ww - 3; x += 46) { insert(x + Math.random() * 20, 3, -1); insert(x + Math.random() * 20, wh - 3, -1); }
+      for (let y = 30; y < wh - 20; y += 46) { insert(3, y + Math.random() * 20, -1); insert(ww - 3, y + Math.random() * 20, -1); }
+    }
+    backKey = '';
+    stamp = -1; drawn = 0; builtN = 0;
+    S.waiting = S.start === 'own';
+  }
+  function empty(grid, w, h, cx, cy) {
+    for (let y = cy - 1; y <= cy + 1; y++) if (y >= 0 && y < h) for (let x = cx - 1; x <= cx + 1; x++) if (x >= 0 && x < w && grid[y * w + x]) return false;
+    return true;
+  }
+  // one wanderer: from its release until it sticks or drifts away
+  function walk() {
+    let x, y, spawn = 0;
+    const centred = S.start === 'seed', ground = S.start === 'ground', wind = S.wind / 100 * 0.32;
+    if (centred) { spawn = maxR + 8; const a = Math.random() * TAU; x = HW() + Math.cos(a) * spawn; y = HH() + Math.sin(a) * spawn; }
+    else if (ground) { spawn = Math.max(4, top - 24); x = Math.random() * ww; y = spawn; }
+    else { x = Math.random() * ww; y = Math.random() * wh; if (!empty(mid, mw, mh, (x / MID) | 0, (y / MID) | 0)) return; }
+    walkers++;
+    for (let s = 0; s < 1500; s++) {
+      let jump = 0, near = -1, best = 1e9;
+      const cx = clamp((x / MID) | 0, 0, mw - 1), cy = clamp((y / MID) | 0, 0, mh - 1);
+      if (empty(far, fw, fh, clamp((x / FAR) | 0, 0, fw - 1), clamp((y / FAR) | 0, 0, fh - 1))) jump = FAR - 3;
+      else if (empty(mid, mw, mh, cx, cy)) jump = MID - 3;
+      else {
+        const fx = (x / FINE) | 0, fy = (y / FINE) | 0;
+        for (let j = fy - 1; j <= fy + 1; j++) if (j >= 0 && j < gh) for (let i = fx - 1; i <= fx + 1; i++) if (i >= 0 && i < gw)
+          for (let q = head[j * gw + i]; q >= 0; q = next[q]) { const dx = x - X[q], dy = y - Y[q], d = dx * dx + dy * dy; if (d < best) { best = d; near = q; } }
+        if (near >= 0) {
+          const d = Math.sqrt(best);
+          if (d <= 2.7) {
+            if (S.stick >= 1 || Math.random() < S.stick) { const k = 2 / (d || 1); stick(X[near] + (x - X[near]) * k, Y[near] + (y - Y[near]) * k, near); return; }
+            jump = 1.6;
+          } else jump = clamp(d - 2, 1, 4);
+        } else jump = 2.5;
+      }
+      const a = Math.random() * TAU;
+      x += Math.cos(a) * jump - wind * jump; y += Math.sin(a) * jump;
+      if (centred) { const dx = x - HW(), dy = y - HH(); if (dx * dx + dy * dy > (spawn * 1.5 + 40) * (spawn * 1.5 + 40)) return; }
+      else if (ground) { if (x < 0) x += ww; else if (x >= ww) x -= ww; if (y < spawn - 40) return; if (y > wh - 2) y = wh - 2; }
+      else { if (x < 0) x = -x; else if (x >= ww) x = 2 * ww - x - 0.01; if (y < 0) y = -y; else if (y >= wh) y = 2 * wh - y - 0.01; }
+    }
+  }
+  function grow() {
+    const want = Math.round(1.6 * Math.pow(S.speed, 1.9)) + 1, from = n, t0 = performance.now();
+    while (n - from < want && performance.now() - t0 < 13) {
+      walk();
+      if ((S.start === 'seed' && maxR >= Math.min(HW(), HH()) - (S.pal.crystal === 'dish' ? 16 : 8)) || (S.start === 'ground' && top <= wh * 0.08) || n >= cap) { S.done = true; break; }
+    }
+    if (performance.now() - dimAt > 700 || S.done) { dimAt = performance.now(); measure(); }
+  }
+  // fractal dimension: how fast the number of particles grows with the radius
+  function measure() {
+    if (S.start !== 'seed' || n < 500) { dim = '-'; return; }
+    const d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = Math.hypot(X[i] - HW(), Y[i] - HH());
+    d.sort();
+    const ref = d[Math.floor(n * 0.9)];
+    const below = r => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < r) lo = m + 1; else hi = m; } return lo; };
+    let sx = 0, sy = 0, sxx = 0, sxy = 0, k = 0;
+    for (let j = 0; j <= 7; j++) { const r = ref * (0.2 + 0.8 * j / 7), c = below(r); if (c < 5) continue; const a = Math.log(r), b = Math.log(c); sx += a; sy += b; sxx += a * a; sxy += a * b; k++; }
+    dim = k >= 4 ? ((k * sxy - sx * sy) / (k * sxx - sx * sx)).toFixed(2) : '-';
+  }
+  const BANDS = 28;
+  function colour(t) {
+    const p = S.pal.crystal;
+    const mix = (a, b, u) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * u)).join(',') + ')';
+    const ramp = stops => { const u = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(u)); return mix(stops[i], stops[i + 1], u - i); };
+    if (p === 'rock') return ramp([[28, 16, 10], [52, 30, 16], [96, 60, 30]]);
+    if (p === 'wood') return ramp([[18, 7, 2], [44, 18, 6], [92, 40, 12]]);
+    if (p === 'dish') return ramp([[252, 246, 214], [226, 230, 180], [190, 214, 160]]);
+    if (p === 'rainbow') return 'hsl(' + Math.round(t * 320 + 180) % 360 + ',92%,61%)';
+    if (p === 'ice') return ramp([[235, 252, 255], [120, 210, 255], [40, 110, 255]]);
+    if (p === 'copper') return ramp([[120, 52, 30], [215, 112, 52], [255, 196, 140]]);
+    if (p === 'fire') return ramp([[255, 244, 190], [255, 150, 30], [220, 30, 30]]);
+    return ramp([[140, 96, 20], [240, 190, 50], [255, 246, 190]]);
+  }
+  // draw particles from..n as short branches, thick near the trunk when weights are known
+  function strokes(c, from, thick) {
+    const paths = new Map(), span = Math.max(cap > n && !S.done ? n * 1.15 : n, 2000);
+    for (let i = from; i < n; i++) {
+      const band = Math.min(BANDS - 1, Math.floor(i / span * BANDS)), size = thick ? Math.min(5, Math.floor(Math.log(weight[i]) / 1.25)) : 0, key = band * 8 + size;
+      let path = paths.get(key); if (!path) paths.set(key, path = new Path2D());
+      const p = P[i];
+      if (p < 0) { path.moveTo(X[i] - 0.1, Y[i]); path.lineTo(X[i] + 0.1, Y[i]); }
+      else { path.moveTo(X[p], Y[p]); path.lineTo(X[i], Y[i]); }
+    }
+    c.lineCap = 'round';
+    for (const [key, path] of paths) {
+      const size = key % 8;
+      c.strokeStyle = colour(((key - size) / 8 + 0.5) / BANDS); c.lineWidth = 1.7 + size * 0.85;
+      c.stroke(path);
+    }
+  }
+  function build() {
+    weight.fill(1, 0, n);
+    for (let i = n - 1; i > 0; i--) if (P[i] >= 0 && P[i] < i) weight[P[i]] += weight[i];
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, layer.width, layer.height);
+    toScreen(lx);
+    lx.save(); lx.beginPath(); lx.rect(0, 0, ww, wh); lx.clip();
+    strokes(lx, 0, true);
+    lx.restore();
+    drawn = builtN = n; stamp = viewStamp; builtAt = performance.now();
+  }
+  function draw() {
+    if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; stamp = -1; }
+    const now = performance.now();
+    // redraw everything when the view has come to rest, or now and then to thicken the trunks
+    if (stamp !== viewStamp && (now - viewStamp > 90 || stamp < 0 || n < 12000)) build();
+    else if (n > builtN && now - builtAt > (S.done ? 0 : 900)) build();
+    else if (stamp === viewStamp && n > drawn) { toScreen(lx); strokes(lx, drawn, false); drawn = n; }
+    toScreen(ctx);
+    paintBackdrop(); ctx.drawImage(backdrop, 0, 0, ww, wh);
+    ctx.strokeStyle = 'rgba(255,43,43,.35)'; ctx.lineWidth = 1 / view.k; ctx.strokeRect(0, 0, ww, wh);
+    if (stamp === viewStamp) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0); }
+    else { toScreen(ctx); strokes(ctx, 0, false); drawn = n; }        // still moving: a quick thin drawing
+  }
+  function tap(x, y) {
+    if (x < 3 || y < 3 || x > ww - 3 || y > wh - 3) return;
+    insert(x, y, -1); S.done = false; stamp = -1;
+    if (cap - n < 500) cap = Math.min(MAX - 64, n + 3000);
+  }
+  return {
+    reset, grow, draw, tap, redraw() { stamp = -1; },
+    get count() { return n; },
+    stats() {
+      const size = S.start === 'ground' ? [Math.round(clamp((wh - top) / wh, 0, 1) * 100) + '%', 'HEIGHT'] : [Math.round(Math.min(maxR / (Math.min(HW(), HH()) - 8), 1) * 100) + '%', 'REACH'];
+      return [[comma(n), 'PARTICLES STUCK'], S.start === 'frost' || S.start === 'own' ? [Math.round(n / cap * 100) + '%', 'FILLED'] : size, [dim, 'FRACTAL DIMENSION'], [comma(walkers), 'WANDERERS SENT']];
+    },
+    status() {
+      if (S.waiting) return ['PLACE SEEDS', n + (n === 1 ? ' SEED' : ' SEEDS'), 'Tap the picture, then press START.', ''];
+      if (S.done) return ['COMPLETE', comma(n) + ' PARTICLES', 'Tap to add a seed, or press RESTART.', 'settled'];
+      return ['GROWING', '', 'Wanderers stick where they first touch. Tap to add seeds.', 'learning'];
+    }
+  };
+})();
+
+// ------------------------------------------------------------------
+// LIGHTNING: the dielectric breakdown model
+// ------------------------------------------------------------------
+const Bolt = (function () {
+  const GH = 130;
+  let GW = 200, phi, fixed, on, listed, front = [], parent, jx, jy, order = [], rods = [], path = null, wiggle = 0, hit = -1, flash = 0, rest = 0, strikes = 0, height = 0, audio = null;
+  const CELL = 5;
+  function fieldSweep(times) {
+    const w = 1.82;
+    for (let t = 0; t < times; t++) for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const i = y * GW + x;
+      if (fixed[i]) continue;
+      const v = (phi[x ? i - 1 : i] + phi[x < GW - 1 ? i + 1 : i] + phi[y ? i - GW : i] + phi[y < GH - 1 ? i + GW : i]) / 4;
+      phi[i] += w * (v - phi[i]);
+    }
+  }
+  function setRod(x, height, half) {                          // half > 0 makes it a building
+    for (let c = Math.max(0, x - (half || 0)); c <= Math.min(GW - 1, x + (half || 0)); c++)
+      for (let y = GH - 1; y >= GH - height; y--) { const i = y * GW + c; if (on[i]) break; fixed[i] = 2; phi[i] = 1; }
+  }
+  function join(i, from) {
+    on[i] = 1; fixed[i] = 1; phi[i] = 0; parent[i] = from; order.push(i);
+    const x = i % GW, y = (i / GW) | 0;
+    height = Math.max(height, y / (GH - 1));
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const nx = x + dx, ny = y + dy, j = ny * GW + nx;
+      if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || on[j] || listed[j] || fixed[j]) continue;
+      listed[j] = i + 1; front.push(j);
+    }
+  }
+  function reset() {
+    GW = Math.round(GH * freeShape()) | 1;
+    world.w = GW * CELL; world.h = GH * CELL;
+    const N = GW * GH;
+    phi = new Float32Array(N); fixed = new Uint8Array(N); on = new Uint8Array(N); listed = new Int32Array(N); parent = new Int32Array(N).fill(-1);
+    jx = Float32Array.from({ length: N }, () => (Math.random() - 0.5) * 0.85); jy = Float32Array.from({ length: N }, () => (Math.random() - 0.5) * 0.85);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) phi[y * GW + x] = y / (GH - 1);
+    for (let x = 0; x < GW; x++) { fixed[(GH - 1) * GW + x] = 2; phi[(GH - 1) * GW + x] = 1; }
+    front = []; order = []; path = null; hit = -1; flash = 0; rest = 0; height = 0;
+    rods = rods.filter(r => r.x < 1);
+    for (const r of rods) setRod(Math.round(r.x * (GW - 1)), r.h, r.w);
+    join(Math.round(GW * (0.35 + Math.random() * 0.3)), -1);
+    fieldSweep(120);
+  }
+  function thunder() {
+    if (!S.sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const len = 2.4 * audio.sampleRate, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+      let low = 0;
+      for (let i = 0; i < len; i++) { const t = i / audio.sampleRate; low = low * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = (low * 6 + (t < 0.08 ? (Math.random() * 2 - 1) * (1 - t / 0.08) * 0.6 : 0)) * Math.exp(-t * 1.4) * (0.7 + 0.3 * Math.sin(t * 23)); }
+      const src = audio.createBufferSource(); src.buffer = buf; src.connect(audio.destination); src.start();
+    } catch (e) {}
+  }
+  function strike(i) {
+    hit = i; path = [];
+    for (let q = i; q >= 0; q = parent[q]) path.push(q);
+    // how much longer the crooked path is than a straight line between its ends
+    const gap = (a, b) => Math.hypot(a % GW - b % GW, ((a / GW) | 0) - ((b / GW) | 0));
+    let length = 0;
+    for (let k = 1; k < path.length; k++) length += gap(path[k - 1], path[k]);
+    wiggle = length / Math.max(1, gap(path[0], path[path.length - 1]));
+    flash = 1; strikes++; rest = 0; thunder();
+  }
+  function stepOnce() {
+    fieldSweep(3);
+    let total = 0;
+    const w = new Float64Array(front.length);
+    for (let k = 0; k < front.length; k++) { const j = front[k]; if (on[j] || fixed[j]) continue; total += w[k] = Math.pow(Math.max(phi[j], 0), S.eta); }
+    if (!(total > 0)) { S.done = true; return; }
+    let pick = Math.random() * total, k = 0;
+    while (k < front.length - 1 && (pick -= w[k]) > 0) k++;
+    const j = front[k];
+    front[k] = front[front.length - 1]; front.pop();
+    if (on[j] || fixed[j]) return;
+    join(j, listed[j] - 1);
+    const x = j % GW, y = (j / GW) | 0;
+    if (y >= GH - 2 || (x && fixed[j - 1] === 2) || (x < GW - 1 && fixed[j + 1] === 2) || fixed[j + GW] === 2) strike(j);
+  }
+  function grow(dt) {
+    if (path) { flash = Math.max(0, flash - dt * 1.1); rest += dt; if (rest > 2 && S.storm) reset(); else if (flash <= 0 && !S.storm) S.done = true; return; }
+    const want = Math.round(0.35 * Math.pow(S.speed, 1.6)) + 1, t0 = performance.now();
+    for (let i = 0; i < want && !path && performance.now() - t0 < 14; i++) stepOnce();
+  }
+  const at = i => [(i % GW + 0.5 + jx[i]) * CELL, (((i / GW) | 0) + 0.5 + jy[i]) * CELL];
+  function draw() {
+    const tint = { violet: [170, 130, 255], blue: [90, 190, 255], amber: [255, 180, 60] }[S.pal.bolt], rgb = a => 'rgba(' + tint.join(',') + ',' + a + ')';
+    toScreen(ctx);
+    const ww = world.w, wh = world.h, sky = ctx.createLinearGradient(0, 0, 0, wh);
+    sky.addColorStop(0, '#0b0f22'); sky.addColorStop(1, '#04060d');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, ww, wh);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, ww, wh); ctx.clip();
+    // cloud
+    const cx = order.length ? at(order[0])[0] : ww / 2;
+    for (let i = -7; i <= 7; i++) {
+      const x = cx + i * 34 + Math.sin(i * 7.3) * 14, r = 44 - Math.abs(i) * 3.4 + Math.sin(i * 3.1) * 8, g = ctx.createRadialGradient(x, -8, 2, x, -8, r);
+      g.addColorStop(0, 'rgba(90,96,130,' + (0.5 + flash * 0.4) + ')'); g.addColorStop(1, 'rgba(60,66,100,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, -8, r, 0, TAU); ctx.fill();
+    }
+    const channel = new Path2D();
+    for (const i of order) { const p = parent[i]; if (p < 0) continue; const a = at(p), b = at(i); channel.moveTo(a[0], a[1]); channel.lineTo(b[0], b[1]); }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const dim = path ? 0.42 + flash * 0.45 : 1;
+    ctx.strokeStyle = rgb(0.18 * dim); ctx.lineWidth = 7; ctx.stroke(channel);
+    ctx.strokeStyle = rgb(0.85 * dim); ctx.lineWidth = 1.5; ctx.stroke(channel);
+    if (path) {
+      const main = new Path2D();
+      path.forEach((i, k) => { const a = at(i); if (k) main.lineTo(a[0], a[1]); else { main.moveTo(a[0], (((i / GW) | 0) + 1.6) * CELL); main.lineTo(a[0], a[1]); } });
+      const flicker = flash > 0.15 ? 0.75 + 0.25 * Math.sin(flash * 60) : 1;
+      ctx.strokeStyle = rgb(0.16 * flicker); ctx.lineWidth = 26; ctx.stroke(main);
+      ctx.strokeStyle = rgb(0.55 * flicker); ctx.lineWidth = 10; ctx.stroke(main);
+      ctx.strokeStyle = 'rgba(255,255,255,' + flicker + ')'; ctx.lineWidth = 3.4; ctx.stroke(main);
+    } else for (const j of order.slice(-10)) { const a = at(j); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(a[0] - 1.4, a[1] - 1.4, 2.8, 2.8); }
+    // ground and rods
+    ctx.fillStyle = '#0d141c'; ctx.fillRect(0, wh - CELL, ww, CELL);
+    ctx.fillStyle = 'rgba(160,200,230,.5)'; ctx.fillRect(0, wh - CELL, ww, 1.5);
+    ctx.fillStyle = '#ffb000';
+    for (const r of rods) {
+      const x = (Math.round(r.x * (GW - 1)) + 0.5) * CELL, y = wh - r.h * CELL;
+      if (r.w) {
+        const half = (r.w + 0.5) * CELL;
+        ctx.fillStyle = '#182230'; ctx.fillRect(x - half, y, half * 2, r.h * CELL);
+        ctx.fillStyle = 'rgba(255,200,90,.7)';
+        for (let wy = y + 8; wy < wh - 12; wy += 14) for (let wx = x - half + 6; wx < x + half - 8; wx += 12) if ((wx * 7 + wy * 13 | 0) % 5 > 1) ctx.fillRect(wx, wy, 5, 6);
+      } else { ctx.fillStyle = '#ffb000'; ctx.fillRect(x - 1.5, y, 3, r.h * CELL); ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill(); }
+    }
+    if (flash > 0) { ctx.fillStyle = 'rgba(215,220,255,' + Math.pow(flash, 3) * 0.45 + ')'; ctx.fillRect(0, 0, ww, wh); }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,43,43,.35)'; ctx.lineWidth = 1 / view.k; ctx.strokeRect(0, 0, ww, wh);
+  }
+  function tap(x, y) {
+    const gx = clamp(Math.round(x / CELL - 0.5), 1, GW - 2), h = clamp(Math.round((world.h - y) / CELL), 6, Math.round(GH * 0.75));
+    if (x < 0 || x > world.w || y < 0 || y > world.h) return;
+    rods.push({ x: gx / (GW - 1), h }); if (rods.length > 6) rods.shift();
+    if (path) { S.done = false; S.playing = true; reset(); } else setRod(gx, h);
+  }
+  return {
+    reset, grow, draw, tap, redraw() {},
+    clearRods() { rods = []; },
+    setRods(list) { rods = list; },
+    get struck() { return !!path; },
+    get hitTall() { return !!path && ((hit / GW) | 0) < GH - 3; },
+    get busy() { return !!path && flash > 0; },
+    stats() { return [[comma(order.length), 'STEPS'], [Math.round(height * 100) + '%', 'WAY DOWN'], [path ? wiggle.toFixed(2) + '×' : '—', 'PATH VS STRAIGHT'], [comma(strikes), 'STRIKES']]; },
+    status() {
+      if (path) return ['STRUCK', '', S.storm ? 'The next bolt is building.' : 'Press RESTART for another, or plant a rod.', 'settled'];
+      return ['SEARCHING', '', 'The bolt feels for the easiest way down. Tap to plant a rod.', 'learning'];
+    }
+  };
+})();
+
+const MODES = { snow: Snow, crystal: Crystal, bolt: Bolt };
+const mode = () => isStory() ? Story : MODES[S.mode];
+
+// ------------------------------------------------------------------
+// STORIES: two real life examples told as short animations
+// ------------------------------------------------------------------
+const Story = (function () {
+  // each scene: name, seconds, explanation
+  const SCENES = {
+    rock: [
+      ['A SOLID ROCK', 4, 'A block of pale stone lies under the soil for a very long time.'],
+      ['A CRACK OPENS', 3.5, 'The ground shifts and a thin, flat crack splits the inside of the block.'],
+      ['WATER SEEPS IN', 4.5, 'Rain soaks through the soil and carries dissolved manganese into the crack.'],
+      ['X-RAY VIEW', 12, 'Top half made see-through: dark mineral spreads over the crack surface, branch by branch.'],
+      ['THE ROCK SPLITS', 4.5, 'Much later the stone breaks along the crack. The top half swings over.'],
+      ['NOT A FERN!', 0, 'It looks like a fossil plant, but it is only mineral. Drag to turn the rock.']
+    ],
+    battery: [
+      ['A HEALTHY BATTERY', 3.5, 'Two sides, a liquid, and a thin separator that keeps the sides apart.'],
+      ['CHARGING', 7, 'Metal particles travel down. Charged badly, they pile up as sharp branches.'],
+      ['PIERCING THE SEPARATOR', 4, 'A branch pokes through the thin wall meant to stop it.'],
+      ['SHORT CIRCUIT', 2.5, 'The metal touches the other side. Current rushes through the thin branch.'],
+      ['OVERHEATING', 3.5, 'The rush of current makes heat and gas. The casing swells.'],
+      ['ON FIRE', 5, 'The liquid inside can burn. This is why a swollen battery must not be used.'],
+      ['BATTERY DESTROYED', 0, 'Good separators, chargers and safety circuits make this rare. Press RESTART.']
+    ]
+  };
+  let kind = 'rock', t = 0, ww = 800, wh = 560, tree = null, stone = null;
+  const plate = document.createElement('canvas'), px = plate.getContext('2d');   // the branches, drawn once as they grow
+  let plateN = 0;
+  const ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const start = i => SCENES[kind].slice(0, i).reduce((a, s) => a + s[1], 0);
+  const into = i => clamp((t - start(i)) / (SCENES[kind][i][1] || 1), 0, 1);
+  const scene = () => { const L = SCENES[kind]; let a = 0; for (let i = 0; i < L.length - 1; i++) { a += L[i][1]; if (t < a) return i; } return L.length - 1; };
+
+  // branches rising from the bottom edge of a gw x gh grid (diffusion limited aggregation)
+  function bake(gw, gh, seeds, reach, limit) {
+    const at = new Int32Array(gw * gh).fill(-1), X = [], Y = [], P = [];
+    const add = (x, y, p) => { at[y * gw + x] = X.length; X.push(x + Math.random() * 0.7 - 0.35); Y.push(y + Math.random() * 0.7 - 0.35); P.push(p); };
+    for (let s = 0; s < seeds; s++) add(Math.round(gw * (s + 0.5 + (Math.random() - 0.5) * 0.35) / seeds), gh - 1, -1);
+    let top = gh - 1;
+    for (let w = 0; w < 60000 && X.length < limit && top > reach; w++) {
+      const launch = Math.max(1, top - 12);
+      let x = (Math.random() * gw) | 0, y = launch;
+      for (let s = 0; s < 4000; s++) {
+        const i = y * gw + x;
+        if (at[i] >= 0) break;
+        const p = y + 1 < gh && at[i + gw] >= 0 ? at[i + gw] : x > 0 && at[i - 1] >= 0 ? at[i - 1] : x < gw - 1 && at[i + 1] >= 0 ? at[i + 1] : y > 0 && at[i - gw] >= 0 ? at[i - gw] : -1;
+        if (p >= 0) { add(x, y, p); if (y < top) top = y; break; }
+        const r = Math.random();
+        if (r < 0.25) x = (x + gw - 1) % gw; else if (r < 0.5) x = (x + 1) % gw; else if (r < 0.77) y++; else y--;
+        if (y >= gh) y = gh - 1; if (y < launch - 14) break;
+      }
+    }
+    const n = X.length, weight = new Float32Array(n).fill(1), high = new Float32Array(n);
+    for (let i = n - 1; i >= 0; i--) if (P[i] >= 0) weight[P[i]] += weight[i];
+    let h = gh - 1, tip = 0;
+    for (let i = 0; i < n; i++) { if (Y[i] < h) { h = Y[i]; tip = i; } high[i] = h; }
+    return { X, Y, P, weight, high, n, gw, gh, tip };
+  }
+  function newPlate(w, h) { plate.width = Math.round(w * 2); plate.height = Math.round(h * 2); plateN = 0; }
+  // add branches up to number k to the plate
+  function paintTree(k, colour, thick) {
+    if (k <= plateN) return;
+    const sx = plate.width / tree.gw, sy = plate.height / tree.gh, u = Math.min(sx, sy);
+    px.strokeStyle = colour; px.lineCap = 'round';
+    for (let i = plateN; i < k; i++) {
+      const p = tree.P[i];
+      px.lineWidth = u * Math.min(3, 0.65 + Math.log(tree.weight[i]) * thick);
+      px.beginPath();
+      if (p < 0 || Math.abs(tree.X[p] - tree.X[i]) > 3) { px.moveTo(tree.X[i] * sx - 0.1, tree.Y[i] * sy); px.lineTo(tree.X[i] * sx + 0.1, tree.Y[i] * sy); }
+      else { px.moveTo(tree.X[p] * sx, tree.Y[p] * sy); px.lineTo(tree.X[i] * sx, tree.Y[i] * sy); }
+      px.stroke();
+    }
+    plateN = k;
+  }
+  function label(text, x, y, size, colour, align) {
+    ctx.font = 'bold ' + size + 'px "Space Mono", monospace'; ctx.fillStyle = colour; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+  }
+  function poly(pts) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+  function glow(x, y, r, rgb, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   }
 
-  function updateStats() {
-    $('stCount').textContent = count.toLocaleString('en-US');
-    if (S.mode === 'point') {
-      $('stRadius').textContent = Math.round(maxR);
-      // dimension: how fast the number of particles grows with radius
-      if (count > 300 && maxR > 12) {
-        // fit: how fast does the number of particles grow as the radius grows?
-        // (the radius holding 90% of the particles ignores a few long tips)
-        const d = new Float32Array(np);
-        for (let i = 0; i < np; i++) d[i] = Math.hypot(px[i] - C, py[i] - C);
-        d.sort();
-        const rRef = d[Math.floor(np * 0.9)];
-        const countBelow = (r) => { let lo = 0, hi = np; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < r) lo = m + 1; else hi = m; } return lo; };
-        let sx = 0, sy = 0, sxx = 0, sxy = 0, k = 0;
-        for (let j = 0; j <= 7; j++) {
-          const r = rRef * (0.2 + 0.8 * j / 7), c = countBelow(r);
-          if (c < 5) continue;
-          const lx = Math.log(r), ly = Math.log(c);
-          sx += lx; sy += ly; sxx += lx * lx; sxy += lx * ly; k++;
+  // a slab of stone with its own speckled face, w x h
+  function makeStone(w, h) {
+    const c = document.createElement('canvas'); c.width = Math.round(w * 2); c.height = Math.round(h * 2);
+    const g = c.getContext('2d'); g.scale(2, 2);
+    const grad = g.createLinearGradient(0, 0, w, h); grad.addColorStop(0, '#d9c8a6'); grad.addColorStop(1, '#b7a07a');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < w * h / 24; i++) { g.fillStyle = 'rgba(' + (Math.random() < 0.55 ? '95,74,48,' : '255,248,225,') + (0.08 + Math.random() * 0.22) + ')'; const r = 0.6 + Math.random() * 2; g.fillRect(Math.random() * w, Math.random() * h, r, r); }
+    return c;
+  }
+  // ---------------------------- the rock, in 3D ----------------------------
+  // Orthographic 3D: x to the right, y up, z towards the viewer. Flat faces can then carry pictures exactly.
+  const RW = 320, RD = 260, RH = 62;                            // width, depth, height of each half
+  const LUMP = [[0.02, 0.36], [0.09, 0.14], [0.27, 0.04], [0.47, 0.08], [0.68, 0.01], [0.87, 0.11], [0.98, 0.34], [0.95, 0.62], [0.99, 0.82], [0.83, 0.97], [0.58, 0.93], [0.36, 0.99], [0.13, 0.91], [0.01, 0.68]];
+  const N = LUMP.length;
+  const ring = (y, scale) => LUMP.map(([u, v], i) => { const s = scale === 1 ? 1 : scale + (rnd(i * 3 + y) - 0.5) * 0.13; return [(u - 0.5) * RW * s, y, (v - 0.5) * RD * s]; });
+  const MID = ring(0, 1), TOP = ring(RH, 0.76), BOT = ring(-RH, 0.76);
+  const turn = { yaw: 0, pitch: 0 };                            // added by dragging
+  let cam3 = null;
+  const P = p => {
+    const c = cam3, x = p[0] * c.cy + p[2] * c.sy, z = -p[0] * c.sy + p[2] * c.cy;
+    return [c.ox + x * c.s, c.oy + (z * c.sp - p[1] * c.cp) * c.s, z * c.cp + p[1] * c.sp];
+  };
+  const seen = v => { const c = cam3, x = v[0] * c.cy + v[2] * c.sy, z = -v[0] * c.sy + v[2] * c.cy; return [x, v[1] * c.cp - z * c.sp, z * c.cp + v[1] * c.sp]; };
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mean = pts => pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]);
+  function normal(pts, inside) {                                // outward normal of a face
+    let n = [0, 0, 0];
+    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); });
+    const len = Math.hypot(...n) || 1, out = sub(mean(pts), inside), sign = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0 ? -1 : 1;
+    return n.map(v => v / len * sign);
+  }
+  // draw a picture lying on a flat face: o is its corner, u and v its two edges in 3D
+  function mapOnto(img, o, u, v, w, h) {
+    const a = P(o), b = P([o[0] + u[0], o[1] + u[1], o[2] + u[2]]), c = P([o[0] + v[0], o[1] + v[1], o[2] + v[2]]);
+    ctx.transform((b[0] - a[0]) / w, (b[1] - a[1]) / w, (c[0] - a[0]) / h, (c[1] - a[1]) / h, a[0], a[1]);
+    ctx.drawImage(img, 0, 0, w, h);
+  }
+  // one half of the rock: move() takes it from where it formed to where it is now
+  function half(upper, move, inner, alpha) {
+    const far = upper ? TOP : BOT, y = upper ? RH : -RH;
+    const centre = move([0, y / 2, 0]), faces = [];
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; faces.push({ rest: [MID[i], MID[j], far[j], far[i]] }); }
+    faces.push({ rest: far, cap: true }, { rest: MID, crackFace: true });
+    for (const f of faces) { f.pts = f.rest.map(move); f.n = normal(f.pts, centre); f.d = seen(mean(f.pts).map((v, i) => v))[2]; }
+    faces.sort((a, b) => a.d - b.d);
+    ctx.save(); ctx.globalAlpha = alpha;
+    for (const f of faces) {
+      const n = seen(f.n);
+      if (n[2] <= 0.01) continue;
+      const q = f.pts.map(P), path = () => poly(q.map(p => [p[0], p[1]]));
+      ctx.save(); path(); ctx.fillStyle = '#b09a74'; ctx.fill(); ctx.clip();
+      if (f.crackFace) {                                        // the flat surface inside the crack
+        ctx.save(); mapOnto(stone, move([-RW / 2, 0, -RD / 2]), sub(move([RW / 2, 0, -RD / 2]), move([-RW / 2, 0, -RD / 2])), sub(move([-RW / 2, 0, RD / 2]), move([-RW / 2, 0, -RD / 2])), RW, RD); ctx.restore();
+        if (inner.water > 0) {
+          const a = P(move([0, 0, RD / 2])), b = P(move([0, 0, RD / 2 - 90])), g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+          g.addColorStop(0, 'rgba(40,150,240,' + 0.75 * inner.water + ')'); g.addColorStop(1, 'rgba(40,150,240,0)');
+          ctx.fillStyle = g; path(); ctx.fill();
         }
-        $('stDim').textContent = k >= 4 ? ((k * sxy - sx * sy) / (k * sxx - sx * sx)).toFixed(2) : '-';
-      } else $('stDim').textContent = '-';
-    } else {
-      $('stRadius').textContent = (N - 2 - minY) + ' tall';
-      $('stDim').textContent = '-';
+        if (inner.ink) { ctx.save(); mapOnto(plate, move([-RW / 2, 0, -RD / 2]), sub(move([RW / 2, 0, -RD / 2]), move([-RW / 2, 0, -RD / 2])), sub(move([-RW / 2, 0, RD * 0.47]), move([-RW / 2, 0, -RD / 2])), RW, RD); ctx.restore(); }
+      } else {
+        const u = sub(f.pts[1], f.pts[0]), v = sub(f.pts[3], f.pts[0]);
+        ctx.save(); ctx.globalAlpha = alpha * 0.75;
+        if (f.cap) mapOnto(stone, move([-RW / 2, y, -RD / 2]), sub(move([RW / 2, y, -RD / 2]), move([-RW / 2, y, -RD / 2])), sub(move([-RW / 2, y, RD / 2]), move([-RW / 2, y, -RD / 2])), RW, RD);
+        else mapOnto(stone, f.pts[0], u.map(c => c * 1.3), v.map(c => c * 1.3), RW / 2, RH * 2);
+        ctx.restore();
+      }
+      const light = Math.max(0, n[0] * -0.4 + n[1] * 0.75 + n[2] * 0.52);
+      ctx.fillStyle = 'rgba(30,16,4,' + Math.max(0, (f.crackFace ? 0.22 : 0.68) * (1 - light)) + ')'; path(); ctx.fill();
+      ctx.restore();
+      path(); ctx.strokeStyle = 'rgba(95,74,45,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
     }
-    $('stWalk').textContent = walkers.toLocaleString('en-US');
-    let msg;
-    if (S.full) msg = 'FULL. The crystal reached the edge of the picture. Press RESTART to grow a new one.';
-    else if (count < 40) msg = 'Starting. The first wanderers are sticking to the seed.';
-    else if (count < 1500) msg = 'Arms are starting to grow. Tips catch more wanderers than the gaps.';
-    else msg = 'GROWING. Long branches reach out. The gaps between them stay empty.';
-    if ($('status').textContent !== msg) $('status').textContent = msg;
-  }
-
-  let lastStats = 0;
-  function frame(t) {
-    if (S.playing) grow(S.speed * S.speed * 0.04);
-    draw();
-    if (t - lastStats > 200) { updateStats(); lastStats = t; }
-    requestAnimationFrame(frame);
-  }
-
-  // ------------------------------------------------------------------
-  // Click or drag to add seeds
-  // ------------------------------------------------------------------
-  let painting = false;
-  function addSeed(e) {
-    const r = cv.getBoundingClientRect();
-    const gx = Math.round((e.clientX - r.left - boxX) / boxS * N);
-    const gy = Math.round((e.clientY - r.top - boxY) / boxS * N);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const x = gx + dx, y = gy + dy;
-      if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
-      if (S.mode === 'line' && y > N - 3) continue;
-      const i = y * N + x;
-      if (grid[i]) continue;
-      grid[i] = 1; img32[i] = colorFor(Math.hypot(x - C, y - C)); count++; remember(x, y);
-      if (S.mode === 'point') { const rr = Math.hypot(x - C, y - C); if (rr > maxR) maxR = rr; }
-      else if (y < minY) minY = y;
+    ctx.restore();
+    if (alpha < 0.5) {                                          // glass: keep the edges so the shape still reads
+      ctx.strokeStyle = 'rgba(255,230,190,.3)'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+      poly(far.map(p => P(move(p)))); ctx.stroke();
+      for (let i = 0; i < N; i += 2) { const a = P(move(MID[i])), b = P(move(far[i])); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      ctx.setLineDash([]);
     }
-    if (S.full && ((S.mode === 'point' && maxR < N / 2 - 14) || (S.mode === 'line' && minY >= 20))) S.full = false;
   }
-  cv.addEventListener('pointerdown', (e) => { painting = true; cv.setPointerCapture(e.pointerId); addSeed(e); });
-  cv.addEventListener('pointermove', (e) => { if (painting) addSeed(e); });
-  cv.addEventListener('pointerup', () => { painting = false; });
-  cv.addEventListener('pointercancel', () => { painting = false; });
+  // the crack round the sides of the block, drawn from the left across the front
+  function crackRing(amount, colour, width, lift) {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let k = 0; k < N; k++) {
+      const part = clamp(amount * N - k, 0, 1);
+      if (!part) break;
+      const i = (N - 1 - k + N) % N, a = MID[(i + 1) % N], b = MID[i];
+      if (seen(normal([a, b, TOP[i], TOP[(i + 1) % N]], [0, RH / 2, 0]))[2] <= 0) continue;
+      ctx.beginPath();
+      for (let s = 0; s <= 6; s++) {
+        const u = s / 6 * part, jag = s === 0 || s === 6 ? 0 : (rnd(i * 11 + s) - 0.5) * 13, p = P([lerp(a[0], b[0], u), lift / 2 + jag, lerp(a[2], b[2], u)]);
+        s ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
+      }
+      ctx.stroke();
+    }
+  }
+  function soilLayer(alpha) {
+    if (alpha <= 0.01) return;
+    const y0 = RH + 92, y1 = RH + 116, w = RW * 0.6, d = RD * 0.54, c = [0, (y0 + y1) / 2, 0];
+    const box = [[[-w, y1, -d], [w, y1, -d], [w, y1, d], [-w, y1, d]], [[-w, y0, d], [w, y0, d], [w, y1, d], [-w, y1, d]], [[-w, y0, -d], [-w, y0, d], [-w, y1, d], [-w, y1, -d]], [[w, y0, d], [w, y0, -d], [w, y1, -d], [w, y1, d]], [[-w, y0, -d], [w, y0, -d], [w, y1, -d], [-w, y1, -d]]];
+    ctx.save(); ctx.globalAlpha = alpha * 0.45;
+    box.forEach((f, i) => { if (seen(normal(f, c))[2] <= 0) return; poly(f.map(P)); ctx.fillStyle = i === 0 ? '#3f7434' : i === 1 ? '#5a3f26' : '#463019'; ctx.fill(); });
+    ctx.restore();
+  }
+  function tag(text, at, dx, dy, colour) {                       // a label with a pointer line
+    const p = P(at), x = clamp(p[0] + dx, 8, ww - 8), y = clamp(p[1] + dy, 12, wh - 12);
+    ctx.strokeStyle = colour; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, TAU); ctx.fill();
+    ctx.font = 'bold 13px "Space Mono", monospace';
+    const w = ctx.measureText(text).width + 12, left = clamp(dx < 0 ? x - w : x, 2, ww - w - 2);
+    ctx.fillStyle = 'rgba(8,9,12,.8)'; ctx.fillRect(left, y - 11, w, 22);
+    label(text, left + w / 2, y, 13, colour);
+  }
+  function drawRock() {
+    const sc = scene(), side = ww > wh * 0.95;
+    const look = sc === 3 ? ease(into(3) * 6) : sc > 3 ? 1 : 0;           // moving round to look down into the crack
+    const back = sc === 4 ? ease(into(4) * 4) : sc > 4 ? 1 : 0;            // and settling for the split
+    const open = sc === 4 ? ease((into(4) - 0.2) / 0.8) : sc > 4 ? 1 : 0;
+    const early = -0.55 + 0.3 * Math.sin(t * 0.45);
+    const yaw = lerp(early, 0, look) + turn.yaw, pitch = clamp(lerp(lerp(0.46, 1.12, look), 0.92, back) + turn.pitch, 0.08, 1.5);
+    const hx = -RW / 2 - 14, hz = -RD / 2 - 12;                             // the hinge the top half swings on
+    const lift = sc === 1 ? 4 * ease(into(1)) : sc === 2 ? 4 : sc === 3 ? 4 + 26 * look : sc === 4 ? 30 * (1 - ease(into(4) * 5)) : 0;
+    const a = open * Math.PI, ca = Math.cos(a), sa = Math.sin(a), arc = Math.sin(a) * 26;
+    const still = p => p;
+    const swing = side ? p => [hx + (p[0] - hx) * ca - p[1] * sa, (p[0] - hx) * sa + p[1] * ca + lift, p[2]]
+      : p => [p[0], (p[2] - hz) * sa + p[1] * ca + lift + arc, hz + (p[2] - hz) * ca - p[1] * sa];
+    // frame whatever is in the scene, however it has been turned
+    cam3 = { cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch), s: 1, ox: 0, oy: 0 };
+    const pts = MID.concat(BOT).map(P).concat(MID.concat(TOP).map(p => P(swing(p))));
+    if (look < 1) for (const x of [-1, 1]) for (const z of [-1, 1]) pts.push(P([x * RW * 0.6, (RH + 118) * (1 - look), z * RD * 0.54]));
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    cam3.s = Math.min((ww - 30) / (x1 - x0), (wh - 100) / (y1 - y0), Math.min(ww / 300, wh / 230));
+    cam3.ox = ww / 2 - (x0 + x1) / 2 * cam3.s; cam3.oy = wh / 2 - (y0 + y1) / 2 * cam3.s;
+    const bg = ctx.createLinearGradient(0, 0, 0, wh); bg.addColorStop(0, '#0c1a30'); bg.addColorStop(1, '#120c07');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, ww, wh);
 
-  // ------------------------------------------------------------------
-  // Controls
-  // ------------------------------------------------------------------
-  function setMode(m) {
-    S.mode = m;
-    $('modePoint').classList.toggle('on', m === 'point');
-    $('modeLine').classList.toggle('on', m === 'line');
-    $('symSel').disabled = m === 'line';
-    restart();
+    const water = sc === 2 ? ease(into(2)) : sc === 3 ? 1 - 0.5 * into(3) : 0;
+    paintTree(Math.min(tree.n, Math.round(tree.n * (sc < 3 ? 0 : sc === 3 ? Math.pow(into(3), 1.2) * 1.02 : 1))), '#24130a', 0.3);
+    half(false, still, { ink: true, water }, 1);
+    const glass = lerp(1, 0.09, look * (1 - back));
+    half(true, swing, { ink: open > 0.02, water: 0 }, glass);
+
+    if (sc === 1) crackRing(ease(into(1)), '#24160a', 4, lift);
+    if (sc === 2) { crackRing(1, '#24160a', 4.5, lift); crackRing(ease(into(2)), '#4fb6ff', 2.6, lift); }
+    if (sc === 3 && look < 1) crackRing(1, 'rgba(79,182,255,' + (1 - look) + ')', 3, lift);
+    soilLayer(1 - look);
+
+    if (sc === 2) {                                             // rain, and its way down to the crack
+      ctx.fillStyle = '#7cccff';
+      for (let i = 0; i < 60; i++) { const fall = (rnd(i) + t * (0.7 + 0.3 * rnd(i + 5))) % 1, p = P([(rnd(i + 40) - 0.5) * RW * 1.25, RH + 260 - fall * 142, (rnd(i + 80) - 0.5) * RD]); ctx.fillRect(p[0], p[1], 2, 8); }
+      const from = P([-RW * 0.3, RH + 92, RD * 0.45]), to = P(MID[N - 2]);
+      ctx.strokeStyle = '#4fb6ff'; ctx.lineWidth = 3; ctx.setLineDash([7, 8]); ctx.lineDashOffset = -t * 40; ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(to[0], to[1]); ctx.stroke(); ctx.setLineDash([]);
+      tag('WATER + MANGANESE', MID[N - 2], -26, 46, '#9ed8ff');
+    }
+    if (sc === 0) { tag('SOIL', [RW * 0.45, RH + 116, 0], 24, -20, '#d8c39b'); tag('ROCK', [RW * 0.2, RH, RD * 0.2], 70, -18, '#ffe9bd'); }
+    if (sc === 1) tag('CRACK', MID[10], 10, 52, '#ffd27a');
+    if (sc === 3 && look > 0.9) {
+      tag('TOP HALF, SHOWN AS GLASS', [TOP[1][0], TOP[1][1] + lift, TOP[1][2]], -10, -34, '#d8c39b');
+      tag('WATER ENTERS HERE', [-RW * 0.18, 0, RD * 0.44], -20, 46, '#9ed8ff');
+    }
+    if (sc === 5) { tag('BOTTOM HALF', [RW * 0.2, 0, RD * 0.42], 14, 40, '#ffd27a'); tag('TOP HALF, FLIPPED', swing([RW * 0.2, 0, side ? RD * 0.42 : -RD * 0.42]), -14, side ? 40 : -34, '#ffd27a'); }
+    label('DRAG TO TURN THE ROCK', ww / 2, wh - 12, 11, 'rgba(255,233,189,.6)');
   }
-  $('modePoint').addEventListener('click', () => setMode('point'));
-  $('modeLine').addEventListener('click', () => setMode('line'));
-  $('symSel').addEventListener('change', (e) => { S.sym = Number(e.target.value); restart(); });
-  $('stick').addEventListener('input', (e) => {
-    S.stick = Number(e.target.value) / 100;
-    $('stickV').textContent = e.target.value + '%';
+  // --------------------------- the battery --------------------------
+  function cell() {
+    const h = wh * 0.76, w = Math.min(ww * 0.86, h * 1.75), x = (ww - w) / 2, y = wh * 0.17;
+    return { x, y, w, h, ix: x + 12, iy: y + 12, iw: w - 24, ih: h - 24 };
+  }
+  function drawBattery() {
+    const sc = scene(), C = cell();
+    const topH = C.ih * 0.13, metalH = C.ih * 0.13, gap = C.ih - topH - metalH;
+    const gy = C.iy + topH, my = gy + gap, sepY = gy + gap * 0.42;      // liquid from gy to my
+    // how many branch particles are showing
+    const over = Math.max(0, tree.high.findIndex(h => h * gap / tree.gh < sepY - gy));
+    const k = sc === 0 ? 0 : sc === 1 ? Math.round(over * Math.pow(into(1), 1.15)) : sc === 2 ? Math.round(lerp(over, tree.n, ease(into(2)))) : tree.n;
+    paintTree(k, '#d9dfe8', 0.36);
+    const heat = sc < 3 ? 0 : sc === 3 ? 0.25 * into(3) : sc === 4 ? 0.25 + 0.55 * into(4) : sc === 5 ? 0.8 + 0.2 * Math.min(1, into(5) * 3) : 0.35;
+    const swell = sc < 4 ? 0 : sc === 4 ? ease(into(4)) : 1;
+    const burnt = sc === 6 ? 1 : sc === 5 ? ease((into(5) - 0.5) * 2) : 0;
+    ctx.fillStyle = '#060b14'; ctx.fillRect(0, 0, ww, wh);
+    if (heat > 0.05 && sc < 6) glow(ww / 2, C.y + C.h / 2, C.w * 0.72, '255,60,20', heat * 0.45);
+    // casing, bulging as gas builds up
+    const b = swell * C.w * 0.05, shake = sc === 4 ? Math.sin(t * 60) * 2 * into(4) : 0;
+    ctx.save(); ctx.translate(shake, 0);
+    const shell = () => {
+      ctx.beginPath(); ctx.moveTo(C.x, C.y); ctx.quadraticCurveTo(C.x + C.w / 2, C.y - b * 0.9, C.x + C.w, C.y);
+      ctx.quadraticCurveTo(C.x + C.w + b * 1.6, C.y + C.h / 2, C.x + C.w, C.y + C.h);
+      ctx.quadraticCurveTo(C.x + C.w / 2, C.y + C.h + b * 0.9, C.x, C.y + C.h);
+      ctx.quadraticCurveTo(C.x - b * 1.6, C.y + C.h / 2, C.x, C.y); ctx.closePath();
+    };
+    ctx.fillStyle = burnt > 0.5 ? '#3a302c' : '#9aa7b6'; ctx.fillRect(C.x + C.w * 0.43, C.y - 16 - b * 0.45, C.w * 0.14, 17);
+    shell(); ctx.fillStyle = '#0d2233'; ctx.fill(); ctx.save(); ctx.clip();
+    ctx.fillStyle = '#3d6f9e'; ctx.fillRect(C.x - b * 2, C.iy - b, C.w + b * 4, topH + b);
+    ctx.fillStyle = '#8c95a3'; ctx.fillRect(C.x - b * 2, my, C.w + b * 4, metalH + b + 14);
+    label('+ SIDE', C.ix + C.iw / 2, C.iy + topH / 2, Math.min(17, topH * 0.5), '#eaf6ff');
+    label('- SIDE  (METAL)', C.ix + C.iw / 2, my + metalH / 2, Math.min(17, metalH * 0.5), '#111821');
+    // particles carrying charge down to the metal
+    if (sc === 1 || sc === 2) for (let i = 0; i < 70; i++) {
+      const u = (rnd(i) + t * (0.16 + 0.1 * rnd(i + 9))) % 1, x = C.ix + 8 + rnd(i + 33) * (C.iw - 16) + Math.sin(t * 2 + i) * 5;
+      ctx.fillStyle = '#62d2ff'; ctx.beginPath(); ctx.arc(x, gy + u * gap, 3, 0, TAU); ctx.fill();
+    }
+    ctx.drawImage(plate, C.ix, gy, C.iw, gap + 2);
+    // the separator, torn where the branch gets through
+    const tipX = C.ix + tree.X[tree.tip] / tree.gw * C.iw, torn = sc >= 2 && k > over;
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 4; ctx.setLineDash([9, 5]);
+    ctx.beginPath(); ctx.moveTo(C.x - b * 2, sepY); if (torn) { ctx.lineTo(tipX - 13, sepY); ctx.moveTo(tipX + 13, sepY); } ctx.lineTo(C.x + C.w + b * 2, sepY); ctx.stroke(); ctx.setLineDash([]);
+    label('SEPARATOR', C.ix + 8, sepY - 12, 12, '#ffd27a', 'left');
+    if (torn && sc === 2) glow(tipX, sepY, 26, '255,90,40', 0.55 + 0.35 * Math.sin(t * 9));
+    // the short: the branch that reached the top glows, with sparks
+    if (sc >= 3 && sc < 6) {
+      const sx = C.iw / tree.gw, sy = (gap + 2) / tree.gh;
+      ctx.beginPath();
+      for (let i = tree.tip, first = true; i >= 0; i = tree.P[i], first = false) { const x = C.ix + tree.X[i] * sx, y = gy + tree.Y[i] * sy; if (first) { ctx.moveTo(x, gy); ctx.lineTo(x, y); } else ctx.lineTo(x, y); }
+      ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,120,30,.55)'; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 3; ctx.stroke();
+      const step = Math.floor(t * 18);
+      glow(tipX, gy, 34 + rnd(step) * 18, '255,230,150', 0.9);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < 11; i++) { const a = rnd(step + i * 7) * TAU, r = 14 + rnd(step * 3 + i) * 42; ctx.beginPath(); ctx.moveTo(tipX, gy); ctx.lineTo(tipX + Math.cos(a) * r * 0.5 + (rnd(i + step) - 0.5) * 14, gy + Math.sin(a) * r * 0.5); ctx.lineTo(tipX + Math.cos(a) * r, gy + Math.sin(a) * r); ctx.stroke(); }
+    }
+    if (sc === 4 || sc === 5) for (let i = 0; i < 40; i++) {             // gas bubbles
+      const u = (rnd(i + 200) + t * (0.4 + 0.5 * rnd(i))) % 1;
+      ctx.strokeStyle = 'rgba(220,240,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(C.ix + rnd(i + 300) * C.iw, my - u * gap, 2 + rnd(i + 400) * 6, 0, TAU); ctx.stroke();
+    }
+    if (burnt) { ctx.fillStyle = 'rgba(12,8,6,' + burnt * 0.72 + ')'; ctx.fillRect(C.x - b * 2, C.y - b, C.w + b * 4, C.h + b * 2); }
+    ctx.restore();
+    shell(); ctx.strokeStyle = burnt > 0.5 ? '#5a4a42' : heat > 0.4 ? '#ff8a4a' : '#9aa7b6'; ctx.lineWidth = 6; ctx.stroke();
+    if (sc === 6) {                                            // a split in the burnt casing
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.beginPath();
+      [[0.3, -0.01], [0.33, 0.07], [0.29, 0.13], [0.34, 0.2]].forEach(([u, v], i) => i ? ctx.lineTo(C.x + u * C.w, C.y + v * C.h) : ctx.moveTo(C.x + u * C.w, C.y + v * C.h)); ctx.stroke();
+    }
+    ctx.restore();
+    // fire and smoke, out of the top
+    if (sc >= 5) {
+      const power = sc === 6 ? 0 : Math.min(1, into(5) * 4) * (into(5) > 0.75 ? 1 - (into(5) - 0.75) * 3 : 1);
+      for (let i = 0; i < 26; i++) {
+        const u = (rnd(i + 500) + t * 0.35) % 1, x = C.x + C.w * (0.18 + 0.64 * rnd(i + 600)) + Math.sin(t + i) * 14 * u;
+        ctx.fillStyle = 'rgba(130,130,140,' + (sc === 6 ? 0.2 : 0.34) * (1 - u) + ')'; ctx.beginPath(); ctx.arc(x, C.y - u * C.y * 1.3, 8 + u * 30, 0, TAU); ctx.fill();
+      }
+      if (power > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 24; i++) {
+          const x = C.x + C.w * (0.1 + 0.8 * (i + rnd(i)) / 24), flick = 0.55 + 0.45 * Math.sin(t * (9 + 5 * rnd(i + 3)) + i * 2), h = (40 + 110 * rnd(i + 8)) * flick * power, w = 13 + 12 * rnd(i + 2), base = C.y + 8 + 14 * rnd(i + 4);
+          for (const [f, col] of [[1, 'rgba(220,50,10,.55)'], [0.65, 'rgba(255,140,20,.6)'], [0.35, 'rgba(255,230,130,.7)']]) {
+            ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * f, base); ctx.quadraticCurveTo(x - w * f * 0.8, base - h * f * 0.5, x + Math.sin(t * 7 + i) * 8, base - h * f); ctx.quadraticCurveTo(x + w * f * 0.8, base - h * f * 0.5, x + w * f, base); ctx.fill();
+          }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    if (sc === 3) { const f = 1 - into(3) * 4; if (f > 0) { ctx.fillStyle = 'rgba(255,250,220,' + f * 0.8 + ')'; ctx.fillRect(0, 0, ww, wh); } }
+  }
+
+  return {
+    reset() {
+      wh = 560; ww = Math.round(560 * freeShape()); world.w = ww; world.h = wh;
+      kind = S.example; t = 0; S.waiting = false;
+      if (kind === 'rock') {
+        turn.yaw = turn.pitch = 0;
+        stone = makeStone(RW, RD);
+        tree = bake(Math.round(150 * RW / RD), 150, 4, 16, 5200);
+        newPlate(RW * 1.6, RD * 1.6);
+      } else {
+        const C = cell(), gap = C.ih * 0.74;
+        tree = bake(Math.round(C.iw / gap * 120), 120, 9, 0, 9000);
+        newPlate(C.iw, gap);
+      }
+    },
+    grow(dt) {
+      t += dt * S.speed / 4;
+      const end = start(SCENES[kind].length - 1);
+      if (t >= end + 0.01) { t = end + 0.01; S.done = true; }
+    },
+    draw() {
+      toScreen(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, ww, wh); ctx.clip();
+      if (kind === 'rock') drawRock(); else drawBattery();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,43,43,.35)'; ctx.lineWidth = 1 / view.k; ctx.strokeRect(0, 0, ww, wh);
+    },
+    redraw() {},
+    orbit(dx, dy) { turn.yaw += dx * 0.008; turn.pitch = clamp(turn.pitch + dy * 0.006, -1, 1); },
+    steps() { return SCENES[kind].map(s => [s[0], s[2]]); },
+    get at() { return scene(); },
+    stats() {
+      const sc = scene(), L = SCENES[kind], step = [(sc + 1) + ' / ' + L.length, 'STEP'], whole = [Math.round(Math.min(t / start(L.length - 1), 1) * 100) + '%', 'STORY'];
+      if (kind === 'rock') return [step, [Math.round((sc < 3 ? 0 : sc === 3 ? into(3) : 1) * 100) + '%', 'BRANCHES'], [sc < 2 ? 'DRY' : sc < 4 ? 'WET' : 'OPEN', 'THE CRACK'], whole];
+      return [step, [sc === 0 ? '0%' : sc === 1 ? Math.round(into(1) * 60) + '%' : sc === 2 ? Math.round(60 + into(2) * 39) + '%' : '-', 'CHARGE'], [sc < 3 ? 'NORMAL' : sc === 3 ? 'WARM' : sc === 4 ? 'HOT' : sc === 5 ? 'BURNING' : 'BURNT', 'HEAT'], whole];
+    },
+    status() {
+      const sc = scene(), s = SCENES[kind][sc];
+      return [s[0], '', s[2], kind === 'rock' ? (sc === 5 ? 'settled' : 'learning') : (sc === 0 ? 'settled' : 'learning')];
+    }
+  };
+})();
+const isStory = () => S.example === 'rock' || S.example === 'battery';
+
+// ------------------------------------------------------------------
+// Controls and readouts
+// ------------------------------------------------------------------
+function restart() {
+  S.done = false; S.waiting = false; S.playing = true;
+  mode().reset();
+  if (S.waiting) S.playing = false;
+  home(); updateStats();
+}
+function setText(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+function updateStats() {
+  mode().stats().forEach(([v, l], i) => { setText('s' + (i + 1), String(v)); setText('l' + (i + 1), l); });
+  let [word, extra, sub, state] = mode().status();
+  const at = showSteps();
+  if (at && !isStory()) { word = at.title; sub = at.text; extra = ''; state = S.done ? 'settled' : 'learning'; }
+  if (!S.playing && !S.done && !S.waiting) { extra = at ? word : ''; word = 'PAUSED'; if (!at) sub = 'Press PLAY to carry on.'; state = ''; }
+  const html = '<b>' + word + '</b>' + (extra ? '<em>' + extra + '</em>' : '') + '<span>' + sub + '</span>';
+  if ($('status').dataset.html !== html) { $('status').dataset.html = html; $('status').innerHTML = html; }
+  $('status').className = state;
+  $('btn-go').hidden = !S.waiting;
+  const label = S.waiting ? 'START' : S.done ? 'GROW AGAIN' : S.playing ? 'PAUSE' : 'PLAY';
+  setText('btn-play', label);
+  $('btn-play').classList.toggle('active', !S.playing);
+  setText('stat', { snow: 'SNOWFLAKE', crystal: 'CRYSTAL', bolt: 'LIGHTNING' }[S.mode]);
+}
+// the numbered steps of the running example, with the present one lit
+function showSteps() {
+  const box = $('exSteps');
+  if (!S.example) { box.classList.add('gone'); box.dataset.key = ''; return null; }
+  let list, now;
+  if (isStory()) { list = Story.steps(); now = Story.at; }
+  else {
+    const all = STEPS[S.example], done = S.mode === 'bolt' ? Bolt.struck : S.done;
+    const far = parseInt(mode().stats()[1][0], 10) / 100 || 0;
+    now = done ? all.length - 1 : all.reduce((k, s, i) => i < all.length - 1 && far >= s[0] ? i : k, 0);
+    const missed = done && S.mode === 'bolt' && !Bolt.hitTall;
+    list = all.map((s, i) => missed && i === all.length - 1 ? [s[3], s[4]] : [s[1], s[2]]);
+  }
+  const key = S.example + '|' + list.map(s => s[0]).join();
+  if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = list.map(s => '<li><b>' + s[0] + '</b>' + s[1] + '</li>').join(''); }
+  [...box.children].forEach((li, i) => { li.className = i === now ? 'on' : i < now ? 'past' : ''; });
+  box.classList.remove('gone');
+  return { title: list[now][0], text: list[now][1] };
+}
+function syncUI() {
+  document.body.classList.remove('m-snow', 'm-crystal', 'm-bolt'); document.body.classList.add('m-' + S.mode);
+  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === S.mode);
+  document.querySelectorAll('#samples .sample').forEach((b, i) => b.classList.toggle('on', i === S.flake));
+  for (const b of $('starts').children) b.classList.toggle('on', b.dataset.key === S.start);
+  for (const b of $('syms').children) b.classList.toggle('on', +b.dataset.key === S.sym);
+  $('symBox').classList.toggle('gone', S.start !== 'seed');
+  $('startInfo').textContent = STARTS.find(s => s[0] === S.start)[2];
+  document.body.classList.toggle('story', isStory());
+  document.body.classList.toggle('ex', !!S.example);
+  if (isStory()) for (const b of $('starts').children) b.classList.remove('on');
+  if (isStory()) $('symBox').classList.add('gone');
+  const ex = EXAMPLES.find(e => e[0] === S.example);
+  for (const b of $('examples').children) b.classList.toggle('on', b.dataset.key === S.example);
+  $('exNote').classList.toggle('gone', !ex); $('exNote').textContent = ex ? ex[2] : '';
+  $('palettes').innerHTML = '';
+  for (const [key, label] of PALETTES[S.mode]) {
+    const b = document.createElement('button'); b.className = 'chip' + (S.pal[S.mode] === key ? ' on' : ''); b.textContent = label;
+    b.addEventListener('click', () => { S.pal[S.mode] = key; syncUI(); mode().redraw(); });
+    $('palettes').appendChild(b);
+  }
+  $('speed').value = S.speed; $('speedV').textContent = S.speed;
+  $('beta').value = Math.round(S.beta * 100); $('betaV').textContent = S.beta.toFixed(2);
+  $('gamma').value = gammaSlider(S.gamma); $('gammaV').textContent = S.gamma.toFixed(S.gamma < 0.001 ? 5 : 4);
+  $('stick').value = Math.round(S.stick * 100); $('stickV').textContent = Math.round(S.stick * 100) + '%';
+  $('wind').value = S.wind; $('windV').textContent = S.wind ? (S.wind > 0 ? '← ' : '→ ') + Math.abs(S.wind) + '%' : 'CALM';
+  $('eta').value = Math.round(S.eta * 10); $('etaV').textContent = S.eta.toFixed(1);
+  $('btn-weather').classList.toggle('on', S.weather); $('btn-storm').classList.toggle('on', S.storm); $('btn-sound').classList.toggle('on', S.sound);
+  $('hint').textContent = (S.example === 'rock' ? 'DRAG TO TURN' : S.mode === 'snow' || isStory() ? 'DRAG TO MOVE' : S.mode === 'crystal' ? 'TAP TO ADD A SEED · DRAG TO MOVE' : 'TAP TO PLANT A ROD · DRAG TO MOVE') + ' · SCROLL OR PINCH TO ZOOM';
+}
+// leaving an example puts its colours and rods away
+function leaveExample() {
+  if (!S.example) return;
+  S.pal = fresh().pal; Bolt.clearRods(); S.speed = DEFAULTS.speed;
+  S.example = null;
+}
+function setExample(key) {
+  leaveExample();
+  S.example = key;
+  const crystal = (start, pal, sym) => { S.mode = 'crystal'; S.start = start; S.pal.crystal = pal; S.sym = sym || 1; S.stick = 1; S.wind = 0; };
+  if (key === 'frost') crystal('frost', 'ice');
+  else if (key === 'battery' || key === 'rock') S.mode = 'crystal';
+  else if (key === 'bacteria') crystal('seed', 'dish');
+  else if (key === 'burn') crystal('seed', 'wood');
+  else if (key === 'rod' || key === 'city') {
+    S.mode = 'bolt'; S.eta = 2; S.storm = false; S.pal.bolt = key === 'rod' ? 'violet' : 'blue';
+    Bolt.setRods(key === 'rod' ? [{ x: 0.5, h: 55 }] : [{ x: 0.17, h: 26, w: 7 }, { x: 0.36, h: 40, w: 5 }, { x: 0.55, h: 66, w: 4 }, { x: 0.73, h: 32, w: 8 }, { x: 0.9, h: 46, w: 5 }]);
+  } else if (key === 'snowfall') { S.mode = 'snow'; S.flake = -1; S.weather = true; S.beta = Math.round((0.35 + Math.random() * 0.3) * 100) / 100; S.gamma = gammaOf(Math.round(20 + Math.random() * 40)); S.pal.snow = 'ice'; }
+  S.speed = PACE[key] || DEFAULTS.speed;
+  syncUI(); restart(); layout();
+}
+function setMode(m) { if (S.mode === m && !isStory()) return; leaveExample(); S.mode = m; syncUI(); restart(); layout(); }
+function pickFlake(i) {
+  leaveExample();
+  const f = FLAKES[i]; S.flake = i; S.beta = f[1]; S.gamma = f[2];
+  syncUI(); restart();
+}
+function surprise() {
+  leaveExample();
+  S.flake = -1; S.weather = true;
+  S.beta = Math.round((0.32 + Math.random() * 0.45) * 100) / 100; S.gamma = gammaOf(Math.round(10 + Math.random() * 60));
+  syncUI(); restart();
+}
+function togglePlay() {
+  if (S.waiting) { if (!Crystal.count) { showToast('TAP THE PICTURE TO PLACE A SEED FIRST'); return; } S.waiting = false; S.playing = true; }
+  else if (S.done) restart();
+  else S.playing = !S.playing;
+  updateStats();
+}
+function resetAll() {
+  const m = S.mode;
+  Object.assign(S, fresh()); S.mode = m; S.example = null; Bolt.clearRods();
+  syncUI(); restart();
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+}
+function share() {
+  const q = new URLSearchParams({ m: S.mode, sp: S.speed, c: S.pal[S.mode] });
+  if (S.mode === 'snow') { q.set('b', Math.round(S.beta * 100)); q.set('g', gammaSlider(S.gamma)); q.set('w', S.weather ? 1 : 0); q.set('f', S.flake); }
+  else if (S.mode === 'crystal') { q.set('s', S.start); q.set('n', S.sym); q.set('st', Math.round(S.stick * 100)); q.set('wd', S.wind); }
+  else { q.set('e', Math.round(S.eta * 10)); q.set('k', S.storm ? 1 : 0); }
+  if (S.example) q.set('ex', S.example);
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+    .then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!MODES[q.get('m')]) return;
+  const num = (k, a, b, d) => { const v = parseInt(q.get(k), 10); return Number.isFinite(v) ? clamp(v, a, b) : d; };
+  S.mode = q.get('m'); S.speed = num('sp', 1, 10, 4);
+  if (PALETTES[S.mode].some(p => p[0] === q.get('c'))) S.pal[S.mode] = q.get('c');
+  if (S.mode === 'snow') { S.beta = num('b', 30, 95, 35) / 100; S.gamma = gammaOf(num('g', 0, 100, 43)); S.weather = q.get('w') === '1'; S.flake = num('f', -1, FLAKES.length - 1, -1); if (S.flake >= 0) S.gamma = FLAKES[S.flake][2]; }
+  else if (S.mode === 'crystal') { if (STARTS.some(s => s[0] === q.get('s'))) S.start = q.get('s'); S.sym = num('n', 1, 12, 6); S.stick = num('st', 2, 100, 100) / 100; S.wind = num('wd', -100, 100, 0); }
+  else { S.eta = num('e', 10, 45, 20) / 10; S.storm = q.get('k') === '1'; }
+}
+function saveImage() {
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = { snow: 'snowflake', crystal: 'crystal', bolt: 'lightning' }[S.mode] + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['THREE WAYS TO GROW', 'Snowflakes, crystals and lightning. All of them grow fastest at their tips. Pick one at the top of the panel.'],
+  ['SNOWFLAKES', 'Choose a kind, or press SURPRISE ME. Move MOISTURE and FROST RATE while it grows to change the outer parts.'],
+  ['CRYSTALS', 'Grow from one seed, from the ground, or as frost on a window. Tap to add more seeds.'],
+  ['LIGHTNING', 'Watch the bolt feel its way down. Tap the sky to plant a rod and see if it gets hit.'],
+  ['REAL LIFE', 'The example buttons show where these shapes turn up: frost, batteries, rocks, bacteria, high voltage and storms.'],
+  ['KEEP IT', 'SAVE IMAGE keeps a picture, SHARE copies a link to your settings, and HIDE HUD gives a clean screen.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+// ---------- pointer: tap, drag to move, pinch and wheel to zoom ----------
+const ptrs = new Map();
+let down = null, pinch = null;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  goal = null;
+  if (ptrs.size === 1) down = { x: e.clientX, y: e.clientY };
+  else { down = null; if (ptrs.size === 2) pinch = pinchState(); }
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY };
+  if (down && Math.hypot(p.x - down.x, p.y - down.y) < 6) return;            // still a tap
+  down = null; ptrs.set(e.pointerId, p);
+  if (ptrs.size === 1 && S.example === 'rock') { cv.classList.add('dragging'); Story.orbit(p.x - prev.x, p.y - prev.y); }
+  else if (ptrs.size === 1) { cv.classList.add('dragging'); cam.x -= (p.x - prev.x) / view.k; cam.y -= (p.y - prev.y) / view.k; }
+  else if (ptrs.size === 2) {
+    const now = pinchState(), z = clamp(cam.z * (pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1), 0.6, 14), k0 = ease.fit * cam.z, k1 = ease.fit * z;
+    cam.x += (pinch.x - ease.ox) / k0 - (now.x - ease.ox) / k1; cam.y += (pinch.y - ease.oy) / k0 - (now.y - ease.oy) / k1; cam.z = z;
+    pinch = now;
+  }
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (e.type === 'pointerup' && down && mode().tap) {
+    mode().tap(...toWorld(down.x, down.y));
+    if (S.mode === 'crystal' && !S.waiting && !S.done) S.playing = true;
+    updateStats();
+  }
+  down = null;
+  if (!ptrs.size) cv.classList.remove('dragging');
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  zoomAt(e.clientX, e.clientY, e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018));
+}, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+function buildUI() {
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  const chips = (id, list, fn) => { for (const [key, label] of list) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.key = key; b.textContent = label; b.addEventListener('click', () => fn(key)); $(id).appendChild(b); } };
+  chips('examples', EXAMPLES, k => { setExample(k); if (W <= 900) { setCtl(false); if (!isStory()) showToast(EXAMPLES.find(e => e[0] === k)[1] + ' · OPEN CONTROLS TO READ ABOUT IT'); } });
+  for (const b of $('modes').children) b.addEventListener('click', () => setMode(b.dataset.mode));
+  FLAKES.forEach((f, i) => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span');
+    b.className = 'sample'; c.width = c.height = 96; t.textContent = f[0].toUpperCase();
+    b.append(c, t); b.addEventListener('click', () => { pickFlake(i); if (W <= 900) setCtl(false); });
+    $('samples').appendChild(b);
   });
-  $('colSel').addEventListener('change', (e) => { S.color = e.target.value; restart(); });
-  $('speed').addEventListener('input', (e) => { S.speed = Number(e.target.value); $('speedV').textContent = S.speed; });
+  chips('starts', STARTS, k => { leaveExample(); S.start = k; syncUI(); restart(); if (k === 'own' && W <= 900) setCtl(false); });
+  chips('syms', [[1, 'WILD'], [2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12']], k => { S.sym = k; syncUI(); restart(); });
+  const slide = (id, fn) => $(id).addEventListener('input', e => { fn(+e.target.value); syncUI(); });
+  slide('speed', v => { S.speed = v; });
+  slide('beta', v => { S.beta = v / 100; S.flake = -1; });
+  slide('gamma', v => { S.gamma = gammaOf(v); S.flake = -1; });
+  slide('stick', v => { S.stick = v / 100; });
+  slide('wind', v => { S.wind = v; });
+  slide('eta', v => { S.eta = v / 10; });
+  click('btn-new', () => { surprise(); if (W <= 900) setCtl(false); });
+  click('btn-weather', () => { S.weather = !S.weather; syncUI(); });
+  click('btn-storm', () => { S.storm = !S.storm; if (S.storm && S.done) restart(); syncUI(); });
+  click('btn-sound', () => { S.sound = !S.sound; syncUI(); });
+  click('btn-rods', () => { leaveExample(); Bolt.clearRods(); syncUI(); restart(); });
 
-  function setPlaying(on) {
-    S.playing = on;
-    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
-  }
-  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
-  $('restartBtn').addEventListener('click', restart);
+  click('btn-play', togglePlay);
+  click('btn-go', togglePlay);
+  click('btn-restart', restart);
+  click('btn-reset', resetAll);
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  const centre = () => { const F = freeArea(); return [(F.l + F.r) / 2, (F.t + F.b) / 2]; };
+  click('btn-zin', () => zoomAt(...centre(), 1.5));
+  click('btn-zout', () => zoomAt(...centre(), 1 / 1.5));
+  click('btn-home', () => { goal = { z: 1, x: 0, y: 0 }; });
+  click('btn-save', saveImage); click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
 
-  function resetAll() {
-    const D = DEFAULTS;
-    S.sym = D.sym; $('symSel').value = D.sym;
-    S.stick = D.stick / 100; $('stick').value = D.stick; $('stickV').textContent = D.stick + '%';
-    S.color = D.color; $('colSel').value = D.color;
-    S.speed = D.speed; $('speed').value = D.speed; $('speedV').textContent = D.speed;
-    setPlaying(true);
-    setMode(D.mode);
-  }
-  $('resetBtn').addEventListener('click', resetAll);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === 't') restart();
+    else if (k === 'x') resetAll();
+    else if (k === '1') setMode('snow');
+    else if (k === '2') setMode('crystal');
+    else if (k === '3') setMode('bolt');
+    else if (k === 'n') { if (S.mode === 'snow') surprise(); }
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'r') $('btn-home').click();
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
   });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
 
-  // ------------------------------------------------------------------
-  // Size and start
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    boxS = Math.max(100, Math.min(W - 20, H - 40));
-    boxX = (W - boxS) / 2; boxY = (H - boxS) / 2 - 6;
-  }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
-
-  resize();
-  restart();
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.top = W > 900 ? '' : ($('result').offsetTop + $('result').offsetHeight + 8) + 'px'; $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout(); ease = null;
+}
+let prevT = performance.now(), statsT = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 1 / 15); prevT = now;
+  // nothing is computed once a picture is finished
+  if (S.playing && !S.done && !S.waiting && !document.hidden) mode().grow(dt);
+  Snow.growThumb();
+  updateCamera(dt);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  mode().draw();
+  if (now - statsT > 150) { updateStats(); statsT = now; }
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default, on every screen
+const wanted = (e => EXAMPLES.some(x => x[0] === e) ? e : null)(new URLSearchParams(location.hash.slice(1)).get('ex'));
+readHash();
+buildUI();
+resize();
+window.addEventListener('resize', resize);
+syncUI();
+$('status').innerHTML = '<b>GROWING</b>';
+$('l1').textContent = '·';
+restart(); layout();
+if (wanted) setExample(wanted);
+updateCamera(0, true);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
 </body>
 </html>

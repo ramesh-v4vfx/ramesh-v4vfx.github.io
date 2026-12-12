@@ -1,1059 +1,1011 @@
 <!DOCTYPE html>
+<!--
+Double Pendulum - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Double Pendulum Chaos Simulator | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Simulate a double pendulum and see chaos. Race almost identical twins, release a swarm and zoom into the chaos map.">
+
+<title>Double Pendulum Chaos Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/double-pendulum">
+<meta property="og:title" content="Double Pendulum Chaos Simulator">
+<meta property="og:description" content="Twins, swarms and a zoomable chaos map.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/double-pendulum">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/double-pendulum.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
-  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
 
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
-  }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
 
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: radial-gradient(ellipse at center, #07101a 0%, #020509 75%);
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: grab; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
 
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
-  .seg .btn { padding: 7px 2px; text-align: center; }
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
 
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  input[type="checkbox"] { accent-color: var(--cyan); }
-  select {
-    background: #02050a;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 7px;
-    font: inherit;
-    flex: 1;
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
-
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  #chart { width: 100%; height: 120px; border: 1px solid var(--line); display: block; }
-  #mapBar { height: 8px; border: 1px solid var(--line); margin: 6px 0; }
-  #mapBar i { display: block; height: 100%; width: 0; background: var(--cyan); }
-  #mapLegend { height: 10px; border: 1px solid var(--line); margin-top: 8px; }
-
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  .hidden { display: none !important; }
-
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* double pendulum pieces */
+  #cv{cursor:grab;} #cv.map{cursor:crosshair;}
+  .stats .stat b{font-size:14px;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:6px;}
+  #legend{position:fixed;right:40px;top:40px;z-index:54;text-align:right;font-size:10px;letter-spacing:1.5px;color:var(--dim);line-height:1.8;pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  #mapLegend{height:9px;margin-top:8px;border:1px solid #ffffff22;}
+  .ends{display:flex;justify-content:space-between;font-size:8.5px;color:var(--dim);margin-top:4px;letter-spacing:1px;}
+  #bar{height:4px;background:#ffffff14;margin-top:9px;} #bar i{display:block;height:100%;width:0;background:var(--red);}
+  #tip{position:fixed;z-index:56;display:none;pointer-events:none;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:10px;letter-spacing:1px;padding:6px 9px;color:var(--amber);white-space:nowrap;}
+  body.hud-hidden #legend,body.hud-hidden #tip{opacity:0;}
+  @media (max-width:900px){ #legend{display:none;} }
 </style>
 </head>
 <body>
 
-<header>
-  <span class="logo">RV·PENDULUM</span>
-  <span class="subtitle">DOUBLE PENDULUM CHAOS SIMULATOR &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">HANGING THE PENDULUM</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint"></div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+<div id="legend"></div>
+<div id="tip"></div>
 
-  <aside>
-
-    <div class="block">
-      <h3>MODE</h3>
-      <div class="seg">
-        <button class="btn on" id="modeOne">ONE</button>
-        <button class="btn" id="modeTwo">TWINS</button>
-        <button class="btn" id="modeMany">SWARM</button>
-        <button class="btn" id="modeMap">MAP</button>
-      </div>
-      <div class="info" id="modeInfo"></div>
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>MODE</h4>
+    <div class="chips">
+      <button class="chip" id="m-one" title="1">ONE</button>
+      <button class="chip" id="m-two" title="2">TWINS</button>
+      <button class="chip" id="m-many" title="3">SWARM</button>
+      <button class="chip" id="m-map" title="4">CHAOS MAP</button>
     </div>
+    <div class="note" id="modeInfo"></div>
 
-    <div class="block not-map">
-      <h3>SIMULATION</h3>
-      <div class="row">
-        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
-        <button class="btn amber" id="restartBtn">RESTART</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed</span><b id="speedV">1.0x</b></div>
-        <input type="range" id="speed" min="1" max="40" step="1" value="10">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Trail length</span><b id="trailV">1500</b></div>
-        <input type="range" id="trail" min="50" max="6000" step="50" value="1500">
-      </div>
-      <div class="row only-one"><label for="rainbowChk">Rainbow trail</label><input type="checkbox" id="rainbowChk" checked></div>
+    <div class="not-map">
+      <h4>SIMULATION</h4>
+      <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="0.1" max="4" step="0.1"><b id="speedV"></b></div>
+      <div class="rangewrap"><span>TRAIL</span><input id="trail" type="range" min="0" max="8000" step="50"><b id="trailV"></b></div>
+      <div class="rangewrap only-two"><span>GAP</span><input id="eps" type="range" min="-8" max="-1" step="0.1" title="Starting difference between the twins, in radians"><b id="epsV"></b></div>
+      <div class="rangewrap only-many"><span>NUMBER</span><input id="n" type="range" min="5" max="1000" step="5"><b id="nV"></b></div>
+      <div class="rangewrap only-many"><span>SPREAD</span><input id="spread" type="range" min="-6" max="-1" step="0.1" title="Spread of starting angles, in radians"><b id="spreadV"></b></div>
 
-      <div class="sliderline only-two">
-        <div class="lab"><span>Difference between the twins (radians)</span><b id="epsV">0.001</b></div>
-        <input type="range" id="eps" min="-8" max="-1" step="0.1" value="-3">
-      </div>
-      <div class="sliderline only-many">
-        <div class="lab"><span>Number of pendulums</span><b id="nV">80</b></div>
-        <input type="range" id="nSwarm" min="5" max="300" step="5" value="80">
-      </div>
-      <div class="sliderline only-many">
-        <div class="lab"><span>Spread of starting angles (radians)</span><b id="spreadV">0.001</b></div>
-        <input type="range" id="spread" min="-6" max="-1" step="0.1" value="-3">
-      </div>
-    </div>
+      <h4>START · OR DRAG THE WEIGHTS</h4>
+      <div class="rangewrap"><span>TOP ARM</span><input id="th1" type="range" min="-180" max="180" step="0.1"><b id="th1V"></b></div>
+      <div class="rangewrap"><span>BOTTOM</span><input id="th2" type="range" min="-180" max="180" step="0.1"><b id="th2V"></b></div>
+      <div class="chips" id="presets" style="margin-top:9px"></div>
 
-    <div class="block not-map">
-      <h3>START POSITION</h3>
-      <div class="info" style="margin-bottom:8px">Or drag the two round weights with your mouse or finger.</div>
-      <div class="sliderline">
-        <div class="lab"><span>Top arm angle</span><b id="th1V">120&deg;</b></div>
-        <input type="range" id="th1" min="-180" max="180" step="1" value="120">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Bottom arm angle</span><b id="th2V">-10&deg;</b></div>
-        <input type="range" id="th2" min="-180" max="180" step="1" value="-10">
-      </div>
-    </div>
-
-    <div class="block not-map">
-      <h3>PHYSICS</h3>
-      <div class="sliderline">
-        <div class="lab"><span>Top arm length</span><b id="L1V">1.0</b></div>
-        <input type="range" id="L1" min="0.3" max="2" step="0.05" value="1">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Bottom arm length</span><b id="L2V">1.0</b></div>
-        <input type="range" id="L2" min="0.3" max="2" step="0.05" value="1">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Top weight (mass)</span><b id="m1V">1.0</b></div>
-        <input type="range" id="m1" min="0.2" max="5" step="0.1" value="1">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Bottom weight (mass)</span><b id="m2V">1.0</b></div>
-        <input type="range" id="m2" min="0.2" max="5" step="0.1" value="1">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Gravity</span><b id="gV">9.81</b></div>
-        <input type="range" id="g" min="1" max="30" step="0.01" value="9.81">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Friction (0 = none)</span><b id="dampV">0</b></div>
-        <input type="range" id="damp" min="0" max="0.5" step="0.01" value="0">
-      </div>
-    </div>
-
-    <div class="block not-map">
-      <h3>WHAT IS HAPPENING</h3>
+      <h4>LIVE</h4>
       <div class="stats">
-        <div class="stat"><b id="stTime">0</b><span>TIME (SECONDS)</span></div>
-        <div class="stat"><b id="stFlips">0</b><span>FLIPS OVER THE TOP</span></div>
-        <div class="stat"><b id="stEnergy">-</b><span>ENERGY CHANGE</span></div>
-        <div class="stat only-two"><b id="stSep">-</b><span>DISTANCE APART</span></div>
-        <div class="stat only-two"><b id="stDiv">not yet</b><span>TWINS SPLIT AT</span></div>
+        <div class="stat"><b id="stTime">0</b><span>SECONDS</span></div>
+        <div class="stat"><b id="stFlips">0</b><span>FLIPS</span></div>
+        <div class="stat"><b id="stEnergy">-</b><span>ENERGY ERROR</span></div>
+        <div class="stat"><b id="stSpeed">0</b><span>TIP SPEED m/s</span></div>
+        <div class="stat only-two"><b id="stSep">-</b><span>APART NOW m</span></div>
+        <div class="stat only-two"><b id="stDiv">not yet</b><span>SPLIT AT</span></div>
       </div>
-      <div class="only-two">
-        <canvas id="chart" width="320" height="120"></canvas>
-        <div class="info" style="margin-top:6px">Cyan line: how far apart the two bottom weights are (log scale).</div>
-      </div>
+      <div class="only-two"><canvas class="chart" id="chDist" style="height:110px"></canvas><div class="note">Gap between the two tips, on a log scale.</div></div>
+      <div class="only-one"><h4>ANGLE AGAINST ANGLE</h4><canvas class="chart" id="chPhase" style="height:170px"></canvas><div class="note">Top arm across, bottom arm up. Calm starts draw a tidy shape; chaos scribbles.</div></div>
     </div>
 
-    <div class="block only-map">
-      <h3>CHAOS MAP</h3>
-      <div class="row">
-        <label for="mapRes">Detail</label>
-        <select id="mapRes">
-          <option value="64">Fast (64 x 64)</option>
-          <option value="128" selected>Normal (128 x 128)</option>
-          <option value="192">Fine (192 x 192)</option>
-        </select>
-      </div>
-      <div class="row">
-        <button class="btn amber" id="mapBtn">COMPUTE MAP</button>
-        <button class="btn amber" id="resetBtn2">RESET ALL</button>
-      </div>
-      <div id="mapBar"><i id="mapBarFill"></i></div>
-      <div class="info" id="mapInfo"></div>
+    <div class="only-map">
+      <h4>THE MAP</h4>
+      <div class="note">Each point is a starting position, released from rest. Colour shows how soon the bottom arm first flips.</div>
       <div id="mapLegend"></div>
-      <div class="row" style="justify-content:space-between;color:var(--dim);font-size:11px;margin-top:4px">
-        <span>flips fast</span><span>flips slowly</span><span>never (10 s)</span>
-      </div>
+      <div class="ends"><span>FLIPS FAST</span><span>SLOWLY</span><span>NEVER</span></div>
+      <div id="bar"><i id="barFill"></i></div>
+      <div class="note" id="mapInfo"></div>
+      <h4>DETAIL</h4>
+      <div class="chips" id="detail"></div>
+      <h4>WAIT UP TO</h4>
+      <div class="chips" id="limit"></div>
     </div>
 
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info">
-        A pendulum is one weight on a string. A <b>double pendulum</b> hangs a second pendulum from the end of the first.
-        That one small change makes the motion <b>chaotic</b>: it never repeats, and two pendulums that start almost
-        together end up swinging completely differently. The physics is exact and has no random numbers,
-        yet nobody can predict it far ahead.
-      </div>
-    </div>
+    <h4>PHYSICS</h4>
+    <div class="rangewrap"><span>LENGTH 1</span><input id="L1" type="range" min="0.3" max="2" step="0.05"><b id="L1V"></b></div>
+    <div class="rangewrap"><span>LENGTH 2</span><input id="L2" type="range" min="0.3" max="2" step="0.05"><b id="L2V"></b></div>
+    <div class="rangewrap"><span>MASS 1</span><input id="m1" type="range" min="0.2" max="5" step="0.1"><b id="m1V"></b></div>
+    <div class="rangewrap"><span>MASS 2</span><input id="m2" type="range" min="0.2" max="5" step="0.1"><b id="m2V"></b></div>
+    <div class="rangewrap"><span>GRAVITY</span><input id="g" type="range" min="1" max="30" step="0.01"><b id="gV"></b></div>
+    <div class="rangewrap"><span>FRICTION</span><input id="damp" type="range" min="0" max="0.5" step="0.01"><b id="dampV"></b></div>
+    <div class="chips" id="worlds" style="margin-top:9px"></div>
 
-  </aside>
-</main>
+    <div class="not-map">
+      <h4>TRAIL COLOUR</h4>
+      <div class="chips only-one" id="cols"></div>
+      <h4>SHOW</h4>
+      <div class="chips" id="shows"></div>
+    </div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+    <button class="btn not-map" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+    <button class="btn not-map" id="btn-step" title="A small step forward (S)">STEP ▶</button>
+    <button class="btn not-map" id="btn-restart" title="Back to the start position (T)">RESTART</button>
+    <button class="btn not-map" id="btn-rand" title="Random start position (N)">RANDOM</button>
+    <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Centre the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this setup">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE DOUBLE PENDULUM</h3>
+  <p><b>THE IDEA</b> Hang one pendulum from the end of another. The rules are exact, with no randomness, yet for many starting positions the motion is chaotic.</p>
+  <p><b>THE PHYSICS</b> Two point weights on light, rigid arms with a free pivot. The equations of motion are solved with 4th-order Runge-Kutta steps of 0.002 seconds.</p>
+  <p><b>LIMITS</b> In chaos, tiny rounding differences grow, so the exact path differs between computers over long runs. Energy error shows how well the run keeps its energy when friction is zero.</p>
+  <p><b>THE MAP</b> It uses larger steps of 0.01 seconds for speed, so the finest speckles are approximate. Dark areas are starts that do not flip within the waiting time.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  // ------------------------------------------------------------------
-  // Setup
-  // ------------------------------------------------------------------
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const chart = $('chart');
-  const cctx = chart.getContext('2d');
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const PI = Math.PI, TAU = 2 * PI, DT = 0.002, D2R = PI / 180;
+const wrapDeg = a => ((a + 180) % 360 + 360) % 360 - 180;
 
-  const COL = { cyan: '#00e5ff', amber: '#ffb000', magenta: '#ff3d9a', text: '#bfeaf2', dim: '#5f8794' };
-  const FONT = '12px "Courier New", ui-monospace, monospace';
-  const PI = Math.PI;
-  const TAU = 2 * PI;
-  const DT = 0.002;                    // physics time step (seconds)
-
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
-  // ------------------------------------------------------------------
-  // State
-  // ------------------------------------------------------------------
-  const DEFAULTS = {
-    th1d: 120, th2d: -10, L1: 1, L2: 1, m1: 1, m2: 1, g: 9.81, damp: 0,
-    speed: 10, trailLen: 1500, rainbow: true, epsExp: -3, n: 80, spreadExp: -3
-  };
-
-  const S = {
-    mode: 'one',
-    playing: true,
-    speedMul: 1,
-    th1d: DEFAULTS.th1d, th2d: DEFAULTS.th2d,
-    L1: 1, L2: 1, m1: 1, m2: 1, g: 9.81, damp: 0,
-    eps: 1e-3,
-    n: 80, spread: 1e-3,
-    trailLen: 1500,
-    rainbow: true,
-    t: 0,
-    flips: 0,
-    E0: 0
-  };
-
-  // physics constants copied from S so the inner loop is fast
-  let L1 = 1, L2 = 1, m1 = 1, m2 = 1, g = 9.81, damp = 0;
-  function syncParams() {
-    L1 = S.L1; L2 = S.L2; m1 = S.m1; m2 = S.m2; g = S.g; damp = S.damp;
-  }
-
-  // pendulum states: [theta1, theta2, omega1, omega2] per pendulum
-  let P = new Float64Array(4);
-  let N = 1;
-
-  // trails (position of the bottom weight, in length units)
-  let CAP = 8000;
-  let trailBuf = new Float32Array(2 * CAP);
-  let tHead = 0, tCount = 0, sinceRec = 0, recEvery = 2;
-
-  // bookkeeping for flips
-  let flipK1 = 0, flipK2 = 0;
-
-  // separation history (twins)
-  let histT = [], histD = [], splitAt = null;
-
-  let W = 0, H = 0, dpr = 1;
-
-  // ------------------------------------------------------------------
-  // The physics: equations of motion of a double pendulum
-  // ------------------------------------------------------------------
-  let A1 = 0, A2 = 0;
+// ------------------------------------------------------------------
+// Physics. makeStepper is self-contained: the chaos map workers use a copy of it.
+// state = [angle1, angle2, speed1, speed2]
+// ------------------------------------------------------------------
+function makeStepper(q) {
+  const L1 = q.L1, L2 = q.L2, m1 = q.m1, m2 = q.m2, g = q.g, damp = q.damp;
+  let A = 0, B = 0;
   function deriv(t1, t2, w1, w2) {
-    const d = t1 - t2;
-    const sd = Math.sin(d), cd = Math.cos(d);
-    const den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
-    A1 = (-g * (2 * m1 + m2) * Math.sin(t1) - m2 * g * Math.sin(t1 - 2 * t2) -
-          2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) / (L1 * den) - damp * w1;
-    A2 = (2 * sd * (w1 * w1 * L1 * (m1 + m2) + g * (m1 + m2) * Math.cos(t1) +
-          w2 * w2 * L2 * m2 * cd)) / (L2 * den) - damp * w2;
+    const d = t1 - t2, sd = Math.sin(d), cd = Math.cos(d), den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
+    A = (-g * (2 * m1 + m2) * Math.sin(t1) - m2 * g * Math.sin(t1 - 2 * t2) - 2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) / (L1 * den) - damp * w1;
+    B = (2 * sd * (w1 * w1 * L1 * (m1 + m2) + g * (m1 + m2) * Math.cos(t1) + w2 * w2 * L2 * m2 * cd)) / (L2 * den) - damp * w2;
   }
-
-  // one 4th-order Runge-Kutta step for the pendulum stored at a[o..o+3]
-  function rk4(a, o, dt) {
-    const t1 = a[o], t2 = a[o + 1], w1 = a[o + 2], w2 = a[o + 3];
-
+  return function (a, o, h) {
+    const t1 = a[o], t2 = a[o + 1], w1 = a[o + 2], w2 = a[o + 3], k = h / 2;
     deriv(t1, t2, w1, w2);
-    const k1a = w1, k1b = w2, k1c = A1, k1d = A2;
-
-    const h = 0.5 * dt;
-    deriv(t1 + h * k1a, t2 + h * k1b, w1 + h * k1c, w2 + h * k1d);
-    const k2a = w1 + h * k1c, k2b = w2 + h * k1d, k2c = A1, k2d = A2;
-
-    deriv(t1 + h * k2a, t2 + h * k2b, w1 + h * k2c, w2 + h * k2d);
-    const k3a = w1 + h * k2c, k3b = w2 + h * k2d, k3c = A1, k3d = A2;
-
-    deriv(t1 + dt * k3a, t2 + dt * k3b, w1 + dt * k3c, w2 + dt * k3d);
-    const k4a = w1 + dt * k3c, k4b = w2 + dt * k3d, k4c = A1, k4d = A2;
-
-    const s = dt / 6;
-    a[o]     = t1 + s * (k1a + 2 * k2a + 2 * k3a + k4a);
-    a[o + 1] = t2 + s * (k1b + 2 * k2b + 2 * k3b + k4b);
-    a[o + 2] = w1 + s * (k1c + 2 * k2c + 2 * k3c + k4c);
-    a[o + 3] = w2 + s * (k1d + 2 * k2d + 2 * k3d + k4d);
-  }
-
-  // total energy of pendulum p (kinetic + potential)
-  function energy(p) {
-    const t1 = P[p * 4], t2 = P[p * 4 + 1], w1 = P[p * 4 + 2], w2 = P[p * 4 + 3];
-    const T = 0.5 * m1 * L1 * L1 * w1 * w1 +
-              0.5 * m2 * (L1 * L1 * w1 * w1 + L2 * L2 * w2 * w2 + 2 * L1 * L2 * w1 * w2 * Math.cos(t1 - t2));
-    const V = -(m1 + m2) * g * L1 * Math.cos(t1) - m2 * g * L2 * Math.cos(t2);
-    return T + V;
-  }
-
-  // ------------------------------------------------------------------
-  // Starting and restarting
-  // ------------------------------------------------------------------
-  function allocate() {
-    N = S.mode === 'one' ? 1 : S.mode === 'two' ? 2 : S.n;
-    P = new Float64Array(N * 4);
-    CAP = N <= 2 ? 8000 : 160;
-    recEvery = N <= 2 ? 2 : 6;
-    trailBuf = new Float32Array(N * CAP * 2);
-  }
-
-  function restart() {
-    syncParams();
-    allocate();
-    const base1 = S.th1d * PI / 180;
-    const base2 = S.th2d * PI / 180;
-    for (let i = 0; i < N; i++) {
-      let off = 0;
-      if (S.mode === 'two') off = i === 1 ? S.eps : 0;
-      if (S.mode === 'many') off = N > 1 ? (i / (N - 1) - 0.5) * 2 * S.spread : 0;
-      P[i * 4]     = base1 + off;
-      P[i * 4 + 1] = base2;
-      P[i * 4 + 2] = 0;
-      P[i * 4 + 3] = 0;
-    }
-    S.t = 0;
-    S.flips = 0;
-    tHead = 0; tCount = 0; sinceRec = 0;
-    flipK1 = Math.floor((P[0] + PI) / TAU);
-    flipK2 = Math.floor((P[1] + PI) / TAU);
-    S.E0 = energy(0);
-    histT = []; histD = []; splitAt = null;
-    recordTips();
-    updateStats();
-  }
-
-  function recordTips() {
-    for (let p = 0; p < N; p++) {
-      const t1 = P[p * 4], t2 = P[p * 4 + 1];
-      const x = L1 * Math.sin(t1) + L2 * Math.sin(t2);
-      const y = L1 * Math.cos(t1) + L2 * Math.cos(t2);
-      const i = (p * CAP + tHead) * 2;
-      trailBuf[i] = x; trailBuf[i + 1] = y;
-    }
-    tHead = (tHead + 1) % CAP;
-    if (tCount < CAP) tCount++;
-
-    if (S.mode === 'two') {
-      const last = (tHead - 1 + CAP) % CAP;
-      const a = last * 2, b = (CAP + last) * 2;
-      const d = Math.hypot(trailBuf[a] - trailBuf[b], trailBuf[a + 1] - trailBuf[b + 1]);
-      histT.push(S.t);
-      histD.push(Math.max(d, 1e-12));
-      if (splitAt === null && d > 0.15 * (L1 + L2)) splitAt = S.t;
-      if (histT.length > 9000) { histT.splice(0, 1000); histD.splice(0, 1000); }
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Advance the simulation
-  // ------------------------------------------------------------------
-  function advance(frameDt) {
-    const steps = clamp(Math.round(S.speedMul * frameDt / DT), 1, 300);
-    for (let k = 0; k < steps; k++) {
-      for (let p = 0; p < N; p++) rk4(P, p * 4, DT);
-      S.t += DT;
-      // count the first pendulum's arms passing over the top
-      const k1 = Math.floor((P[0] + PI) / TAU), k2 = Math.floor((P[1] + PI) / TAU);
-      if (k1 !== flipK1) { S.flips += Math.abs(k1 - flipK1); flipK1 = k1; }
-      if (k2 !== flipK2) { S.flips += Math.abs(k2 - flipK2); flipK2 = k2; }
-      if (++sinceRec >= recEvery) { sinceRec = 0; recordTips(); }
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Geometry on screen
-  // ------------------------------------------------------------------
-  let px = 0, py = 0, sc = 100;
-  function prepareView() {
-    px = W / 2;
-    py = H * 0.46;
-    const reach = L1 + L2;
-    sc = Math.min(W / 2, H * 0.5) * 0.88 / reach;
-  }
-  function bobPositions(p) {
-    const t1 = P[p * 4], t2 = P[p * 4 + 1];
-    const x1 = px + L1 * Math.sin(t1) * sc, y1 = py + L1 * Math.cos(t1) * sc;
-    const x2 = x1 + L2 * Math.sin(t2) * sc, y2 = y1 + L2 * Math.cos(t2) * sc;
-    return { x1: x1, y1: y1, x2: x2, y2: y2 };
-  }
-
-  // ------------------------------------------------------------------
-  // Drawing the pendulums
-  // ------------------------------------------------------------------
-  function trailColor(p, c, chunks) {
-    if (S.mode === 'two') return p === 0 ? COL.cyan : COL.magenta;
-    if (S.mode === 'many') return 'hsl(' + Math.round(p / Math.max(1, N - 1) * 300) + ',90%,60%)';
-    if (S.rainbow) return 'hsl(' + ((S.t * 40 + c * (300 / chunks)) % 360) + ',90%,60%)';
-    return COL.cyan;
-  }
-
-  function drawTrail(p) {
-    const cap = S.mode === 'many' ? CAP : S.trailLen;
-    const visible = Math.min(tCount, cap, CAP);
-    if (visible < 2) return;
-    const start = (tHead - visible + CAP) % CAP;
-    const chunks = S.mode === 'many' ? 6 : 28;
-    const per = Math.ceil(visible / chunks);
-    ctx.lineWidth = S.mode === 'many' ? 1.3 : 2;
-    ctx.lineJoin = 'round';
-    for (let c = 0; c < chunks; c++) {
-      const a = c * per, b = Math.min(visible - 1, (c + 1) * per);
-      if (a >= b) break;
-      ctx.strokeStyle = trailColor(p, c, chunks);
-      ctx.globalAlpha = 0.05 + 0.95 * Math.pow((c + 1) / chunks, 1.5);
-      ctx.beginPath();
-      for (let i = a; i <= b; i++) {
-        const j = (p * CAP + (start + i) % CAP) * 2;
-        const x = px + trailBuf[j] * sc, y = py + trailBuf[j + 1] * sc;
-        if (i === a) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    const c1 = A, d1 = B;
+    deriv(t1 + k * w1, t2 + k * w2, w1 + k * c1, w2 + k * d1);
+    const a2 = w1 + k * c1, b2 = w2 + k * d1, c2 = A, d2 = B;
+    deriv(t1 + k * a2, t2 + k * b2, w1 + k * c2, w2 + k * d2);
+    const a3 = w1 + k * c2, b3 = w2 + k * d2, c3 = A, d3 = B;
+    deriv(t1 + h * a3, t2 + h * b3, w1 + h * c3, w2 + h * d3);
+    const a4 = w1 + h * c3, b4 = w2 + h * d3, s = h / 6;
+    a[o] = t1 + s * (w1 + 2 * a2 + 2 * a3 + a4);
+    a[o + 1] = t2 + s * (w2 + 2 * b2 + 2 * b3 + b4);
+    a[o + 2] = w1 + s * (c1 + 2 * c2 + 2 * c3 + A);
+    a[o + 3] = w2 + s * (d1 + 2 * d2 + 2 * d3 + B);
+  };
+}
+// seconds until the bottom arm first flips, or -1, for one row of the map
+function mapRow(q, job, row, step) {
+  const out = new Float32Array(job.cols), s = new Float64Array(4), steps = Math.round(job.limit / 0.01);
+  const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+  // lowest energy with the bottom arm straight up: below it, no flip is possible
+  const barrier = -(q.m1 + q.m2) * q.g * q.L1 + q.m2 * q.g * q.L2;
+  const a2 = wrap(job.top - (row + 0.5) * job.dy) * Math.PI / 180;
+  for (let c = 0; c < job.cols; c++) {
+    const a1 = wrap(job.left + (c + 0.5) * job.dx) * Math.PI / 180;
+    let t = -1;
+    if (-(q.m1 + q.m2) * q.g * q.L1 * Math.cos(a1) - q.m2 * q.g * q.L2 * Math.cos(a2) >= barrier) {
+      s[0] = a1; s[1] = a2; s[2] = 0; s[3] = 0;
+      for (let i = 1; i <= steps; i++) {
+        step(s, 0, 0.01);
+        if (s[1] > Math.PI || s[1] < -Math.PI) { t = i * 0.01; break; }
       }
-      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    out[c] = t;
   }
+  return out;
+}
 
-  function drawPendulum(p, color, alpha, bobScale) {
-    const b = bobPositions(p);
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = alpha < 0.5 ? 1 : 2.5;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(b.x1, b.y1);
-    ctx.lineTo(b.x2, b.y2);
+// ------------------------------------------------------------------
+// State
+// ------------------------------------------------------------------
+const DEFAULTS = { mode: 'one', th1: 120, th2: -10, L1: 1, L2: 1, m1: 1, m2: 1, g: 9.81, damp: 0, speed: 1, trail: 1500, eps: 1e-3, n: 80, spread: 1e-3, col: 0, arms: true, glow: true, detail: 2, limit: 10 };
+const S = Object.assign({ playing: true, t: 0, flips: 0, E0: 0 }, DEFAULTS);
+let step = makeStepper(S), P = new Float64Array(4), N = 1, CAP = 8000, every = 2, since = 0;
+let buf = new Float32Array(2), spd = new Float32Array(1), head = 0, count = 0, k1 = 0, k2 = 0;
+let histT = [], histD = [], splitAt = null, phase = [];
+
+function energy() {
+  const [t1, t2, w1, w2] = P;
+  return 0.5 * S.m1 * S.L1 * S.L1 * w1 * w1 + 0.5 * S.m2 * (S.L1 * S.L1 * w1 * w1 + S.L2 * S.L2 * w2 * w2 + 2 * S.L1 * S.L2 * w1 * w2 * Math.cos(t1 - t2))
+    - (S.m1 + S.m2) * S.g * S.L1 * Math.cos(t1) - S.m2 * S.g * S.L2 * Math.cos(t2);
+}
+function restart() {
+  step = makeStepper(S);
+  N = S.mode === 'two' ? 2 : S.mode === 'many' ? S.n : 1;
+  P = new Float64Array(N * 4);
+  CAP = N <= 2 ? 8000 : 140; every = N <= 2 ? 2 : 6;
+  buf = new Float32Array(N * CAP * 2); spd = new Float32Array(CAP);
+  for (let i = 0; i < N; i++) {
+    const off = S.mode === 'two' ? i * S.eps : S.mode === 'many' ? (i / (N - 1) - 0.5) * 2 * S.spread : 0;
+    P[i * 4] = S.th1 * D2R + off; P[i * 4 + 1] = S.th2 * D2R;
+  }
+  S.t = 0; S.flips = 0; head = count = since = 0; acc = 0;
+  k1 = Math.floor((P[0] + PI) / TAU); k2 = Math.floor((P[1] + PI) / TAU);
+  S.E0 = energy();
+  histT = []; histD = []; splitAt = null; phase = [];
+  record(); dirty = true;
+}
+const tipSpeed = () => {
+  const [t1, t2, w1, w2] = P;
+  return Math.sqrt(Math.max(0, S.L1 * S.L1 * w1 * w1 + S.L2 * S.L2 * w2 * w2 + 2 * S.L1 * S.L2 * w1 * w2 * Math.cos(t1 - t2)));
+};
+function record() {
+  for (let p = 0; p < N; p++) {
+    const t1 = P[p * 4], t2 = P[p * 4 + 1], i = (p * CAP + head) * 2;
+    buf[i] = S.L1 * Math.sin(t1) + S.L2 * Math.sin(t2);
+    buf[i + 1] = S.L1 * Math.cos(t1) + S.L2 * Math.cos(t2);
+  }
+  spd[head] = tipSpeed();
+  if (S.mode === 'two') {
+    const a = head * 2, b = (CAP + head) * 2, d = Math.hypot(buf[a] - buf[b], buf[a + 1] - buf[b + 1]);
+    histT.push(S.t); histD.push(Math.max(d, 1e-12));
+    if (splitAt === null && d > 0.15 * (S.L1 + S.L2)) splitAt = S.t;
+    if (histT.length > 9000) { histT.splice(0, 1000); histD.splice(0, 1000); }
+  }
+  if (S.mode === 'one') {
+    phase.push(wrapDeg(P[0] / D2R), wrapDeg(P[1] / D2R));
+    if (phase.length > 6000) phase.splice(0, 2);
+  }
+  head = (head + 1) % CAP;
+  if (count < CAP) count++;
+}
+function advance(steps) {
+  for (let k = 0; k < steps; k++) {
+    for (let p = 0; p < N; p++) step(P, p * 4, DT);
+    S.t += DT;
+    const a = Math.floor((P[0] + PI) / TAU), b = Math.floor((P[1] + PI) / TAU);
+    if (a !== k1) { S.flips += Math.abs(a - k1); k1 = a; }
+    if (b !== k2) { S.flips += Math.abs(b - k2); k2 = b; }
+    if (++since >= every) { since = 0; record(); }
+  }
+}
+
+// ------------------------------------------------------------------
+// Screen
+// ------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, dirty = true, hudHidden = false, acc = 0;
+const view = { zoom: 1, goalZoom: 1, x: 0, y: 0, sc: 100 };          // pivot position and pixels per metre
+
+function freeArea() {
+  if (hudHidden) return { l: 14, r: W - 14, t: 14, b: H - 14 };
+  const open = $('ctl').classList.contains('show'), wide = W > 900;
+  const l = wide && open ? 332 : 14, r = W - (wide ? 30 : 10);
+  const t = wide ? 46 : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : 46;
+  const b = $('dock').offsetTop - 6;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function viewTarget() {
+  const F = freeArea();
+  return { x: (F.l + F.r) / 2, y: (F.t + F.b) / 2, sc: Math.min(F.r - F.l, F.b - F.t) / 2 * 0.95 / (S.L1 + S.L2) };
+}
+function updateView(dt, snap) {
+  const t = viewTarget(), k = snap ? 1 : 1 - Math.exp(-10 * dt);
+  for (const [key, val] of [['x', t.x], ['y', t.y], ['sc', t.sc], ['zoom', view.goalZoom]]) {
+    if (Math.abs(val - view[key]) > 1e-3) { view[key] += (val - view[key]) * k; dirty = true; }
+  }
+}
+function bobs(p) {
+  const s = view.sc * view.zoom, t1 = P[p * 4], t2 = P[p * 4 + 1];
+  const x1 = view.x + S.L1 * Math.sin(t1) * s, y1 = view.y + S.L1 * Math.cos(t1) * s;
+  return { x1, y1, x2: x1 + S.L2 * Math.sin(t2) * s, y2: y1 + S.L2 * Math.cos(t2) * s };
+}
+
+// ------------------------------------------------------------------
+// Drawing the pendulums
+// ------------------------------------------------------------------
+const COLOURS = ['RAINBOW', 'BY SPEED', 'CYAN', 'RED AND WHITE'];
+const manyColour = p => 'hsl(' + Math.round(p / Math.max(1, N - 1) * 300) + ',90%,60%)';
+
+function drawTrail(p) {
+  const want = S.mode === 'many' ? Math.min(CAP, Math.round(S.trail / 10)) : S.trail;
+  const n = Math.min(count, want, CAP);
+  if (n < 2) return;
+  const first = (head - n + CAP) % CAP, s = view.sc * view.zoom;
+  const chunks = S.mode !== 'many' ? 32 : N > 300 ? 2 : 6, per = Math.ceil(n / chunks);
+  const at = i => { const j = (p * CAP + (first + i) % CAP) * 2; return [view.x + buf[j] * s, view.y + buf[j + 1] * s]; };
+  ctx.lineWidth = S.mode === 'many' ? 1.2 : 2; ctx.lineJoin = 'round';
+  for (let c = 0; c < chunks; c++) {
+    const a = c * per, b = Math.min(n - 1, (c + 1) * per);
+    if (a >= b) break;
+    let colour;
+    if (S.mode === 'two') colour = p ? '#ff3d9a' : '#00e5ff';
+    else if (S.mode === 'many') colour = manyColour(p);
+    else if (S.col === 0) colour = 'hsl(' + ((S.t * 40 + c * (300 / chunks)) % 360) + ',90%,60%)';
+    else if (S.col === 1) colour = 'hsl(' + Math.round(230 - clamp(spd[(first + (a + b >> 1)) % CAP] / (2.6 * Math.sqrt(S.g * (S.L1 + S.L2))), 0, 1) * 230) + ',95%,60%)';
+    else colour = S.col === 2 ? '#4fd8ff' : c > chunks * 0.7 ? '#ff2b2b' : '#e8edf2';
+    ctx.strokeStyle = colour;
+    ctx.globalAlpha = 0.04 + 0.96 * Math.pow((c + 1) / chunks, 1.5);
+    ctx.beginPath(); ctx.moveTo(...at(a));
+    for (let i = a + 1; i <= b; i++) ctx.lineTo(...at(i));
     ctx.stroke();
-    ctx.fillStyle = color;
-    const r1 = 5 + 5 * Math.sqrt(m1) * bobScale, r2 = 5 + 5 * Math.sqrt(m2) * bobScale;
-    ctx.beginPath(); ctx.arc(b.x1, b.y1, r1, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(b.x2, b.y2, r2, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 1;
   }
-
-  function drawPendulums() {
-    ctx.globalCompositeOperation = 'lighter';
-    for (let p = 0; p < N; p++) drawTrail(p);
-    ctx.globalCompositeOperation = 'source-over';
-
-    if (S.mode === 'one') {
-      drawPendulum(0, '#e8fbff', 1, 1);
-    } else if (S.mode === 'two') {
-      drawPendulum(0, COL.cyan, 0.95, 1);
-      drawPendulum(1, COL.magenta, 0.95, 1);
-    } else {
-      for (let p = 0; p < N; p++) {
-        const col = 'hsl(' + Math.round(p / Math.max(1, N - 1) * 300) + ',90%,60%)';
-        drawPendulum(p, col, N > 60 ? 0.13 : 0.2, 0.25);
-      }
-    }
-    // pivot
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(px, py, 4, 0, TAU); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function drawArms(p, colour, alpha, size) {
+  const b = bobs(p), z = Math.sqrt(view.zoom);
+  ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.fillStyle = colour; ctx.lineWidth = alpha < 0.5 ? 1 : 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(view.x, view.y); ctx.lineTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+  for (const [x, y, m] of [[b.x1, b.y1, S.m1], [b.x2, b.y2, S.m2]]) { ctx.beginPath(); ctx.arc(x, y, (4 + 7 * Math.sqrt(m) * size) * z * clamp(view.sc / 170, 0.55, 1), 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function drawPendulums() {
+  if (S.glow) ctx.globalCompositeOperation = 'lighter';
+  for (let p = 0; p < N; p++) drawTrail(p);
+  ctx.globalCompositeOperation = 'source-over';
+  if (S.arms) {
+    if (S.mode === 'one') drawArms(0, '#eef4f8', 1, 1);
+    else if (S.mode === 'two') { drawArms(0, '#00e5ff', 0.95, 1); drawArms(1, '#ff3d9a', 0.95, 1); }
+    else for (let p = 0; p < N; p++) drawArms(p, manyColour(p), N > 200 ? 0.08 : N > 60 ? 0.14 : 0.24, 0.3);
   }
+  ctx.fillStyle = '#ff2b2b'; ctx.beginPath(); ctx.arc(view.x, view.y, 5, 0, TAU); ctx.fill();
+}
 
-  // ------------------------------------------------------------------
-  // Chaos map (colour = how long until the bottom arm flips over the top)
-  // ------------------------------------------------------------------
-  const MAP = {
-    res: 128, T: 10, dt: 0.01,
-    flip: null, row: 0, running: false, done: false,
-    canvas: document.createElement('canvas'), img: null, img32: null,
-    sig: '', hover: null
+// ------------------------------------------------------------------
+// Chaos map: zoomable, computed coarse first and then sharp
+// ------------------------------------------------------------------
+const map = { a1: 180, a2: 0, dpp: 0, rect: null, shown: null, job: 0, workers: [], done: 0, total: 0, timer: 0, stale: true };
+
+function mapRect() {
+  const F = freeArea();
+  return { x: F.l + 44, y: F.t + (hudHidden ? 0 : 6), w: Math.max(60, F.r - F.l - 50), h: Math.max(60, F.b - F.t - (hudHidden ? 0 : 32)) };
+}
+function mapColour(t) {
+  if (t < 0) return 0xff24180a;                       // never flipped
+  const u = clamp(Math.log(Math.max(t, 0.3) / 0.3) / Math.log(S.limit / 0.3), 0, 1);
+  const h = 330 - u * 140, s = 0.95, l = (62 - u * 14) / 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return (0xff000000 | (f(4) << 16) | (f(8) << 8) | f(0)) >>> 0;
+}
+function stopMap() { map.job++; for (const w of map.workers) w.terminate(); map.workers = []; }
+function mapSoon(delay) { stopMap(); map.stale = true; dirty = true; clearTimeout(map.timer); map.timer = setTimeout(startMap, delay || 0); }
+
+function startMap() {
+  if (S.mode !== 'map') return;
+  stopMap();
+  map.stale = false;
+  const id = map.job, R = mapRect();
+  if (!map.dpp) map.dpp = 360 / Math.min(R.w, R.h);
+  const q = { L1: S.L1, L2: S.L2, m1: S.m1, m2: S.m2, g: S.g, damp: S.damp };
+  const passes = [10, S.detail].map(cell => {
+    const cols = Math.ceil(R.w / cell), rows = Math.ceil(R.h / cell), dx = map.dpp * R.w / cols, dy = map.dpp * R.h / rows;
+    const job = { cols, rows, dx, dy, left: map.a1 - map.dpp * R.w / 2, top: map.a2 + map.dpp * R.h / 2, limit: S.limit };
+    const canvas = document.createElement('canvas');
+    canvas.width = cols; canvas.height = rows;
+    return { job, canvas, g: canvas.getContext('2d'), times: new Float32Array(cols * rows).fill(-2), got: 0 };
+  });
+  map.done = 0; map.total = passes[0].job.rows + passes[1].job.rows;
+  // keep the old picture underneath until the new one covers it
+  map.coarse = passes[0]; map.fine = passes[1];
+  let pass = 0;
+  const receive = (row, times) => {
+    const P_ = passes[pass], cols = P_.job.cols;
+    P_.times.set(times, row * cols);
+    const img = P_.g.createImageData(cols, 1), px = new Uint32Array(img.data.buffer);
+    for (let c = 0; c < cols; c++) px[c] = mapColour(times[c]);
+    P_.g.putImageData(img, 0, row);
+    P_.got++; map.done++; dirty = true;
+    if (pass === 0 && P_.got === P_.job.rows) { map.shown = { a1: map.a1, a2: map.a2, dpp: map.dpp, w: R.w, h: R.h, coarse: passes[0], fine: passes[1] }; pass = 1; run(); }
   };
-  const MAPSTATE = new Float64Array(4);
-
-  function mapPalette(t) {
-    if (t < 0) return (255 << 24) | (36 << 16) | (24 << 8) | 10;           // never flipped: dark
-    const u = clamp(Math.log(Math.max(t, 0.3) / 0.3) / Math.log(MAP.T / 0.3), 0, 1);
-    const hue = 330 - u * 140;                                              // magenta -> cyan
-    const light = 62 - u * 14;
-    const rgb = hslToRgb(hue, 95, light);
-    return (255 << 24) | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0];
-  }
-  function hslToRgb(h, s, l) {
-    s /= 100; l /= 100;
-    const k = (n) => (n + h / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
-  }
-
-  function paramSig() { return [S.L1, S.L2, S.m1, S.m2, S.g, S.damp].join('|'); }
-
-  function startMap() {
-    syncParams();
-    MAP.res = Number($('mapRes').value);
-    const n = MAP.res;
-    MAP.flip = new Float32Array(n * n).fill(-1);
-    MAP.canvas.width = n; MAP.canvas.height = n;
-    const mctx = MAP.canvas.getContext('2d');
-    MAP.img = mctx.createImageData(n, n);
-    MAP.img32 = new Uint32Array(MAP.img.data.buffer);
-    MAP.img32.fill((255 << 24) | (20 << 16) | (12 << 8) | 6);
-    MAP.row = 0; MAP.running = true; MAP.done = false;
-    MAP.sig = paramSig();
-    mctx.putImageData(MAP.img, 0, 0);
-  }
-
-  function mapWork(budgetMs) {
-    if (!MAP.running) return;
-    const n = MAP.res, steps = Math.round(MAP.T / MAP.dt);
-    const t0 = performance.now();
-    while (MAP.row < n && performance.now() - t0 < budgetMs) {
-      const r = MAP.row;
-      const th2 = PI - (r + 0.5) / n * TAU;                 // top of the map is +180 degrees
-      for (let c = 0; c < n; c++) {
-        MAPSTATE[0] = -PI + (c + 0.5) / n * TAU;
-        MAPSTATE[1] = th2; MAPSTATE[2] = 0; MAPSTATE[3] = 0;
-        let flipT = -1;
-        for (let s = 1; s <= steps; s++) {
-          rk4(MAPSTATE, 0, MAP.dt);
-          if (MAPSTATE[1] > PI || MAPSTATE[1] < -PI) { flipT = s * MAP.dt; break; }
-        }
-        MAP.flip[r * n + c] = flipT;
-        MAP.img32[r * n + c] = mapPalette(flipT);
-      }
-      MAP.row++;
-    }
-    MAP.canvas.getContext('2d').putImageData(MAP.img, 0, 0);
-    if (MAP.row >= n) { MAP.running = false; MAP.done = true; }
-    $('mapBarFill').style.width = (MAP.row / n * 100) + '%';
-  }
-
-  function mapRect() {
-    const size = Math.max(100, Math.min(W - 110, H - 110));
-    return { x: (W - size) / 2 + 20, y: (H - size) / 2 - 6, size: size };
-  }
-
-  function drawMap() {
-    const m = mapRect();
-    ctx.fillStyle = COL.cyan;
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.fillText('CHAOS MAP: every pixel is a different starting position', 18, 26);
-    ctx.font = FONT;
-
-    if (MAP.flip) {
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(MAP.canvas, m.x, m.y, m.size, m.size);
-    } else {
-      ctx.fillStyle = 'rgba(0,229,255,0.06)';
-      ctx.fillRect(m.x, m.y, m.size, m.size);
-      ctx.fillStyle = COL.dim;
-      ctx.textAlign = 'center';
-      ctx.fillText('Press COMPUTE MAP', m.x + m.size / 2, m.y + m.size / 2);
-    }
-    ctx.strokeStyle = 'rgba(0,229,255,0.5)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(m.x, m.y, m.size, m.size);
-
-    // axes
-    ctx.fillStyle = COL.dim;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    [-180, -90, 0, 90, 180].forEach((a) => {
-      ctx.fillText(a + '°', m.x + (a + 180) / 360 * m.size, m.y + m.size + 6);
-    });
-    ctx.fillText('top arm starting angle', m.x + m.size / 2, m.y + m.size + 22);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    [-180, -90, 0, 90, 180].forEach((a) => {
-      ctx.fillText(a + '°', m.x - 6, m.y + (180 - a) / 360 * m.size);
-    });
-    ctx.save();
-    ctx.translate(m.x - 52, m.y + m.size / 2);
-    ctx.rotate(-PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText('bottom arm starting angle', 0, 0);
-    ctx.restore();
-
-    // your current starting position
-    const cx = m.x + (S.th1d + 180) / 360 * m.size, cy = m.y + (180 - S.th2d) / 360 * m.size;
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, cy, 6, 0, TAU); ctx.stroke();
-
-    // hover read-out
-    if (MAP.hover) {
-      const h = MAP.hover;
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-      ctx.setLineDash([3, 4]);
-      ctx.beginPath(); ctx.moveTo(h.x, m.y); ctx.lineTo(h.x, m.y + m.size);
-      ctx.moveTo(m.x, h.y); ctx.lineTo(m.x + m.size, h.y); ctx.stroke();
-      ctx.setLineDash([]);
-      let msg = 'top ' + h.a1 + '°, bottom ' + h.a2 + '°';
-      if (MAP.flip && MAP.done) {
-        const n = MAP.res;
-        const ci = clamp(Math.floor((h.a1 + 180) / 360 * n), 0, n - 1);
-        const ri = clamp(Math.floor((180 - h.a2) / 360 * n), 0, n - 1);
-        const t = MAP.flip[ri * n + ci];
-        msg += t < 0 ? '  |  never flips in 10 s' : '  |  flips after ' + t.toFixed(2) + ' s';
-      }
-      ctx.font = 'bold 12px "Courier New", monospace';
-      const w = ctx.measureText(msg).width + 16;
-      ctx.fillStyle = 'rgba(2,5,9,0.88)';
-      ctx.fillRect(18, 38, w, 22);
-      ctx.fillStyle = COL.amber;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(msg, 26, 49);
-      ctx.font = FONT;
-    }
-    ctx.textBaseline = 'alphabetic';
-  }
-
-  // ------------------------------------------------------------------
-  // Main draw
-  // ------------------------------------------------------------------
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.font = FONT;
-    if (S.mode === 'map') { drawMap(); return; }
-    prepareView();
-    drawPendulums();
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = 'bold 13px "Courier New", monospace';
-    if (S.mode === 'one') {
-      ctx.fillStyle = COL.cyan; ctx.fillText('ONE DOUBLE PENDULUM', 18, 26);
-    } else if (S.mode === 'two') {
-      ctx.fillStyle = COL.cyan; ctx.fillText('● TWIN A', 18, 26);
-      ctx.fillStyle = COL.magenta; ctx.fillText('● TWIN B', 120, 26);
-      ctx.font = FONT; ctx.fillStyle = COL.dim;
-      ctx.fillText('B starts ' + fmtNum(S.eps) + ' radians away from A', 18, 46);
-    } else {
-      ctx.fillStyle = COL.cyan; ctx.fillText(N + ' PENDULUMS, STARTING ALMOST THE SAME', 18, 26);
-    }
-    ctx.font = FONT;
-  }
-
-  function fmtNum(v) {
-    if (v >= 0.001) return String(+v.toPrecision(2));
-    return v.toExponential(0).replace('e-', 'e-');
-  }
-
-  // ------------------------------------------------------------------
-  // Chart for the twins
-  // ------------------------------------------------------------------
-  function drawChart() {
-    const w = chart.clientWidth || 320, h = 120;
-    const r = Math.min(window.devicePixelRatio || 1, 2);
-    if (chart.width !== Math.round(w * r)) { chart.width = Math.round(w * r); chart.height = Math.round(h * r); }
-    cctx.setTransform(r, 0, 0, r, 0, 0);
-    cctx.clearRect(0, 0, w, h);
-    cctx.font = '10px "Courier New", monospace';
-    const padL = 34, padR = 8, padT = 8, padB = 18;
-    const pw = w - padL - padR, ph = h - padT - padB;
-    const yMin = Math.floor(Math.log10(S.eps)) - 0.5;
-    const yMax = Math.log10(2 * (L1 + L2));
-    const tMax = Math.max(5, S.t * 1.05);
-    const X = (t) => padL + t / tMax * pw;
-    const Y = (lg) => padT + ph - (clamp(lg, yMin, yMax) - yMin) / (yMax - yMin) * ph;
-
-    cctx.strokeStyle = 'rgba(0,229,255,0.12)';
-    cctx.fillStyle = COL.dim;
-    cctx.textAlign = 'right';
-    cctx.textBaseline = 'middle';
-    for (let e = Math.ceil(yMin); e <= yMax; e += (yMax - yMin > 9 ? 2 : 1)) {
-      cctx.beginPath(); cctx.moveTo(padL, Y(e)); cctx.lineTo(padL + pw, Y(e)); cctx.stroke();
-      cctx.fillText('1e' + e, padL - 4, Y(e));
-    }
-    cctx.textAlign = 'center';
-    cctx.textBaseline = 'top';
-    const step = tMax > 60 ? 20 : tMax > 25 ? 10 : 5;
-    for (let t = 0; t <= tMax; t += step) cctx.fillText(String(t), X(t), padT + ph + 4);
-
-    cctx.strokeStyle = COL.cyan;
-    cctx.lineWidth = 1.5;
-    cctx.beginPath();
-    for (let i = 0; i < histT.length; i++) {
-      const x = X(histT[i]), y = Y(Math.log10(histD[i]));
-      if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
-    }
-    cctx.stroke();
-    cctx.lineWidth = 1;
-  }
-
-  // ------------------------------------------------------------------
-  // Stats
-  // ------------------------------------------------------------------
-  function updateStats() {
-    $('stTime').textContent = S.t.toFixed(1);
-    $('stFlips').textContent = S.flips;
-    if (S.damp > 0) {
-      $('stEnergy').textContent = 'friction';
-    } else {
-      const e = energy(0);
-      const drift = Math.abs(e - S.E0) / Math.max(1e-9, Math.abs(S.E0));
-      $('stEnergy').textContent = drift < 1e-12 ? '0' : drift.toExponential(1);
-    }
-    if (S.mode === 'two') {
-      const d = histD.length ? histD[histD.length - 1] : S.eps;
-      $('stSep').textContent = d < 0.001 ? d.toExponential(1) : d.toFixed(2);
-      $('stDiv').textContent = splitAt === null ? 'not yet' : 't = ' + splitAt.toFixed(1) + ' s';
-      drawChart();
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Main loop
-  // ------------------------------------------------------------------
-  let lastT = 0, lastStats = 0, dragging = 0;
-  function frame(t) {
-    const dt = clamp((t - lastT) / 1000, 0, 1 / 30);
-    lastT = t;
-    if (S.mode === 'map') {
-      mapWork(10);
-      updateMapInfo();
-    } else if (S.playing && !dragging) {
-      advance(dt);
-    }
-    draw();
-    if (t - lastStats > 100) { if (S.mode !== 'map') updateStats(); lastStats = t; }
-    requestAnimationFrame(frame);
-  }
-
-  function updateMapInfo() {
-    let msg;
-    if (!MAP.flip) msg = 'Each pixel starts a pendulum from rest at that angle pair, and is coloured by how soon the bottom arm flips over the top. Dark means it never flips.';
-    else if (MAP.running) msg = 'Computing ' + Math.round(MAP.row / MAP.res * 100) + '% ...';
-    else if (MAP.sig !== paramSig()) msg = 'The physics settings changed after this map was made. Press COMPUTE MAP again.';
-    else msg = 'Click anywhere on the map to start a pendulum from that position.';
-    if ($('mapInfo').textContent !== msg) $('mapInfo').textContent = msg;
-  }
-
-  // ------------------------------------------------------------------
-  // Pointer: drag the weights, click the map
-  // ------------------------------------------------------------------
-  function localPos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-
-  function setAnglesFromDrag(which, pos) {
-    if (which === 1) {
-      S.th1d = Math.round(Math.atan2(pos.x - px, pos.y - py) * 180 / PI);
-    } else {
-      const b = bobPositions(0);
-      S.th2d = Math.round(Math.atan2(pos.x - b.x1, pos.y - b.y1) * 180 / PI);
-    }
-    $('th1').value = S.th1d; $('th2').value = S.th2d;
-    $('th1V').innerHTML = S.th1d + '&deg;'; $('th2V').innerHTML = S.th2d + '&deg;';
-    restart();
-  }
-
-  cv.addEventListener('pointerdown', (e) => {
-    const pos = localPos(e);
-    if (S.mode === 'map') { mapClick(pos); return; }
-    prepareView();
-    const b = bobPositions(0);
-    const d1 = Math.hypot(pos.x - b.x1, pos.y - b.y1);
-    const d2 = Math.hypot(pos.x - b.x2, pos.y - b.y2);
-    if (d2 < 30 && d2 <= d1) dragging = 2;
-    else if (d1 < 30) dragging = 1;
-    if (dragging) {
-      cv.setPointerCapture(e.pointerId);
-      setAnglesFromDrag(dragging, pos);
-    }
-  });
-  cv.addEventListener('pointermove', (e) => {
-    const pos = localPos(e);
-    if (S.mode === 'map') { mapHover(pos); return; }
-    if (dragging) setAnglesFromDrag(dragging, pos);
-  });
-  function pointerEnd() { dragging = 0; }
-  cv.addEventListener('pointerup', pointerEnd);
-  cv.addEventListener('pointercancel', pointerEnd);
-  cv.addEventListener('pointerleave', () => { MAP.hover = null; });
-
-  function mapHover(pos) {
-    const m = mapRect();
-    if (pos.x < m.x || pos.y < m.y || pos.x > m.x + m.size || pos.y > m.y + m.size) { MAP.hover = null; return; }
-    MAP.hover = {
-      x: pos.x, y: pos.y,
-      a1: Math.round((pos.x - m.x) / m.size * 360 - 180),
-      a2: Math.round(180 - (pos.y - m.y) / m.size * 360)
+  function run() {
+    const job = passes[pass].job, rowsTotal = job.rows;
+    if (map.workers.length) { map.workers.forEach((w, i) => w.postMessage({ q, job, first: i, gap: map.workers.length })); return; }
+    // no workers: compute a few rows at a time on the page itself
+    let row = 0;
+    const stepFn = makeStepper(q), at = pass;
+    const slice = () => {
+      if (id !== map.job || at !== pass) return;
+      const t0 = performance.now();
+      while (row < rowsTotal && performance.now() - t0 < 14) { receive(row, mapRow(q, job, row, stepFn)); row++; if (at !== pass) return; }
+      if (row < rowsTotal) setTimeout(slice, 0);
     };
+    slice();
   }
-  function mapClick(pos) {
-    mapHover(pos);
-    if (!MAP.hover) return;
-    S.th1d = clamp(MAP.hover.a1, -180, 180);
-    S.th2d = clamp(MAP.hover.a2, -180, 180);
-    $('th1').value = S.th1d; $('th2').value = S.th2d;
-    $('th1V').innerHTML = S.th1d + '&deg;'; $('th2V').innerHTML = S.th2d + '&deg;';
-    setMode('one');
-  }
-
-  // ------------------------------------------------------------------
-  // UI wiring
-  // ------------------------------------------------------------------
-  function setPlaying(on) {
-    S.playing = on;
-    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
-  }
-  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
-  $('restartBtn').addEventListener('click', restart);
-
-  $('speed').addEventListener('input', (e) => {
-    S.speedMul = Number(e.target.value) / 10;
-    $('speedV').textContent = S.speedMul.toFixed(1) + 'x';
-  });
-  $('trail').addEventListener('input', (e) => {
-    S.trailLen = Number(e.target.value);
-    $('trailV').textContent = S.trailLen;
-  });
-  $('rainbowChk').addEventListener('change', (e) => { S.rainbow = e.target.checked; });
-
-  $('eps').addEventListener('input', (e) => {
-    S.eps = Math.pow(10, Number(e.target.value));
-    $('epsV').textContent = fmtNum(S.eps);
-  });
-  $('eps').addEventListener('change', restart);
-  $('nSwarm').addEventListener('input', (e) => { S.n = Number(e.target.value); $('nV').textContent = S.n; });
-  $('nSwarm').addEventListener('change', restart);
-  $('spread').addEventListener('input', (e) => {
-    S.spread = Math.pow(10, Number(e.target.value));
-    $('spreadV').textContent = fmtNum(S.spread);
-  });
-  $('spread').addEventListener('change', restart);
-
-  $('th1').addEventListener('input', (e) => { S.th1d = Number(e.target.value); $('th1V').innerHTML = S.th1d + '&deg;'; restart(); });
-  $('th2').addEventListener('input', (e) => { S.th2d = Number(e.target.value); $('th2V').innerHTML = S.th2d + '&deg;'; restart(); });
-
-  function physSlider(id, key, labelId, digits, restartToo) {
-    $(id).addEventListener('input', (e) => {
-      S[key] = Number(e.target.value);
-      $(labelId).textContent = S[key].toFixed(digits).replace(/\.?0+$/, '') || '0';
-      syncParams();
-      if (restartToo) restart(); else S.E0 = energy(0);
-    });
-  }
-  physSlider('L1', 'L1', 'L1V', 2, true);
-  physSlider('L2', 'L2', 'L2V', 2, true);
-  physSlider('m1', 'm1', 'm1V', 1, false);
-  physSlider('m2', 'm2', 'm2V', 1, false);
-  physSlider('g', 'g', 'gV', 2, false);
-  physSlider('damp', 'damp', 'dampV', 2, false);
-
-  const MODE_INFO = {
-    one: 'One double pendulum. Its bottom weight draws a trail. Drag either weight to choose where it starts.',
-    two: 'Two pendulums start <b>almost</b> in the same place. At first they swing together, then they split apart and never agree again.',
-    many: 'Many pendulums start in almost the same place. Watch the group stay together, then burst apart like a flower.',
-    map: 'Every pixel is a different starting position. The colour shows how long the pendulum takes to flip over. Smooth areas are calm, speckled areas are chaos.'
-  };
-  const HINTS = {
-    one: 'Drag the round weights to set the start. Press Space to pause.',
-    two: 'Drag the round weights to set the start. The twins always start slightly apart.',
-    many: 'Drag the round weights to set the start for the whole group.',
-    map: 'Move over the map to read the angles. Click to launch a pendulum from that spot.'
-  };
-
-  function setMode(m) {
-    S.mode = m;
-    $('modeOne').classList.toggle('on', m === 'one');
-    $('modeTwo').classList.toggle('on', m === 'two');
-    $('modeMany').classList.toggle('on', m === 'many');
-    $('modeMap').classList.toggle('on', m === 'map');
-    document.querySelectorAll('.only-one').forEach((el) => el.classList.toggle('hidden', m !== 'one'));
-    document.querySelectorAll('.only-two').forEach((el) => el.classList.toggle('hidden', m !== 'two'));
-    document.querySelectorAll('.only-many').forEach((el) => el.classList.toggle('hidden', m !== 'many'));
-    document.querySelectorAll('.only-map').forEach((el) => el.classList.toggle('hidden', m !== 'map'));
-    document.querySelectorAll('.not-map').forEach((el) => el.classList.toggle('hidden', m === 'map'));
-    $('modeInfo').innerHTML = MODE_INFO[m];
-    $('hint').textContent = HINTS[m];
-    cv.style.cursor = m === 'map' ? 'crosshair' : 'grab';
-    if (m !== 'map') restart();
-    else if (!MAP.flip) startMap();
-  }
-  $('modeOne').addEventListener('click', () => setMode('one'));
-  $('modeTwo').addEventListener('click', () => setMode('two'));
-  $('modeMany').addEventListener('click', () => setMode('many'));
-  $('modeMap').addEventListener('click', () => setMode('map'));
-  $('mapBtn').addEventListener('click', startMap);
-
-  // RESET ALL: every slider and the mode go back to how the page first opened
-  function resetAll() {
-    const D = DEFAULTS;
-    S.th1d = D.th1d; S.th2d = D.th2d;
-    S.L1 = D.L1; S.L2 = D.L2; S.m1 = D.m1; S.m2 = D.m2; S.g = D.g; S.damp = D.damp;
-    S.speedMul = 1; S.trailLen = D.trailLen; S.rainbow = D.rainbow;
-    S.eps = Math.pow(10, D.epsExp); S.n = D.n; S.spread = Math.pow(10, D.spreadExp);
-
-    $('th1').value = D.th1d; $('th1V').innerHTML = D.th1d + '&deg;';
-    $('th2').value = D.th2d; $('th2V').innerHTML = D.th2d + '&deg;';
-    [['L1', D.L1, '1.0'], ['L2', D.L2, '1.0'], ['m1', D.m1, '1.0'], ['m2', D.m2, '1.0'], ['g', D.g, '9.81'], ['damp', D.damp, '0']]
-      .forEach((a) => { $(a[0]).value = a[1]; $(a[0] + 'V').textContent = a[2]; });
-    $('speed').value = D.speed; $('speedV').textContent = '1.0x';
-    $('trail').value = D.trailLen; $('trailV').textContent = D.trailLen;
-    $('rainbowChk').checked = true;
-    $('eps').value = D.epsExp; $('epsV').textContent = '0.001';
-    $('nSwarm').value = D.n; $('nV').textContent = D.n;
-    $('spread').value = D.spreadExp; $('spreadV').textContent = '0.001';
-    setPlaying(true);
-    setMode('one');
-  }
-  $('resetBtn').addEventListener('click', resetAll);
-  $('resetBtn2').addEventListener('click', resetAll);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && S.mode !== 'map') { e.preventDefault(); setPlaying(!S.playing); }
-  });
-
-  // legend bar for the map, built from the same palette
-  (function buildLegend() {
-    const stops = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = 0.3 * Math.pow(MAP.T / 0.3, i / 8);
-      const v = mapPalette(t);
-      stops.push('rgb(' + (v & 255) + ',' + ((v >> 8) & 255) + ',' + ((v >> 16) & 255) + ') ' + Math.round(i / 8 * 85) + '%');
+  try {
+    const src = makeStepper.toString() + '\n' + mapRow.toString() + '\nonmessage=e=>{const d=e.data,s=makeStepper(d.q);for(let r=d.first;r<d.job.rows;r+=d.gap){const t=mapRow(d.q,d.job,r,s);postMessage({r,t},[t.buffer]);}};';
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const k = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 8);
+    for (let i = 0; i < k; i++) {
+      const w = new Worker(url);
+      w.onmessage = e => { if (id === map.job) receive(e.data.r, e.data.t); };
+      w.onerror = () => { if (id !== map.job) return; stopMap(); map.noWorkers = true; startMap(); };
+      if (map.noWorkers) { w.terminate(); break; }
+      map.workers.push(w);
     }
-    const dark = mapPalette(-1);
-    stops.push('rgb(' + (dark & 255) + ',' + ((dark >> 8) & 255) + ',' + ((dark >> 16) & 255) + ') 90%');
-    $('mapLegend').style.background = 'linear-gradient(90deg, ' + stops.join(', ') + ')';
-  })();
+  } catch (e) { map.workers = []; }
+  run();
+}
+const toScreen = (R, a1, a2) => [R.x + R.w / 2 + (a1 - map.a1) / map.dpp, R.y + R.h / 2 - (a2 - map.a2) / map.dpp];
+const toAngles = (R, x, y) => [map.a1 + (x - R.x - R.w / 2) * map.dpp, map.a2 - (y - R.y - R.h / 2) * map.dpp];
 
-  // ------------------------------------------------------------------
-  // Resize and start
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width;
-    H = r.height;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
+function drawMap() {
+  const R = map.rect = mapRect();
+  ctx.fillStyle = '#060c14'; ctx.fillRect(R.x, R.y, R.w, R.h);
+  ctx.save(); ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  const paint = (v, canvas, job) => {
+    const [x, y] = toScreen(R, job.left, job.top);
+    ctx.drawImage(canvas, x, y, job.cols * job.dx / map.dpp, job.rows * job.dy / map.dpp);
+  };
+  const old = map.shown;
+  if (old) { paint(old, old.coarse.canvas, old.coarse.job); paint(old, old.fine.canvas, old.fine.job); }
+  if (!map.stale && map.coarse && map.coarse !== (old && old.coarse)) paint(null, map.coarse.canvas, map.coarse.job);
+  // lines where the angles wrap round
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.setLineDash([3, 5]); ctx.lineWidth = 1;
+  const [l, t] = toAngles(R, R.x, R.y), [r, b] = toAngles(R, R.x + R.w, R.y + R.h);
+  if (r - l < 2000) {
+    for (let a = -180 + 360 * Math.ceil((l + 180) / 360); a <= r; a += 360) { const x = toScreen(R, a, 0)[0]; ctx.beginPath(); ctx.moveTo(x, R.y); ctx.lineTo(x, R.y + R.h); ctx.stroke(); }
+    for (let a = -180 + 360 * Math.ceil((b + 180) / 360); a <= t; a += 360) { const y = toScreen(R, 0, a)[1]; ctx.beginPath(); ctx.moveTo(R.x, y); ctx.lineTo(R.x + R.w, y); ctx.stroke(); }
   }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  ctx.setLineDash([]);
+  const [mx, my] = toScreen(R, S.th1, S.th2);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mx, my, 6, 0, TAU); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,43,43,.45)'; ctx.lineWidth = 1; ctx.strokeRect(R.x, R.y, R.w, R.h);
+  if (hudHidden) return;
+  ctx.fillStyle = '#7a8494'; ctx.font = '9.5px "Space Mono", monospace';
+  const span = map.dpp * Math.min(R.w, R.h);
+  const gap = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 45, 90, 180].find(v => span / v <= 6) || 360;
+  const label = a => +wrapDeg(a).toFixed(3) + '°';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let a = Math.ceil(l / gap) * gap; a <= r; a += gap) ctx.fillText(label(a), toScreen(R, a, 0)[0], R.y + R.h + 4);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let a = Math.ceil(b / gap) * gap; a <= t; a += gap) ctx.fillText(label(a), R.x - 5, toScreen(R, 0, a)[1]);
+  ctx.textBaseline = 'alphabetic';
+}
+function zoomMap(x, y, f) {
+  const R = mapRect(), [a1, a2] = toAngles(R, x, y);
+  const home = 360 / Math.min(R.w, R.h), dpp = clamp(map.dpp / f, home / 20000, home * 1.6);
+  const r = dpp / map.dpp;
+  map.a1 = a1 + (map.a1 - a1) * r; map.a2 = a2 + (map.a2 - a2) * r; map.dpp = dpp;
+  mapSoon(250);
+}
+function mapTip(x, y) {
+  const tip = $('tip'), R = map.rect;
+  if (S.mode !== 'map' || !R || x < R.x || y < R.y || x > R.x + R.w || y > R.y + R.h) { tip.style.display = 'none'; return; }
+  const [a1, a2] = toAngles(R, x, y);
+  let text = 'TOP ' + wrapDeg(a1).toFixed(2) + '° · BOTTOM ' + wrapDeg(a2).toFixed(2) + '°';
+  const v = map.shown;
+  if (v) {
+    for (const P_ of [v.fine, v.coarse]) {
+      const c = Math.floor((a1 - P_.job.left) / P_.job.dx), r = Math.floor((P_.job.top - a2) / P_.job.dy);
+      if (c < 0 || r < 0 || c >= P_.job.cols || r >= P_.job.rows) continue;
+      const t = P_.times[r * P_.job.cols + c];
+      if (t === -2) continue;
+      text += t < 0 ? ' · NO FLIP IN ' + P_.job.limit + ' s' : ' · FLIPS AT ' + t.toFixed(2) + ' s';
+      break;
+    }
+  }
+  tip.textContent = text; tip.style.display = 'block';
+  tip.style.left = clamp(x + 14, 8, W - tip.offsetWidth - 8) + 'px'; tip.style.top = Math.max(8, y - 34) + 'px';
+}
 
-  resize();
-  setMode('one');
+// ------------------------------------------------------------------
+// Draw, charts, stats
+// ------------------------------------------------------------------
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = ctx.createRadialGradient(view.x, view.y, 0, view.x, view.y, Math.max(W, H) * 0.7);
+  bg.addColorStop(0, '#0a0f18'); bg.addColorStop(1, '#040507');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (S.mode === 'map') drawMap(); else drawPendulums();
+}
+function chartContext(id) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight;
+  if (!w) return null;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = '9px "Space Mono", monospace';
+  return { g, w, h };
+}
+function drawCharts() {
+  if (!$('ctl').classList.contains('show')) return;
+  const c = S.mode === 'two' ? chartContext('chDist') : S.mode === 'one' ? chartContext('chPhase') : null;
+  if (!c) return;
+  const { g, w, h } = c;
+  g.fillStyle = '#7a8494'; g.strokeStyle = '#ffffff14';
+  if (S.mode === 'two') {
+    const lo = Math.floor(Math.log10(S.eps)) - 0.5, hi = Math.log10(2 * (S.L1 + S.L2)), tMax = Math.max(5, S.t * 1.05);
+    const X = t => 30 + t / tMax * (w - 36), Y = v => 6 + (h - 20) * (1 - (clamp(v, lo, hi) - lo) / (hi - lo));
+    g.textAlign = 'right';
+    for (let e = Math.ceil(lo); e <= hi; e += hi - lo > 7 ? 2 : 1) { g.beginPath(); g.moveTo(30, Y(e)); g.lineTo(w - 6, Y(e)); g.stroke(); g.fillText('1e' + e, 27, Y(e) + 3); }
+    g.textAlign = 'center';
+    const gap = tMax > 100 ? 40 : tMax > 60 ? 20 : tMax > 25 ? 10 : 5;
+    for (let t = 0; t <= tMax; t += gap) g.fillText(t, X(t), h - 3);
+    g.strokeStyle = '#4fd8ff'; g.lineWidth = 1.4; g.beginPath();
+    const skip = Math.max(1, Math.floor(histT.length / 800));
+    for (let i = 0; i < histT.length; i += skip) g.lineTo(X(histT[i]), Y(Math.log10(histD[i])));
+    g.stroke();
+  } else {
+    const X = a => 4 + (a + 180) / 360 * (w - 8), Y = a => 4 + (180 - a) / 360 * (h - 8);
+    g.beginPath(); g.moveTo(X(0), 0); g.lineTo(X(0), h); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.stroke();
+    g.fillStyle = '#4fd8ff';
+    for (let i = 0; i < phase.length; i += 2) g.fillRect(X(phase[i]) - 0.6, Y(phase[i + 1]) - 0.6, 1.3, 1.3);
+    if (phase.length) { g.fillStyle = '#ffb000'; g.beginPath(); g.arc(X(phase[phase.length - 2]), Y(phase[phase.length - 1]), 3, 0, TAU); g.fill(); }
+  }
+}
+function updateStats() {
+  if (S.mode === 'map') {
+    const pct = map.total ? Math.round(map.done / map.total * 100) : 0;
+    $('barFill').style.width = pct + '%';
+    $('mapInfo').textContent = map.stale || pct < 100 ? 'Computing ' + pct + '% ...' : 'Zoom in for finer detail. Click a point to launch it.';
+    $('stat').innerHTML = 'MAP ZOOM <b>' + (map.dpp && map.rect ? (360 / Math.min(map.rect.w, map.rect.h) / map.dpp).toFixed(1) : '1.0') + '×</b>';
+    return;
+  }
+  $('stat').innerHTML = 'TIME <b>' + S.t.toFixed(1) + ' s</b> · FLIPS <b>' + S.flips + '</b>';
+  $('stTime').textContent = S.t.toFixed(1);
+  $('stFlips').textContent = S.flips;
+  $('stSpeed').textContent = tipSpeed().toFixed(1);
+  const drift = Math.abs(energy() - S.E0) / Math.max(1e-9, Math.abs(S.E0));
+  $('stEnergy').textContent = S.damp > 0 ? 'friction' : drift < 1e-12 ? '0' : drift.toExponential(1);
+  if (S.mode === 'two') {
+    const d = histD[histD.length - 1] || S.eps;
+    $('stSep').textContent = d < 0.001 ? d.toExponential(1) : d.toFixed(2);
+    $('stDiv').textContent = splitAt === null ? 'not yet' : splitAt.toFixed(1) + ' s';
+  }
+  drawCharts();
+}
+function updateLegend() {
+  const gap = v => v >= 0.001 ? +v.toPrecision(2) : v.toExponential(0);
+  $('legend').innerHTML = S.mode === 'two' ? '<span style="color:#00e5ff">● TWIN A</span> &nbsp; <span style="color:#ff3d9a">● TWIN B</span><br>B STARTS ' + gap(S.eps) + ' rad AWAY'
+    : S.mode === 'many' ? S.n + ' PENDULUMS, STARTING ALMOST THE SAME'
+    : S.mode === 'one' && S.col === 1 ? 'BLUE SLOW · RED FAST' : '';
+}
+
+// ------------------------------------------------------------------
+// Pointer: drag the weights, or drag / zoom the map
+// ------------------------------------------------------------------
+const ptrs = new Map();
+let grab = 0, moved = false, down = null, pinch = null;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function dragWeight(x, y) {
+  if (grab === 1) S.th1 = +(Math.atan2(x - view.x, y - view.y) / D2R).toFixed(1);
+  else { const b = bobs(0); S.th2 = +(Math.atan2(x - b.x1, y - b.y1) / D2R).toFixed(1); }
+  syncUI(); restart();
+}
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  if (ptrs.size === 2) { pinch = pinchState(); moved = true; grab = 0; return; }
+  down = { x: e.clientX, y: e.clientY }; moved = false; grab = 0;
+  if (S.mode !== 'map') {
+    const b = bobs(0), d1 = Math.hypot(e.clientX - b.x1, e.clientY - b.y1), d2 = Math.hypot(e.clientX - b.x2, e.clientY - b.y2);
+    if (d2 < 34 && d2 <= d1) grab = 2; else if (d1 < 34) grab = 1;
+    if (grab) { dragWeight(e.clientX, e.clientY); cv.style.cursor = 'grabbing'; }
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.size) mapTip(e.clientX, e.clientY);
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY };
+  ptrs.set(e.pointerId, p);
+  if (down && Math.hypot(p.x - down.x, p.y - down.y) > 5) moved = true;
+  if (grab) dragWeight(p.x, p.y);
+  else if (ptrs.size === 2 && pinch) {
+    const now = pinchState(), f = pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1;
+    if (S.mode === 'map') { map.a1 -= (now.x - pinch.x) * map.dpp; map.a2 += (now.y - pinch.y) * map.dpp; zoomMap(now.x, now.y, f); }
+    else view.goalZoom = view.zoom = clamp(view.zoom * f, 0.3, 6);
+    pinch = now; dirty = true;
+  } else if (S.mode === 'map' && moved && ptrs.size === 1) {
+    map.a1 -= (p.x - prev.x) * map.dpp; map.a2 += (p.y - prev.y) * map.dpp;
+    $('tip').style.display = 'none'; mapSoon(250);
+  }
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (ptrs.size) { pinch = null; return; }
+  cv.style.cursor = ''; grab = 0; dirty = true;
+  if (S.mode === 'map' && !moved && e.type === 'pointerup') {
+    const R = mapRect();
+    if (e.clientX >= R.x && e.clientX <= R.x + R.w && e.clientY >= R.y && e.clientY <= R.y + R.h) {
+      const [a1, a2] = toAngles(R, e.clientX, e.clientY);
+      S.th1 = +wrapDeg(a1).toFixed(4); S.th2 = +wrapDeg(a2).toFixed(4);
+      setMode('one'); showToast('LAUNCHED FROM THE MAP');
+    }
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  const f = e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018);
+  if (S.mode === 'map') { zoomMap(e.clientX, e.clientY, f); $('tip').style.display = 'none'; }
+  else view.goalZoom = clamp(view.goalZoom * f, 0.3, 6);
+}, { passive: false });
+
+// ------------------------------------------------------------------
+// Controls
+// ------------------------------------------------------------------
+const PRESETS = [
+  ['CLASSIC', 120, -10, 'Chaotic swinging'],
+  ['UPSIDE DOWN', 179, 180, 'Balanced at the top, then it falls'],
+  ['GENTLE', 25, 10, 'Small swings, no chaos'],
+  ['SLOW MODE', 8, 11.31, 'Both arms swing together (equal arms and masses)'],
+  ['FAST MODE', 8, -11.31, 'The arms swing against each other (equal arms and masses)']
+];
+const WORLDS = [['EARTH', 9.81], ['MOON', 1.62], ['MARS', 3.72], ['JUPITER', 24.79]];
+const fixed = d => v => +v.toFixed(d);
+const SLIDERS = [
+  // id (same as the state key), label, to slider, from slider
+  ['speed', v => v.toFixed(1) + '×'], ['trail', v => v], ['eps', v => v >= 0.001 ? +v.toPrecision(2) : v.toExponential(0), Math.log10, v => Math.pow(10, v)],
+  ['n', v => v], ['spread', v => v >= 0.001 ? +v.toPrecision(2) : v.toExponential(0), Math.log10, v => Math.pow(10, v)],
+  ['th1', v => v.toFixed(1) + '°'], ['th2', v => v.toFixed(1) + '°'],
+  ['L1', v => v.toFixed(2)], ['L2', v => v.toFixed(2)], ['m1', fixed(1)], ['m2', fixed(1)], ['g', fixed(2)], ['damp', fixed(2)]
+];
+const PHYSICS = ['L1', 'L2', 'm1', 'm2', 'g', 'damp'];
+function syncUI() {
+  for (const [id, label, to] of SLIDERS) { $(id).value = to ? to(S[id]) : S[id]; $(id + 'V').textContent = label(S[id]); }
+  [...$('cols').children].forEach((b, i) => b.classList.toggle('on', i === S.col));
+  [...$('shows').children].forEach(b => b.classList.toggle('on', S[b.dataset.key]));
+  [...$('detail').children].forEach(b => b.classList.toggle('on', +b.dataset.v === S.detail));
+  [...$('limit').children].forEach(b => b.classList.toggle('on', +b.dataset.v === S.limit));
+  [...$('worlds').children].forEach((b, i) => b.classList.toggle('on', Math.abs(S.g - WORLDS[i][1]) < 0.005));
+}
+function setPlaying(on) {
+  S.playing = on;
+  $('btn-play').textContent = on ? 'PAUSE' : 'PLAY';
+  $('btn-play').classList.toggle('active', !on);
+}
+const INFO = {
+  one: 'One double pendulum, drawing with its lower weight.',
+  two: 'Two pendulums start almost the same, then stop agreeing.',
+  many: 'A crowd starting almost together bursts apart like a flower.',
+  map: ''
+};
+function setMode(m) {
+  S.mode = m;
+  for (const k of ['one', 'two', 'many', 'map']) $('m-' + k).classList.toggle('on', k === m);
+  const show = (sel, on) => document.querySelectorAll(sel).forEach(el => el.style.display = on ? '' : 'none');
+  show('.not-map', m !== 'map'); show('.only-map', m === 'map');
+  show('.only-one', m === 'one'); show('.only-two', m === 'two'); show('.only-many', m === 'many');
+  $('modeInfo').textContent = INFO[m];
+  $('hint').textContent = m === 'map' ? 'DRAG TO MOVE · SCROLL OR PINCH TO ZOOM · CLICK TO LAUNCH' : 'DRAG A WEIGHT TO SET THE START · SCROLL OR PINCH TO ZOOM';
+  cv.classList.toggle('map', m === 'map');
+  $('tip').style.display = 'none';
+  updateLegend(); layout();
+  if (m === 'map') {
+    if (W <= 900) { setCtl(false); showToast('CONTROLS OPENS THE MAP SETTINGS'); }
+    mapSoon(30);
+  } else { stopMap(); restart(); }
+  dirty = true; updateStats();
+}
+function setCtl(on) {
+  $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on);
+  dirty = true;
+  if (S.mode === 'map') mapSoon(300);
+  if (on) updateStats();
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+  dirty = true;
+  if (S.mode === 'map') mapSoon(100);
+}
+function goHome() {
+  if (S.mode === 'map') { map.a1 = 180; map.a2 = 0; map.dpp = 0; map.shown = null; mapSoon(0); }
+  else view.goalZoom = 1;
+}
+function zoomButton(f) {
+  if (S.mode === 'map') { const R = mapRect(); zoomMap(R.x + R.w / 2, R.y + R.h / 2, f); }
+  else view.goalZoom = clamp(view.goalZoom * f, 0.3, 6);
+}
+function changed(id) {
+  if (PHYSICS.includes(id)) {
+    if (S.mode === 'map') mapSoon(300);
+    else if (id === 'L1' || id === 'L2') restart();
+    else { step = makeStepper(S); S.E0 = energy(); }
+  } else if (id === 'th1' || id === 'th2' || id === 'n' || id === 'eps' || id === 'spread') restart();
+  updateLegend(); syncUI(); dirty = true;
+}
+function resetAll() {
+  const mode = S.mode;
+  Object.assign(S, DEFAULTS, { mode });
+  view.goalZoom = 1; setPlaying(true); syncUI();
+  if (mode === 'map') { map.a1 = 180; map.a2 = 0; map.dpp = 0; map.shown = null; }
+  setMode(mode);
+}
+function share() {
+  const q = new URLSearchParams({ mode: S.mode });
+  for (const k of ['th1', 'th2', 'L1', 'L2', 'm1', 'm2', 'g', 'damp', 'speed', 'trail', 'eps', 'n', 'spread', 'col']) q.set(k, +(+S[k]).toPrecision(8));
+  if (S.mode === 'map') { q.set('a1', +map.a1.toFixed(6)); q.set('a2', +map.a2.toFixed(6)); q.set('dpp', +map.dpp.toPrecision(6)); q.set('lim', S.limit); }
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('mode')) return;
+  const num = (k, lo, hi, d) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  if (['one', 'two', 'many', 'map'].includes(q.get('mode'))) S.mode = q.get('mode');
+  const range = { th1: [-180, 180], th2: [-180, 180], L1: [0.3, 2], L2: [0.3, 2], m1: [0.2, 5], m2: [0.2, 5], g: [1, 30], damp: [0, 0.5], speed: [0.1, 4], trail: [0, 8000], eps: [1e-8, 0.1], n: [5, 1000], spread: [1e-6, 0.1], col: [0, 3] };
+  for (const k in range) S[k] = num(k, ...range[k], S[k]);
+  S.n = Math.round(S.n); S.col = Math.round(S.col);
+  S.limit = q.get('lim') === '30' ? 30 : 10;
+  map.a1 = num('a1', -1e4, 1e4, 180); map.a2 = num('a2', -1e4, 1e4, 0); map.dpp = num('dpp', 1e-5, 5, 0);
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'double-pendulum-' + S.mode + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['WELCOME', 'A pendulum hanging from another pendulum. The rules are simple and exact, yet the motion is hard to predict.'],
+  ['SET THE START', 'Drag either weight, or use the sliders and presets. STEP moves a little at a time, and RESTART returns to your start.'],
+  ['CHAOS', 'TWINS starts two pendulums a hair apart. SWARM releases hundreds. Watch how long they stay together.'],
+  ['CHAOS MAP', 'Every point of the map is a different start. Scroll or pinch to dive into the edges, drag to move, and click any point to launch it.'],
+  ['OTHER WORLDS', 'Change lengths, masses, gravity and friction under PHYSICS. HIDE HUD gives a clean view for recording.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+function buildUI() {
+  const chip = (box, text, title, fn) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = text; b.title = title; b.addEventListener('click', () => fn(b)); $(box).appendChild(b); return b; };
+  for (const [name, a, b, note] of PRESETS) chip('presets', name, note, () => { Object.assign(S, { th1: a, th2: b, L1: 1, L2: 1, m1: 1, m2: 1, damp: 0 }); syncUI(); restart(); });
+  for (const [name, g] of WORLDS) chip('worlds', name, g + ' m/s²', () => { S.g = g; changed('g'); });
+  COLOURS.forEach((t, i) => chip('cols', t, '', () => { S.col = i; syncUI(); updateLegend(); dirty = true; }));
+  for (const [key, text] of [['arms', 'ARMS'], ['glow', 'GLOW']]) chip('shows', text, '', () => { S[key] = !S[key]; syncUI(); dirty = true; }).dataset.key = key;
+  for (const [text, v] of [['FAST', 4], ['NORMAL', 2], ['FINE', 1]]) chip('detail', text, '', () => { S.detail = v; syncUI(); mapSoon(0); }).dataset.v = v;
+  for (const v of [10, 30]) chip('limit', v + ' SECONDS', '', () => { S.limit = v; syncUI(); map.shown = null; mapSoon(0); }).dataset.v = v;
+  const stops = [];
+  for (let i = 0; i <= 8; i++) { const c = mapColour(0.3 * Math.pow(10 / 0.3, i / 8)); stops.push('rgb(' + (c & 255) + ',' + (c >> 8 & 255) + ',' + (c >> 16 & 255) + ') ' + Math.round(i / 8 * 85) + '%'); }
+  stops.push('rgb(10,24,36) 90%');
+  $('mapLegend').style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
+
+  for (const [id, , , from] of SLIDERS) $(id).addEventListener('input', e => { S[id] = from ? from(+e.target.value) : +e.target.value; changed(id); });
+  for (const m of ['one', 'two', 'many', 'map']) $('m-' + m).addEventListener('click', () => setMode(m));
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-play').addEventListener('click', () => setPlaying(!S.playing));
+  $('btn-step').addEventListener('click', () => { setPlaying(false); advance(25); dirty = true; });
+  $('btn-restart').addEventListener('click', restart);
+  $('btn-rand').addEventListener('click', () => { S.th1 = +(Math.random() * 360 - 180).toFixed(1); S.th2 = +(Math.random() * 360 - 180).toFixed(1); syncUI(); restart(); });
+  $('btn-reset').addEventListener('click', resetAll);
+  $('btn-zin').addEventListener('click', () => zoomButton(1.6));
+  $('btn-zout').addEventListener('click', () => zoomButton(1 / 1.6));
+  $('btn-home').addEventListener('click', goHome);
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', share);
+  $('btn-hud').addEventListener('click', toggleHud);
+  $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show'));
+  $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
+
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase(), live = S.mode !== 'map';
+    if (k === ' ') { e.preventDefault(); if (!e.repeat && live) setPlaying(!S.playing); }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if ('1234'.includes(k)) setMode(['one', 'two', 'many', 'map'][k - 1]);
+    else if (k === 's' && live) $('btn-step').click();
+    else if (k === 't' && live) restart();
+    else if (k === 'n' && live) $('btn-rand').click();
+    else if (k === 'x') resetAll();
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'r') goHome();
+    else if (k === '+' || k === '=') zoomButton(1.6);
+    else if (k === '-' || k === '_') zoomButton(1 / 1.6);
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
+
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout(); dirty = true;
+  if (S.mode === 'map') mapSoon(300);
+}
+let prevT = performance.now(), statsT = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 1 / 20); prevT = now;
+  if (S.mode !== 'map') {
+    if (S.playing && !grab && !document.hidden) {
+      acc += dt * S.speed / DT;
+      const n = Math.floor(acc);
+      acc -= n;
+      if (n) { advance(n); dirty = true; }
+    }
+    updateView(dt);
+  }
+  if (now - statsT > 120) { updateStats(); statsT = now; }
+  if (dirty) { dirty = false; draw(); }
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+buildUI();
+readHash();
+syncUI();
+resize();
+window.addEventListener('resize', resize);
+updateView(0, true);
+setMode(S.mode);
+updateView(0, true);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
 
 <script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
-
-
 <script src="/tools-data.js"></script>
-
-
-
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
 

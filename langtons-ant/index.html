@@ -1,612 +1,849 @@
 <!DOCTYPE html>
+<!--
+Langton's Ant - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Langton's Ant Simulator | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Run Langton's Ant: watch chaos turn into a highway, rewind time, draw obstacles and try your own rules.">
+
+<title>Langton's Ant Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/langtons-ant">
+<meta property="og:title" content="Langton's Ant Simulator">
+<meta property="og:description" content="Chaos first, then a highway. Rewind it, draw on it, change the rule.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/langtons-ant">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/langtons-ant.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
-  }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: #020509;
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: grab; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
-  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
-  .seg .btn { padding: 7px 2px; text-align: center; }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  input[type="checkbox"] { accent-color: var(--cyan); }
-  input[type="text"] {
-    background: #02050a;
-    color: var(--amber);
-    border: 1px solid var(--line);
-    padding: 7px;
-    font: inherit;
-    letter-spacing: 0.15em;
-    width: 150px;
-    text-transform: uppercase;
-  }
-  select {
-    background: #02050a;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 7px;
-    font: inherit;
-    flex: 1;
-    min-width: 0;
-  }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  #phase {
-    border: 1px solid var(--amber);
-    color: var(--amber);
-    padding: 8px;
-    line-height: 1.45;
-    min-height: 54px;
-  }
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* ant pieces */
+  #cv{cursor:grab;} #cv.paint{cursor:crosshair;} #cv.dragging{cursor:grabbing;}
+  .stats .stat b{font-size:14px;overflow-wrap:anywhere;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:6px;}
+  #ruleTxt{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--amber);font-size:11px;letter-spacing:2px;text-transform:uppercase;padding:5px 7px;outline:none;width:150px;-webkit-user-select:text;user-select:text;}
+  #ruleTxt:focus{border-color:var(--red);} #ruleTxt.bad{border-color:#ff3d9a;}
+  #phase{margin-top:6px;font-size:10px;line-height:1.6;letter-spacing:.6px;color:var(--amber);border:1px solid #ffb00055;padding:6px 8px;}
+  #legend{position:fixed;right:40px;top:40px;z-index:54;text-align:right;font-size:10px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  body.hud-hidden #legend{opacity:0;}
+  @media (max-width:900px){ #legend{display:none;} }
 </style>
 </head>
 <body>
 
-<header>
-  <span class="logo">RV·ANT</span>
-  <span class="subtitle">LANGTON'S ANT SIMULATOR &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">WAKING THE ANT</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint">Drag to move, mouse wheel to zoom. Moving or zooming switches the view to FREE.</div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+<div id="legend"></div>
 
-  <aside>
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>THE ANT'S RULE</h4>
+    <div class="chips" id="presets"></div>
+    <div class="line"><label for="ruleTxt">LETTERS</label><input type="text" id="ruleTxt" maxlength="12" spellcheck="false" autocomplete="off"></div>
+    <div class="chips" style="margin-top:7px"><button class="chip" id="btn-set">SET</button><button class="chip" id="btn-random">RANDOM RULE</button></div>
+    <div class="note" id="ruleInfo"></div>
 
-    <div class="block">
-      <h3>THE ANT'S RULE</h3>
-      <div class="row">
-        <select id="preset">
-          <option value="RL">Classic ant (RL)</option>
-          <option value="LLRR">Symmetric shape (LLRR)</option>
-          <option value="RLLR">Chaotic growth (RLLR)</option>
-          <option value="LRRRRRLLR">Fills a square (LRRRRRLLR)</option>
-          <option value="RRLLLRLLLRRR">Triangle road (RRLLLRLLLRRR)</option>
-          <option value="custom">Your own rule...</option>
-        </select>
-      </div>
-      <div class="row">
-        <label for="ruleTxt">Letters</label>
-        <input type="text" id="ruleTxt" value="RL" maxlength="12" spellcheck="false" autocomplete="off">
-        <button class="btn" id="ruleBtn">SET</button>
-      </div>
-      <div class="info" id="ruleInfo"></div>
+    <h4>SIMULATION</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="0" max="70" step="1"><b id="speedV"></b></div>
+    <div class="rangewrap"><span>ANTS</span><input id="ants" type="range" min="1" max="8" step="1"><b id="antsV"></b></div>
+    <div class="chips" style="margin-top:9px"><button class="chip" data-skip="1000">+1,000</button><button class="chip" data-skip="10000">+10,000</button><button class="chip" data-skip="1000000">+1,000,000</button></div>
+
+    <h4>TOOLS</h4>
+    <div class="chips">
+      <button class="chip" id="tool-move" title="V">MOVE</button>
+      <button class="chip" id="tool-draw" title="D">DRAW</button>
+      <button class="chip" id="tool-erase" title="E">ERASE</button>
+      <button class="chip" id="tool-ant" title="A">ADD ANT</button>
+    </div>
+    <div class="note">Draw coloured squares in the ant's path and watch it cope.</div>
+
+    <h4>LIVE</h4>
+    <div class="stats">
+      <div class="stat"><b id="stSteps">0</b><span>STEPS</span></div>
+      <div class="stat"><b id="stCells">0</b><span>CELLS COLOURED</span></div>
+      <div class="stat"><b id="stMoved">0, 0</b><span>ANT 1 MOVED X, Y</span></div>
+      <div class="stat"><b id="stDist">0</b><span>FROM START</span></div>
+    </div>
+    <div id="phase"></div>
+    <canvas class="chart" id="chart" style="height:100px"></canvas>
+    <div class="note">Ant 1's distance from its start. A highway shows as a straight climb.</div>
+
+    <h4>CAMERA</h4>
+    <div class="chips">
+      <button class="chip" id="v-fit" title="Zoom out as the picture grows (F)">FIT</button>
+      <button class="chip" id="v-follow" title="Keep ant 1 in the middle (G)">FOLLOW ANT</button>
+      <button class="chip" id="v-free" title="Move and zoom yourself">FREE</button>
     </div>
 
-    <div class="block">
-      <h3>SIMULATION</h3>
-      <div class="row">
-        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
-        <button class="btn" id="stepBtn">STEP</button>
-        <button class="btn amber" id="restartBtn">RESTART</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-      <div class="row">
-        <button class="btn" id="skipBtn">SKIP AHEAD +10,000 STEPS</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed</span><b id="speedV">3,162 steps/sec</b></div>
-        <input type="range" id="speed" min="0" max="60" step="1" value="35">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Number of ants</span><b id="antsV">1</b></div>
-        <input type="range" id="ants" min="1" max="4" step="1" value="1">
-      </div>
-      <div class="row">
-        <label for="gridSel">Board size (wraps around)</label>
-        <select id="gridSel">
-          <option value="256">256 x 256</option>
-          <option value="512">512 x 512</option>
-          <option value="1024" selected>1024 x 1024</option>
-        </select>
-      </div>
-    </div>
+    <h4>COLOUR</h4>
+    <div class="chips" id="cols"></div>
 
-    <div class="block">
-      <h3>VIEW</h3>
-      <div class="seg c3">
-        <button class="btn on" id="viewFit">FIT</button>
-        <button class="btn" id="viewFollow">FOLLOW</button>
-        <button class="btn" id="viewFree">FREE</button>
-      </div>
-      <div class="info">FIT zooms out as the picture grows. FOLLOW keeps the ant in the middle. FREE lets you move and zoom yourself.</div>
-    </div>
+    <h4>SHOW</h4>
+    <div class="chips"><button class="chip" id="sh-ants">ANTS</button><button class="chip" id="sh-lines">GRID LINES</button></div>
 
-    <div class="block">
-      <h3>WHAT IS HAPPENING</h3>
-      <div class="stats">
-        <div class="stat"><b id="stSteps">0</b><span>STEPS</span></div>
-        <div class="stat"><b id="stCells">0</b><span>CELLS COLOURED</span></div>
-        <div class="stat"><b id="stMoved">0, 0</b><span>ANT 1 MOVED (X, Y)</span></div>
-        <div class="stat"><b id="stDist">0</b><span>DISTANCE FROM START</span></div>
-      </div>
-      <div id="phase"></div>
-    </div>
+    <h4>BOARD · WRAPS AROUND</h4>
+    <div class="chips" id="grids"></div>
+  </div>
+</div>
 
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info">
-        An ant stands on a grid of squares. The rule is tiny: <b>on a white square, turn right, flip the colour, step forward. On a black square, turn left, flip the colour, step forward.</b>
-        That is all. Yet the ant first draws small tidy shapes, then a big mess, and after about <b>10,000 steps</b> it suddenly builds a straight road and walks away on it forever.
-        Nobody has proved why this always happens.
-        <br><br>
-        Each letter in the rule is one colour. <b>R</b> means turn right, <b>L</b> means turn left. Try your own letters.
-      </div>
-    </div>
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+    <button class="btn" id="btn-rewind" title="Run time backwards (B)">◀◀ REWIND</button>
+    <button class="btn" id="btn-back" title="One step back (Left arrow)">◀ STEP</button>
+    <button class="btn" id="btn-step" title="One step forward (Right arrow or S)">STEP ▶</button>
+    <button class="btn" id="btn-restart" title="Start this rule again (T)">RESTART</button>
+    <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this run">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
 
-  </aside>
-</main>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT LANGTON'S ANT</h3>
+  <p><b>THE IDEA</b> Christopher Langton described it in 1986. An ant on a grid turns according to the colour under it, changes that colour and steps forward.</p>
+  <p><b>THE HIGHWAY</b> With the classic rule on a blank board, the ant wanders in apparent chaos for about 10,000 steps, then builds a road that repeats every 104 steps.</p>
+  <p><b>WHAT IS PROVEN</b> The Cohen-Kung theorem shows the classic ant can never stay inside a bounded area. That it always ends up on the highway has not been proven.</p>
+  <p><b>TIME REVERSAL</b> The rule loses no information, so each step can be undone exactly.</p>
+  <p><b>THE BOARD</b> Edges wrap around, so a long highway eventually comes back and runs into its own trail.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const PI = Math.PI;
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => n.toLocaleString('en-US');
 
-  // directions: 0 up, 1 right, 2 down, 3 left
-  const DX = [0, 1, 0, -1];
-  const DY = [-1, 0, 1, 0];
-  const TURN = { R: 1, L: 3, N: 0, U: 2 };
+// directions: 0 up, 1 right, 2 down, 3 left
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+const TURN = { R: 1, L: 3, N: 0, U: 2 };
+// where the ants start: x offset, y offset, direction
+const ANT_START = [[0, 0, 0], [14, 0, 2], [0, 14, 1], [-14, -8, 3], [-24, 20, 0], [26, 18, 2], [22, -22, 1], [-6, -30, 3]];
+const PRESETS = [
+  ['CLASSIC', 'RL', 'Tidy shapes first, then chaos, then after about 10,000 steps a straight road: the highway.'],
+  ['SYMMETRIC', 'LLRR', 'Grows a shape that stays perfectly symmetric.'],
+  ['CHAOTIC', 'RLLR', 'Grows in a messy, uneven way and slowly fills a block.'],
+  ['SQUARE', 'LRRRRRLLR', 'Nine colours, slowly filling a square around the ant.'],
+  ['TRIANGLE', 'RRLLLRLLLRRR', 'Twelve colours, building a road with a triangle shape.']
+];
+const THEMES = [
+  ['RAINBOW', (i, k) => k === 2 ? [187, 100, 50] : [190 + (i - 1) / (k - 1) * 330, 90, 58]],
+  ['FIRE', (i, k) => [(i - 1) / Math.max(1, k - 2) * 52, 100, k === 2 ? 55 : 42 + 22 * (i - 1) / (k - 2)]],
+  ['RED', (i, k) => [0, 100, k === 2 ? 56 : 30 + 45 * (i - 1) / (k - 2)]],
+  ['WHITE', (i, k) => [210, 15, k === 2 ? 86 : 35 + 60 * (i - 1) / (k - 2)]]
+];
+const GRIDS = [256, 512, 1024, 2048];
+const DEFAULTS = { rule: 'RL', nAnts: 1, G: 1024, speed: 26, col: 0, ants: true, lines: true };
 
-  // where the extra ants start: x offset, y offset, direction
-  const ANT_START = [[0, 0, 0], [14, 0, 2], [0, 14, 1], [-14, -8, 3]];
+// ------------------------------------------------------------------
+// State
+// ------------------------------------------------------------------
+const S = Object.assign({ playing: true, dir: 1, steps: 0, nz: 0, ux: 0, uy: 0, camera: 'fit', tool: 'move', edited: false }, DEFAULTS);
+let turns = [1, 3], cells, ants = [], img, img32, pal, acc = 0;
+const off = document.createElement('canvas'), octx = off.getContext('2d');
+let minX = 0, maxX = 0, minY = 0, maxY = 0;
+let dx0 = 1e9, dy0 = 1e9, dx1 = -1, dy1 = -1;       // part of the picture that changed
+const HIST = 8192, seenC = new Uint8Array(HIST), seenD = new Uint8Array(HIST);      // ant 1's last moves
+let histAt = 0, histLen = 0, highway = null, trace = [], traceGap = 100;
+const touch = (x, y) => { if (x < dx0) dx0 = x; if (x > dx1) dx1 = x; if (y < dy0) dy0 = y; if (y > dy1) dy1 = y; };
 
-  const RULE_INFO = {
-    RL: 'The classic ant. Tidy shapes first, then chaos, then after about 10,000 steps it builds a straight road (the highway).',
-    LLRR: 'Four colours. This rule grows a shape that stays perfectly symmetric.',
-    RLLR: 'Four colours. A tricky rule: it grows in a messy, uneven way and slowly fills a block.',
-    LRRRRRLLR: 'Nine colours. This rule slowly fills a square area around the ant.',
-    RRLLLRLLLRRR: 'Twelve colours. This rule builds a road with a triangle shape.'
-  };
-
-  const DEFAULTS = { rule: 'RL', ants: 1, speedV: 35, grid: 1024 };
-
-  const S = {
-    rule: 'RL', turns: [1, 3], k: 2,
-    nAnts: 1, G: 1024,
-    playing: true,
-    rate: 3162,
-    view: 'fit',
-    steps: 0, nz: 0, ux: 0, uy: 0
-  };
-
-  let cells, img, img32, pal;
-  const off = document.createElement('canvas');
-  const offctx = off.getContext('2d');
-  let ax = new Int32Array(4), ay = new Int32Array(4), ad = new Int32Array(4);
-  let minX = 0, maxX = 0, minY = 0, maxY = 0;
-  let dirty = true, acc = 0;
-  let W = 0, H = 0, dpr = 1;
-  let vx = 0, vy = 0, vs = 8;       // view centre (in cells) and pixels per cell
-
-  // ------------------------------------------------------------------
-  // Colours
-  // ------------------------------------------------------------------
-  function pack(r, g, b) { return (255 << 24) | (b << 16) | (g << 8) | r; }
-  function hslToRgb(h, s, l) {
+function buildPalette() {
+  const k = S.rule.length;
+  pal = new Uint32Array(k);
+  pal[0] = 0;                                      // blank squares are see-through
+  for (let i = 1; i < k; i++) {
+    let [h, s, l] = THEMES[S.col][1](i, k);
     s /= 100; l /= 100;
-    const k = (n) => (n + h / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+    const q = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(q(n) - 3, 9 - q(n), 1))));
+    pal[i] = (0xff000000 | (f(4) << 16) | (f(8) << 8) | f(0)) >>> 0;
   }
-  function buildPalette(k) {
-    pal = new Uint32Array(k);
-    pal[0] = pack(10, 18, 26);
-    for (let i = 1; i < k; i++) {
-      if (k === 2) { pal[i] = pack(0, 229, 255); continue; }
-      const rgb = hslToRgb(190 + (i - 1) / (k - 1) * 330, 90, 58);
-      pal[i] = pack(rgb[0], rgb[1], rgb[2]);
-    }
-  }
+}
+function repaint() {
+  for (let i = 0; i < cells.length; i++) img32[i] = pal[cells[i]];
+  dx0 = dy0 = 0; dx1 = dy1 = S.G - 1; dirty = true;
+}
+const newAnt = i => ({ x: S.G / 2 + ANT_START[i][0], y: S.G / 2 + ANT_START[i][1], d: ANT_START[i][2] });
 
-  // ------------------------------------------------------------------
-  // The rule
-  // ------------------------------------------------------------------
-  function applyRule(text) {
-    const t = text.toUpperCase().replace(/[^LRNU]/g, '');
-    if (t.length < 2) return false;
-    S.rule = t;
-    S.k = t.length;
-    S.turns = t.split('').map((c) => TURN[c]);
-    buildPalette(S.k);
-    $('ruleTxt').value = t;
-    const known = RULE_INFO[t];
-    $('preset').value = known ? t : 'custom';
-    $('ruleInfo').innerHTML = known ? known :
-      'Your own rule. Colour 1 uses the first letter, colour 2 the second, and so on. R = turn right, L = turn left, N = go straight, U = turn around.';
-    return true;
-  }
+function restart() {
+  const G = S.G;
+  turns = [...S.rule].map(c => TURN[c]);
+  cells = new Uint8Array(G * G);
+  off.width = off.height = G;
+  img = octx.createImageData(G, G);
+  img32 = new Uint32Array(img.data.buffer);
+  buildPalette();
+  ants = [];
+  minX = maxX = minY = maxY = G / 2;
+  for (let i = 0; i < S.nAnts; i++) addToBounds(ants[i] = newAnt(i));
+  S.steps = 0; S.nz = 0; S.ux = 0; S.uy = 0; S.edited = false; acc = 0;
+  histAt = histLen = 0; highway = null; trace = [[0, 0]]; traceGap = 100;
+  setDirection(1);
+  dx0 = dy0 = 0; dx1 = dy1 = G - 1; dirty = true;
+  updateStats();
+}
+function addToBounds(a) { minX = Math.min(minX, a.x); maxX = Math.max(maxX, a.x); minY = Math.min(minY, a.y); maxY = Math.max(maxY, a.y); }
 
-  // ------------------------------------------------------------------
-  // Start / restart
-  // ------------------------------------------------------------------
-  function restart() {
-    const G = S.G;
-    cells = new Uint8Array(G * G);
-    off.width = G; off.height = G;
-    img = offctx.createImageData(G, G);
-    img32 = new Uint32Array(img.data.buffer);
-    img32.fill(pal[0]);
-    offctx.putImageData(img, 0, 0);
-
-    minX = G; maxX = 0; minY = G; maxY = 0;
-    for (let i = 0; i < S.nAnts; i++) {
-      ax[i] = G / 2 + ANT_START[i][0];
-      ay[i] = G / 2 + ANT_START[i][1];
-      ad[i] = ANT_START[i][2];
-      minX = Math.min(minX, ax[i]); maxX = Math.max(maxX, ax[i]);
-      minY = Math.min(minY, ay[i]); maxY = Math.max(maxY, ay[i]);
-    }
-    S.steps = 0; S.nz = 0; S.ux = 0; S.uy = 0;
-    acc = 0;
-    vx = G / 2; vy = G / 2;
-    vs = Math.min(14, Math.max(2, Math.min(W, H) / 40));
-    dirty = true;
-    updateStats();
-  }
-
-  // ------------------------------------------------------------------
-  // The simulation: n steps for every ant
-  // ------------------------------------------------------------------
-  function run(n) {
-    const G = S.G, k = S.k, turns = S.turns, na = S.nAnts;
-    for (let s = 0; s < n; s++) {
-      for (let a = 0; a < na; a++) {
-        let x = ax[a], y = ay[a];
-        const idx = y * G + x;
-        const c = cells[idx];
-        const d = (ad[a] + turns[c]) & 3;
-        let nc = c + 1;
-        if (nc === k) nc = 0;
-        cells[idx] = nc;
-        img32[idx] = pal[nc];
-        if (c === 0) S.nz++; else if (nc === 0) S.nz--;
-        if (a === 0) { S.ux += DX[d]; S.uy += DY[d]; }
-        x += DX[d]; y += DY[d];
-        if (x < 0) x = G - 1; else if (x >= G) x = 0;
-        if (y < 0) y = G - 1; else if (y >= G) y = 0;
-        ax[a] = x; ay[a] = y; ad[a] = d;
-        if (x < minX) minX = x; else if (x > maxX) maxX = x;
-        if (y < minY) minY = y; else if (y > maxY) maxY = y;
+// ------------------------------------------------------------------
+// The rule, forwards and backwards
+// ------------------------------------------------------------------
+function forward(n) {
+  const G = S.G, k = turns.length, na = ants.length;
+  for (let s = 0; s < n; s++) {
+    for (let a = 0; a < na; a++) {
+      const ant = ants[a];
+      let x = ant.x, y = ant.y;
+      const i = y * G + x, c = cells[i], d = (ant.d + turns[c]) & 3, nc = c + 1 === k ? 0 : c + 1;
+      cells[i] = nc; img32[i] = pal[nc]; touch(x, y);
+      if (c === 0) S.nz++; else if (nc === 0) S.nz--;
+      if (a === 0) {
+        S.ux += DX[d]; S.uy += DY[d];
+        seenC[histAt] = c; seenD[histAt] = d; histAt = (histAt + 1) % HIST; if (histLen < HIST) histLen++;
       }
-      S.steps++;
+      x += DX[d]; y += DY[d];
+      if (x < 0) x = G - 1; else if (x >= G) x = 0;
+      if (y < 0) y = G - 1; else if (y >= G) y = 0;
+      ant.x = x; ant.y = y; ant.d = d;
+      if (x < minX) minX = x; else if (x > maxX) maxX = x;
+      if (y < minY) minY = y; else if (y > maxY) maxY = y;
     }
-    dirty = true;
-  }
-
-  // ------------------------------------------------------------------
-  // View
-  // ------------------------------------------------------------------
-  function updateView() {
-    if (S.view === 'fit') {
-      const spanX = maxX - minX + 1, spanY = maxY - minY + 1;
-      const target = Math.max(0.4, Math.min(14, Math.min((W - 60) / (spanX + 14), (H - 60) / (spanY + 14))));
-      vx += ((minX + maxX) / 2 - vx) * 0.15;
-      vy += ((minY + maxY) / 2 - vy) * 0.15;
-      vs *= Math.pow(target / vs, 0.12);
-    } else if (S.view === 'follow') {
-      vx += (ax[0] - vx) * 0.2;
-      vy += (ay[0] - vy) * 0.2;
+    S.steps++;
+    if (S.steps % traceGap === 0) {
+      trace.push([S.steps, Math.hypot(S.ux, S.uy)]);
+      if (trace.length > 600) { traceGap *= 2; trace = trace.filter(p => p[0] % traceGap === 0); }
     }
   }
-
-  function setView(m) {
-    S.view = m;
-    $('viewFit').classList.toggle('on', m === 'fit');
-    $('viewFollow').classList.toggle('on', m === 'follow');
-    $('viewFree').classList.toggle('on', m === 'free');
-  }
-
-  // ------------------------------------------------------------------
-  // Drawing
-  // ------------------------------------------------------------------
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    const G = S.G;
-    if (dirty) { offctx.putImageData(img, 0, 0); dirty = false; }
-    ctx.imageSmoothingEnabled = false;
-    const x0 = W / 2 - (vx + 0.5) * vs, y0 = H / 2 - (vy + 0.5) * vs;
-    ctx.fillStyle = '#0a121a';
-    ctx.fillRect(x0, y0, G * vs, G * vs);
-    ctx.drawImage(off, 0, 0, G, G, x0, y0, G * vs, G * vs);
-    ctx.strokeStyle = 'rgba(0,229,255,0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x0, y0, G * vs, G * vs);
-
-    // the ants
-    const sz = Math.max(vs * 0.9, 6);
-    for (let a = 0; a < S.nAnts; a++) {
-      const cx = x0 + (ax[a] + 0.5) * vs, cy = y0 + (ay[a] + 0.5) * vs;
-      if (cx < -20 || cy < -20 || cx > W + 20 || cy > H + 20) continue;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(ad[a] * PI / 2);
-      ctx.fillStyle = a === 0 ? '#ffb000' : '#ff3d9a';
-      ctx.shadowColor = ctx.fillStyle;
-      ctx.shadowBlur = 8;
-      ctx.beginPath();
-      ctx.moveTo(0, -sz);
-      ctx.lineTo(sz * 0.7, sz * 0.7);
-      ctx.lineTo(-sz * 0.7, sz * 0.7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+  dirty = true;
+}
+function backward(n) {
+  const G = S.G, k = turns.length, na = ants.length;
+  for (let s = 0; s < n && S.steps > 0; s++) {
+    for (let a = na - 1; a >= 0; a--) {
+      const ant = ants[a];
+      if (a === 0) { S.ux -= DX[ant.d]; S.uy -= DY[ant.d]; }
+      const x = (ant.x - DX[ant.d] + G) % G, y = (ant.y - DY[ant.d] + G) % G;
+      const i = y * G + x, nc = cells[i], c = nc === 0 ? k - 1 : nc - 1;
+      cells[i] = c; img32[i] = pal[c]; touch(x, y);
+      if (nc === 0) S.nz++; else if (c === 0) S.nz--;
+      ant.x = x; ant.y = y; ant.d = (ant.d - turns[c]) & 3;
     }
-
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(2,5,9,0.8)';
-    ctx.fillRect(10, 8, 300, 24);
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText('RULE ' + S.rule + '   ANTS ' + S.nAnts + '   STEP ' + S.steps.toLocaleString('en-US'), 18, 25);
+    S.steps--;
   }
+  while (trace.length > 1 && trace[trace.length - 1][0] > S.steps) trace.pop();
+  histLen = 0; highway = null; dirty = true;
+}
 
-  // ------------------------------------------------------------------
-  // Stats
-  // ------------------------------------------------------------------
-  function phaseText() {
-    if (S.rule !== 'RL' || S.nAnts !== 1) {
-      return 'Watch what this rule builds. Use SKIP AHEAD to go faster.';
+// is ant 1 repeating the same moves while drifting away? then it is on a highway
+function findHighway() {
+  if (histLen < 1500) return null;
+  const at = back => (histAt - 1 - back + HIST * 2) % HIST;
+  for (let p = 2; p <= 2000; p++) {
+    const need = Math.min(histLen - p, Math.max(1500, 3 * p));
+    if (need < 2 * p) break;
+    let i = 0;
+    while (i < need && seenD[at(i)] === seenD[at(i + p)] && seenC[at(i)] === seenC[at(i + p)]) i++;
+    if (i < need) continue;
+    let x = 0, y = 0;
+    for (let j = 0; j < p; j++) { x += DX[seenD[at(j)]]; y += DY[seenD[at(j)]]; }
+    if (x || y) return { p, x, y };
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------
+// Camera
+// ------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, dirty = true, hudHidden = false;
+const view = { x: 512, y: 512, k: 12, ox: 0, oy: 0 };       // cell at the middle, pixels per cell, the middle on screen
+let goal = null;
+
+function freeArea() {
+  if (hudHidden) return { l: 14, r: W - 14, t: 14, b: H - 14 };
+  const open = $('ctl').classList.contains('show'), wide = W > 900;
+  const l = wide && open ? 332 : 12, r = W - (wide ? 30 : 8);
+  const t = wide ? 46 : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : 46;
+  const b = $('dock').offsetTop - 4;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function setCamera(m) {
+  S.camera = m; goal = null; dirty = true;
+  for (const n of ['fit', 'follow', 'free']) $('v-' + n).classList.toggle('on', n === m);
+}
+function updateCamera(dt, snap) {
+  const F = freeArea(), k = snap ? 1 : 1 - Math.exp(-8 * dt);
+  let tx = view.x, ty = view.y, tk = view.k;
+  if (S.camera === 'fit') {
+    tk = clamp(Math.min((F.r - F.l) / (maxX - minX + 13), (F.b - F.t) / (maxY - minY + 13)), 0.2, 16);
+    tx = (minX + maxX + 1) / 2; ty = (minY + maxY + 1) / 2;
+  } else if (S.camera === 'follow') {
+    tx = ants[0].x + 0.5; ty = ants[0].y + 0.5;
+    if (Math.abs(tx - view.x) > S.G / 2) view.x = tx;          // the ant wrapped round: jump with it
+    if (Math.abs(ty - view.y) > S.G / 2) view.y = ty;
+    if (goal) tk = goal.k;
+  } else if (goal) { tx = goal.x; ty = goal.y; tk = goal.k; }
+  const nk = view.k * Math.pow(tk / view.k, k);
+  // while zooming by hand, move in step with the zoom so the point under the cursor stays put
+  const u = S.camera === 'free' && goal && Math.abs(tk - view.k) > 1e-9 ? (1 / nk - 1 / view.k) / (1 / tk - 1 / view.k) : k;
+  for (const [key, val] of [['x', view.x + (tx - view.x) * u], ['y', view.y + (ty - view.y) * u], ['k', nk], ['ox', view.ox + ((F.l + F.r) / 2 - view.ox) * k], ['oy', view.oy + ((F.t + F.b) / 2 - view.oy) * k]]) {
+    if (Math.abs(val - view[key]) > 1e-4) { view[key] = val; dirty = true; }
+  }
+}
+const toCell = (px, py) => [view.x + (px - view.ox) / view.k, view.y + (py - view.oy) / view.k];
+function zoomAt(px, py, f) {
+  if (S.camera === 'follow') { goal = { k: clamp((goal || view).k * f, 0.2, 60) }; return; }
+  if (S.camera === 'fit') setCamera('free');
+  const g = goal || view, k = clamp(g.k * f, 0.2, 60), mx = px - view.ox, my = py - view.oy;
+  goal = { k, x: g.x + mx / g.k - mx / k, y: g.y + my / g.k - my / k };
+}
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#030408'; ctx.fillRect(0, 0, W, H);
+  if (dx1 >= 0) { octx.putImageData(img, 0, 0, dx0, dy0, dx1 - dx0 + 1, dy1 - dy0 + 1); dx0 = dy0 = 1e9; dx1 = dy1 = -1; }
+  const G = S.G, k = view.k, x0 = view.ox - view.x * k, y0 = view.oy - view.y * k;
+  ctx.fillStyle = '#090f17'; ctx.fillRect(x0, y0, G * k, G * k);
+  const l = Math.max(0, Math.floor(-x0 / k)), t = Math.max(0, Math.floor(-y0 / k));
+  const r = Math.min(G, Math.ceil((W - x0) / k)), b = Math.min(G, Math.ceil((H - y0) / k));
+  if (r > l && b > t) {
+    ctx.imageSmoothingEnabled = k * dpr < 1;
+    ctx.drawImage(off, l, t, r - l, b - t, x0 + l * k, y0 + t * k, (r - l) * k, (b - t) * k);
+    if (S.lines && k >= 7) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + Math.min(0.1, 0.02 + (k - 7) * 0.008) + ')'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = l; x <= r; x++) { ctx.moveTo(x0 + x * k, y0 + t * k); ctx.lineTo(x0 + x * k, y0 + b * k); }
+      for (let y = t; y <= b; y++) { ctx.moveTo(x0 + l * k, y0 + y * k); ctx.lineTo(x0 + r * k, y0 + y * k); }
+      ctx.stroke();
     }
-    if (S.steps < 500) return 'PHASE 1: SIMPLE. The ant draws small, tidy shapes.';
-    if (S.steps < 10000) return 'PHASE 2: CHAOS. It looks like a mess with no pattern. Keep watching...';
-    return 'PHASE 3: HIGHWAY. The ant builds a straight road. It repeats every 104 steps and never stops.';
   }
-  function updateStats() {
-    $('stSteps').textContent = S.steps.toLocaleString('en-US');
-    $('stCells').textContent = S.nz.toLocaleString('en-US');
-    $('stMoved').textContent = S.ux + ', ' + S.uy;
-    $('stDist').textContent = Math.max(Math.abs(S.ux), Math.abs(S.uy)).toLocaleString('en-US');
-    const p = phaseText();
-    if ($('phase').textContent !== p) $('phase').textContent = p;
-  }
-
-  // ------------------------------------------------------------------
-  // Main loop
-  // ------------------------------------------------------------------
-  let lastT = 0, lastStats = 0;
-  function frame(t) {
-    const dt = Math.min((t - lastT) / 1000, 1 / 20);
-    lastT = t;
-    if (S.playing) {
-      acc += S.rate * dt;
-      let n = Math.floor(acc);
-      acc -= n;
-      if (n > 200000) n = 200000;
-      if (n > 0) run(n);
-    }
-    updateView();
-    draw();
-    if (t - lastStats > 100) { updateStats(); lastStats = t; }
-    requestAnimationFrame(frame);
-  }
-
-  // ------------------------------------------------------------------
-  // Mouse and touch: drag to move, wheel to zoom
-  // ------------------------------------------------------------------
-  let drag = null;
-  cv.addEventListener('pointerdown', (e) => {
-    drag = { x: e.clientX, y: e.clientY };
-    cv.setPointerCapture(e.pointerId);
-    cv.style.cursor = 'grabbing';
+  ctx.strokeStyle = 'rgba(79,216,255,.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, G * k, G * k);
+  if (!S.ants) return;
+  const size = clamp(k * 0.75, 6, 40);
+  ants.forEach((a, i) => {
+    const cx = x0 + (a.x + 0.5) * k, cy = y0 + (a.y + 0.5) * k;
+    if (cx < -40 || cy < -40 || cx > W + 40 || cy > H + 40) return;
+    const colour = i === 0 ? '#ffb000' : 'hsl(' + (320 + i * 47) % 360 + ',100%,62%)';
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a.d * Math.PI / 2);
+    ctx.fillStyle = colour; ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(0, 0, size * 1.5, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, -size); ctx.lineTo(size * 0.7, size * 0.7); ctx.lineTo(0, size * 0.3); ctx.lineTo(-size * 0.7, size * 0.7); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.restore();
   });
-  cv.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    drag.x = e.clientX; drag.y = e.clientY;
-    if (dx || dy) { setView('free'); vx -= dx / vs; vy -= dy / vs; }
+}
+function drawChart() {
+  const c = $('chart'), w = c.clientWidth, h = c.clientHeight;
+  if (!w || !$('ctl').classList.contains('show')) return;
+  if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = '9px "Space Mono", monospace';
+  const pts = trace.concat([[S.steps, Math.hypot(S.ux, S.uy)]]);
+  let max = 10;
+  for (const p of pts) max = Math.max(max, p[1]);
+  const end = Math.max(1000, S.steps);
+  g.strokeStyle = '#4fd8ff'; g.lineWidth = 1.4; g.beginPath();
+  for (const [s, d] of pts) g.lineTo(4 + s / end * (w - 8), h - 13 - d / max * (h - 26));
+  g.stroke();
+  g.fillStyle = '#7a8494';
+  g.fillText(comma(Math.round(max)) + ' cells', 5, 10);
+  g.textAlign = 'right'; g.fillText(comma(end) + ' steps', w - 5, h - 3); g.textAlign = 'left';
+}
+function phaseText() {
+  if (S.dir < 0 && S.playing) return 'TIME IS RUNNING BACKWARDS. The ant is un-painting its own history.';
+  if (highway) return (S.rule === 'RL' ? 'HIGHWAY! Ant 1' : 'STRAIGHT RUN. For now ant 1') + ' repeats every ' + highway.p + ' steps, moving ' + Math.abs(highway.x) + ' across and ' + Math.abs(highway.y) + ' along each time.';
+  if (S.rule !== 'RL' || ants.length !== 1 || S.edited) return 'Watching. If ant 1 starts repeating in a straight line, it will be reported here.';
+  if (S.steps < 500) return 'PHASE 1: SIMPLE. Small, tidy shapes.';
+  if (S.steps < 10000) return 'PHASE 2: CHAOS. A mess with no obvious pattern. Keep watching...';
+  return 'PHASE 3: the highway should be under way.';
+}
+function updateStats() {
+  highway = findHighway();
+  $('stSteps').textContent = comma(S.steps);
+  $('stCells').textContent = comma(S.nz);
+  $('stMoved').textContent = S.ux + ', ' + S.uy;
+  $('stDist').textContent = comma(Math.round(Math.hypot(S.ux, S.uy)));
+  const p = phaseText();
+  if ($('phase').textContent !== p) $('phase').textContent = p;
+  $('stat').innerHTML = 'STEP <b>' + comma(S.steps) + '</b>';
+  $('legend').textContent = 'RULE ' + S.rule + ' · ' + ants.length + (ants.length > 1 ? ' ANTS' : ' ANT') + (highway ? (S.rule === 'RL' ? ' · HIGHWAY' : ' · STRAIGHT RUN') : '');
+  drawChart();
+}
+
+// ------------------------------------------------------------------
+// Pointer: move, draw, erase, add ants
+// ------------------------------------------------------------------
+const ptrs = new Map();
+let mode = null, last = null, pinch = null, spaceDown = false;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+function paint(x, y, v) {
+  const G = S.G;
+  if (x < 0 || y < 0 || x >= G || y >= G) return;
+  const i = y * G + x;
+  if (cells[i] === v) return;
+  if (!cells[i]) S.nz++; else if (!v) S.nz--;
+  cells[i] = v; img32[i] = pal[v]; touch(x, y);
+  addToBounds({ x, y });
+  S.edited = true; histLen = 0; highway = null; dirty = true;
+}
+function paintLine(a, b) {
+  const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1), v = mode === 'erase' ? 0 : 1;
+  for (let i = 0; i <= n; i++) paint(Math.floor(a[0] + (b[0] - a[0]) * i / n), Math.floor(a[1] + (b[1] - a[1]) * i / n), v);
+}
+const stopZoom = () => { goal = null; };
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  stopZoom();
+  if (ptrs.size === 2) { mode = 'pinch'; pinch = pinchState(); return; }
+  if (ptrs.size > 2) return;
+  if (e.button === 1 || e.button === 2 || spaceDown || S.tool === 'move') { mode = 'pan'; cv.classList.add('dragging'); return; }
+  const c = toCell(e.clientX, e.clientY);
+  if (S.tool === 'ant') {
+    mode = null;
+    const x = Math.floor(c[0]), y = Math.floor(c[1]);
+    if (ants.length >= 8) showToast('EIGHT ANTS IS THE LIMIT');
+    else if (x >= 0 && y >= 0 && x < S.G && y < S.G) { ants.push({ x, y, d: 0 }); addToBounds({ x, y }); S.nAnts = ants.length; S.edited = true; syncUI(); dirty = true; }
+    return;
+  }
+  mode = S.tool; last = c; paintLine(c, c);
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY };
+  ptrs.set(e.pointerId, p);
+  if (mode === 'pan') {
+    if (p.x === prev.x && p.y === prev.y) return;
+    if (S.camera !== 'free') setCamera('free');
+    view.x -= (p.x - prev.x) / view.k; view.y -= (p.y - prev.y) / view.k; dirty = true;
+  } else if (mode === 'draw' || mode === 'erase') {
+    const c = toCell(p.x, p.y); paintLine(last, c); last = c;
+  } else if (mode === 'pinch' && ptrs.size === 2) {
+    const now = pinchState();
+    if (S.camera === 'fit') setCamera('free');
+    const k = clamp(view.k * (pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1), 0.2, 60);
+    view.x += (pinch.x - view.ox) / view.k - (now.x - view.ox) / k; view.y += (pinch.y - view.oy) / view.k - (now.y - view.oy) / k; view.k = k;
+    if (S.camera === 'follow') goal = { k };
+    pinch = now; dirty = true;
+  }
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (!ptrs.size) { mode = null; cv.classList.remove('dragging'); }
+  else if (mode === 'pinch') mode = 'pan';
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  zoomAt(e.clientX, e.clientY, e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018));
+}, { passive: false });
+
+// ------------------------------------------------------------------
+// Controls
+// ------------------------------------------------------------------
+const rate = () => Math.round(Math.pow(10, S.speed / 10));
+function syncUI() {
+  $('speed').value = S.speed; $('speedV').textContent = rate() >= 1e6 ? +(rate() / 1e6).toFixed(1) + 'M/s' : comma(rate()) + '/s';
+  $('ants').value = S.nAnts; $('antsV').textContent = S.nAnts;
+  $('ruleTxt').value = S.rule;
+  const known = PRESETS.find(p => p[1] === S.rule);
+  $('ruleInfo').textContent = known ? known[2] : 'Your own rule. Each letter is one colour: R turn right, L turn left, N go straight, U turn around.';
+  [...$('presets').children].forEach((b, i) => b.classList.toggle('on', PRESETS[i][1] === S.rule));
+  [...$('cols').children].forEach((b, i) => b.classList.toggle('on', i === S.col));
+  [...$('grids').children].forEach((b, i) => b.classList.toggle('on', GRIDS[i] === S.G));
+  $('sh-ants').classList.toggle('on', S.ants); $('sh-lines').classList.toggle('on', S.lines);
+}
+function setRule(text) {
+  const t = String(text).toUpperCase().replace(/[^LRNU]/g, '').slice(0, 12);
+  if (t.length < 2) return false;
+  S.rule = t; syncUI(); restart(); setCamera('fit'); setPlaying(true);
+  return true;
+}
+function randomRule() {
+  let t;
+  do { t = Array.from({ length: 2 + Math.floor(Math.random() * 8) }, () => Math.random() < 0.5 ? 'L' : 'R').join(''); }
+  while (!t.includes('L') || !t.includes('R') || t === S.rule);
+  setRule(t);
+}
+function setPlaying(on) {
+  S.playing = on;
+  $('btn-play').textContent = on ? 'PAUSE' : 'PLAY';
+  $('btn-play').classList.toggle('active', !on);
+  dirty = true;
+}
+function setDirection(d) {
+  S.dir = d; acc = 0;
+  $('btn-rewind').classList.toggle('active', d < 0);
+}
+function rewind() {
+  if (S.dir < 0) { setDirection(1); setPlaying(true); return; }
+  if (!S.steps) { showToast('ALREADY AT THE START'); return; }
+  setDirection(-1); setPlaying(true);
+}
+function stepBy(d) { setPlaying(false); setDirection(1); d > 0 ? forward(1) : backward(1); updateStats(); }
+let pending = 0;                       // steps still to skip, done a slice at a time so the page stays live
+function skip(n) { setDirection(1); pending += n; }
+function setTool(t) {
+  S.tool = t;
+  for (const n of ['move', 'draw', 'erase', 'ant']) $('tool-' + n).classList.toggle('on', n === t);
+  cv.classList.toggle('paint', t !== 'move');
+  $('hint').textContent = t === 'move' ? 'DRAG TO MOVE · SCROLL OR PINCH TO ZOOM'
+    : t === 'ant' ? 'CLICK TO ADD AN ANT · RIGHT-DRAG TO MOVE'
+    : 'DRAG TO ' + t.toUpperCase() + ' · RIGHT-DRAG TO MOVE · SCROLL OR PINCH TO ZOOM';
+}
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); dirty = true; if (on) updateStats(); }
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+  dirty = true;
+}
+function resetAll() {
+  Object.assign(S, DEFAULTS); pending = 0;
+  setTool('move'); syncUI(); restart(); setCamera('fit'); setPlaying(true);
+}
+function share() {
+  const q = new URLSearchParams({ r: S.rule, a: S.nAnts, g: S.G, v: S.speed, c: S.col });
+  const exact = !S.edited && S.steps <= 5e6;
+  if (exact) q.set('s', S.steps);
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+    .then(() => showToast(exact ? 'LINK COPIED' : 'LINK COPIED · SETTINGS ONLY, NOT THIS PICTURE'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('r')) return 0;
+  const num = (k, lo, hi, d) => { const v = parseInt(q.get(k), 10); return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  const rule = q.get('r').toUpperCase().replace(/[^LRNU]/g, '').slice(0, 12);
+  if (rule.length >= 2) S.rule = rule;
+  S.nAnts = num('a', 1, 8, 1); S.speed = num('v', 0, 70, DEFAULTS.speed); S.col = num('c', 0, THEMES.length - 1, 0);
+  S.G = GRIDS.includes(+q.get('g')) ? +q.get('g') : 1024;
+  return num('s', 0, 5e6, 0);
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'langtons-ant-' + S.rule + '-step-' + S.steps + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['WELCOME', 'An ant walks on a grid. On a blank square it turns right, on a coloured one it turns left, flips the colour and steps on. That is the whole classic rule.'],
+  ['THE HIGHWAY', 'Watch the chaos for about 10,000 steps, then a straight road appears. Use the +10,000 button to jump ahead.'],
+  ['BACK IN TIME', 'REWIND runs the ant backwards until the board is blank again. The STEP buttons move one step either way.'],
+  ['INTERFERE', 'Pick DRAW and paint in the ant’s way, or ADD ANT to drop another one. Then see what survives.'],
+  ['OTHER RULES', 'Each letter is one colour. Try the presets, type your own or press RANDOM RULE. FIT and FOLLOW steer the camera.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+function buildUI() {
+  const chip = (box, text, title, fn) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = text; b.title = title; b.addEventListener('click', fn); $(box).appendChild(b); };
+  for (const [name, rule] of PRESETS) chip('presets', name, rule, () => setRule(rule));
+  THEMES.forEach((t, i) => chip('cols', t[0], '', () => { S.col = i; buildPalette(); repaint(); syncUI(); }));
+  for (const g of GRIDS) chip('grids', g + '²', g + ' × ' + g, () => { S.G = g; syncUI(); restart(); setCamera('fit'); });
+  const trySet = () => {
+    if (setRule($('ruleTxt').value)) return;
+    $('ruleTxt').classList.add('bad'); setTimeout(() => $('ruleTxt').classList.remove('bad'), 900);
+    showToast('TYPE AT LEAST 2 LETTERS: L, R, N OR U');
+  };
+  $('btn-set').addEventListener('click', trySet);
+  $('ruleTxt').addEventListener('keydown', e => { if (e.key === 'Enter') trySet(); });
+  $('btn-random').addEventListener('click', randomRule);
+  $('speed').addEventListener('input', e => { S.speed = +e.target.value; syncUI(); });
+  $('ants').addEventListener('input', e => { S.nAnts = +e.target.value; syncUI(); restart(); });
+  document.querySelectorAll('[data-skip]').forEach(b => b.addEventListener('click', () => skip(+b.dataset.skip)));
+  for (const n of ['move', 'draw', 'erase', 'ant']) $('tool-' + n).addEventListener('click', () => setTool(n));
+  for (const n of ['fit', 'follow', 'free']) $('v-' + n).addEventListener('click', () => {
+    setCamera(n);
+    if (n === 'follow' && view.k < 6) goal = { k: 10 };
   });
-  function dragEnd() { drag = null; cv.style.cursor = 'grab'; }
-  cv.addEventListener('pointerup', dragEnd);
-  cv.addEventListener('pointercancel', dragEnd);
-  cv.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    setView('free');
-    const r = cv.getBoundingClientRect();
-    const mx = e.clientX - r.left, my = e.clientY - r.top;
-    const wx = vx + (mx - W / 2) / vs, wy = vy + (my - H / 2) / vs;
-    vs = Math.max(0.3, Math.min(60, vs * Math.pow(1.0015, -e.deltaY)));
-    vx = wx - (mx - W / 2) / vs;
-    vy = wy - (my - H / 2) / vs;
-  }, { passive: false });
+  $('sh-ants').addEventListener('click', () => { S.ants = !S.ants; syncUI(); dirty = true; });
+  $('sh-lines').addEventListener('click', () => { S.lines = !S.lines; syncUI(); dirty = true; });
 
-  // ------------------------------------------------------------------
-  // Buttons and sliders
-  // ------------------------------------------------------------------
-  function setPlaying(on) {
-    S.playing = on;
-    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
-  }
-  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
-  $('stepBtn').addEventListener('click', () => { setPlaying(false); run(1); });
-  $('restartBtn').addEventListener('click', restart);
-  $('skipBtn').addEventListener('click', () => { run(10000); });
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-play').addEventListener('click', () => setPlaying(!S.playing));
+  $('btn-rewind').addEventListener('click', rewind);
+  $('btn-back').addEventListener('click', () => stepBy(-1));
+  $('btn-step').addEventListener('click', () => stepBy(1));
+  $('btn-restart').addEventListener('click', () => { pending = 0; restart(); setCamera('fit'); });
+  $('btn-reset').addEventListener('click', resetAll);
+  const centre = () => { const F = freeArea(); return [(F.l + F.r) / 2, (F.t + F.b) / 2]; };
+  $('btn-zin').addEventListener('click', () => zoomAt(...centre(), 1.5));
+  $('btn-zout').addEventListener('click', () => zoomAt(...centre(), 1 / 1.5));
+  $('btn-home').addEventListener('click', () => setCamera('fit'));
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', share);
+  $('btn-hud').addEventListener('click', toggleHud);
+  $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show'));
+  $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
 
-  function setSpeedFromSlider(v) {
-    S.rate = Math.round(Math.pow(10, v / 10));
-    $('speedV').textContent = S.rate.toLocaleString('en-US') + ' steps/sec';
-  }
-  $('speed').addEventListener('input', (e) => setSpeedFromSlider(Number(e.target.value)));
-
-  $('ants').addEventListener('input', (e) => {
-    S.nAnts = Number(e.target.value);
-    $('antsV').textContent = S.nAnts;
-    restart();
-  });
-  $('gridSel').addEventListener('change', (e) => { S.G = Number(e.target.value); restart(); });
-
-  $('preset').addEventListener('change', (e) => {
-    if (e.target.value === 'custom') { $('ruleTxt').focus(); return; }
-    applyRule(e.target.value);
-    restart();
-  });
-  function setRuleFromBox() {
-    if (applyRule($('ruleTxt').value)) restart();
-    else $('ruleInfo').textContent = 'Please type at least 2 letters, using L, R, N or U.';
-  }
-  $('ruleBtn').addEventListener('click', setRuleFromBox);
-  $('ruleTxt').addEventListener('keydown', (e) => { if (e.key === 'Enter') setRuleFromBox(); });
-
-  $('viewFit').addEventListener('click', () => setView('fit'));
-  $('viewFollow').addEventListener('click', () => setView('follow'));
-  $('viewFree').addEventListener('click', () => setView('free'));
-
-  function resetAll() {
-    S.nAnts = DEFAULTS.ants; S.G = DEFAULTS.grid;
-    $('ants').value = DEFAULTS.ants; $('antsV').textContent = DEFAULTS.ants;
-    $('gridSel').value = DEFAULTS.grid;
-    $('speed').value = DEFAULTS.speedV; setSpeedFromSlider(DEFAULTS.speedV);
-    setPlaying(true);
-    setView('fit');
-    applyRule(DEFAULTS.rule);
-    restart();
-  }
-  $('resetBtn').addEventListener('click', resetAll);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && document.activeElement !== $('ruleTxt')) {
-      e.preventDefault();
-      setPlaying(!S.playing);
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.type === 'text' && e.key !== 'Escape') return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) { spaceDown = true; setPlaying(!S.playing); } }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === 's' || k === 'arrowright') stepBy(1);
+    else if (k === 'arrowleft') stepBy(-1);
+    else if (k === 'b') rewind();
+    else if (k === 't') $('btn-restart').click();
+    else if (k === 'x') resetAll();
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'v') setTool('move');
+    else if (k === 'd') setTool('draw');
+    else if (k === 'e') setTool('erase');
+    else if (k === 'a') setTool('ant');
+    else if (k === 'f' || k === 'r') setCamera('fit');
+    else if (k === 'g') $('v-follow').click();
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
   });
+  window.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; if (e.target.type !== 'text' && !$('tour').classList.contains('show')) e.preventDefault(); } });
+}
 
-  // ------------------------------------------------------------------
-  // Size and start
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout(); dirty = true;
+}
+// run many steps in slices, giving up after 14 ms so the page stays responsive
+function work(n) {
+  const start = performance.now();
+  let done = 0;
+  while (done < n) {
+    const chunk = Math.min(5000, n - done);
+    S.dir > 0 ? forward(chunk) : backward(chunk);
+    done += chunk;
+    if (performance.now() - start > 14) break;
   }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
-
-  resize();
-  setSpeedFromSlider(DEFAULTS.speedV);
-  applyRule(DEFAULTS.rule);
-  restart();
+  return done;
+}
+let prevT = performance.now(), statsT = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 1 / 20); prevT = now;
+  if (pending) pending -= work(pending);
+  else if (S.playing && !document.hidden) {
+    acc += rate() * dt;
+    const n = Math.floor(acc);
+    acc -= n;
+    if (n) work(n);
+    if (S.dir < 0 && !S.steps) { setDirection(1); setPlaying(false); showToast('BACK AT THE START'); }
+  }
+  updateCamera(dt);
+  if (now - statsT > 150) { updateStats(); statsT = now; }
+  if (dirty) { dirty = false; draw(); }
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+buildUI();
+const shared = readHash();
+setTool('move'); syncUI();
+resize();
+window.addEventListener('resize', resize);
+restart();
+setCamera('fit');
+updateCamera(0, true);
+if (shared) { pending = shared; setPlaying(false); }        // a shared run waits at the sender's step
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
 
-script src="/libraries/config.js"></script>
+<script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
-
-
 <script src="/tools-data.js"></script>
-
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
 

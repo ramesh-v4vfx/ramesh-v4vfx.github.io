@@ -1,826 +1,937 @@
 <!DOCTYPE html>
+<!--
+Lorenz Attractor - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lorenz Attractor and Butterfly Effect Simulator | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Explore the Lorenz attractor and the butterfly effect. Watch two almost identical starting points drift apart, release a cloud of points and change the equations.">
+
+<title>Lorenz Attractor and Butterfly Effect Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/lorenz-attractor">
+<meta property="og:title" content="Lorenz Attractor and Butterfly Effect">
+<meta property="og:description" content="Watch chaos pull two almost identical paths apart.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/lorenz-attractor">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/lorenz-attractor.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
-  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
 
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
-  }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
 
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: radial-gradient(ellipse at center, #07101a 0%, #020509 75%);
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: grab; }
-  #cv.dragging { cursor: grabbing; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
 
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: flex; gap: 6px; margin-bottom: 8px; }
-  .seg .btn { flex: 1; padding: 7px 4px; text-align: center; }
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
 
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  input[type="checkbox"] { accent-color: var(--cyan); }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; }
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
 
-  .presets { display: grid; grid-template-columns: 1fr; gap: 6px; }
-  .pre {
-    background: transparent;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 6px 8px;
-    font: inherit;
-    cursor: pointer;
-    text-align: left;
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  .pre:hover { border-color: var(--amber); color: var(--amber); }
-  .pre.on { background: var(--amber); color: #1a1000; border-color: var(--amber); }
-  .pre small { display: block; color: var(--dim); font-size: 10px; }
-  .pre.on small { color: #4a3300; }
-
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  #chart { width: 100%; height: 130px; border: 1px solid var(--line); display: block; }
-
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  .eq { color: var(--amber); }
-  .hidden { display: none !important; }
-
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* Lorenz panel pieces */
+  #cv{cursor:grab;}
+  .stats .stat b{font-size:14px;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:6px;}
+  .wide{width:100%;text-align:left;}
+  #legend{position:fixed;right:40px;top:40px;z-index:54;text-align:right;font-size:10px;letter-spacing:1.5px;color:var(--dim);line-height:1.8;pointer-events:none;text-shadow:0 0 6px #000;}
+  body.hud-hidden #legend{opacity:0;}
+  @media (max-width:900px){ #legend{display:none;} }
 </style>
 </head>
 <body>
 
-<header>
-  <span class="logo">RV·LORENZ</span>
-  <span class="subtitle">LORENZ ATTRACTOR &amp; BUTTERFLY EFFECT &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">TRACING THE ATTRACTOR</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint"></div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+<div id="legend"></div>
 
-  <aside>
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>MODE</h4>
+    <div class="chips">
+      <button class="chip on" id="m-bfly" title="1">BUTTERFLY</button>
+      <button class="chip" id="m-cloud" title="2">CLOUD</button>
+    </div>
+    <div class="note" id="modeInfo"></div>
 
-    <div class="block">
-      <h3>MODE</h3>
-      <div class="seg">
-        <button class="btn on" id="modeBfly">BUTTERFLY</button>
-        <button class="btn" id="modeCloud">CLOUD</button>
-      </div>
-      <div class="info" id="modeInfo"></div>
+    <h4>SIMULATION</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="1" max="40" step="1"><b id="speedV"></b></div>
+    <div class="rangewrap only-bfly"><span>GAP</span><input id="eps" type="range" min="-10" max="-1" step="0.1" title="Starting difference between the two points"><b id="epsV"></b></div>
+    <div class="rangewrap only-bfly"><span>TRAIL</span><input id="trail" type="range" min="200" max="12000" step="100"><b id="trailV"></b></div>
+    <div class="rangewrap only-cloud"><span>POINTS</span><input id="npts" type="range" min="100" max="20000" step="100"><b id="nptsV"></b></div>
+    <div class="rangewrap only-cloud"><span>BLOB</span><input id="blob" type="range" min="-3" max="0.5" step="0.1" title="Size of the starting blob"><b id="blobV"></b></div>
+
+    <h4>THE THREE NUMBERS</h4>
+    <div class="rangewrap"><span>σ SIGMA</span><input id="sig" type="range" min="1" max="20" step="0.1"><b id="sigV"></b></div>
+    <div class="rangewrap"><span>ρ RHO</span><input id="rho" type="range" min="0" max="200" step="0.5"><b id="rhoV"></b></div>
+    <div class="rangewrap"><span>β BETA</span><input id="beta" type="range" min="0.5" max="6" step="0.001"><b id="betaV"></b></div>
+    <div class="chips" id="presets" style="margin-top:9px"></div>
+
+    <h4>THIS SETTING IS</h4>
+    <div class="stats">
+      <div class="stat"><b id="stKind">-</b><span>BEHAVIOUR</span></div>
+      <div class="stat"><b id="stLam">-</b><span>CHAOS RATE λ</span></div>
     </div>
 
-    <div class="block">
-      <h3>SIMULATION</h3>
-      <div class="row">
-        <button class="btn" id="playBtn">&#10074;&#10074; PAUSE</button>
-        <button class="btn amber" id="restartBtn">RESTART</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed</span><b id="speedV">6</b></div>
-        <input type="range" id="speed" min="1" max="40" step="1" value="6">
-      </div>
-
-      <div class="sliderline only-bfly">
-        <div class="lab"><span>Starting difference between the two</span><b id="epsV">0.000001</b></div>
-        <input type="range" id="eps" min="-10" max="-1" step="0.1" value="-6">
-      </div>
-      <div class="sliderline only-bfly">
-        <div class="lab"><span>Trail length</span><b id="trailV">2500</b></div>
-        <input type="range" id="trail" min="200" max="10000" step="100" value="2500">
-      </div>
-
-      <div class="sliderline only-cloud">
-        <div class="lab"><span>Number of points</span><b id="nV">1500</b></div>
-        <input type="range" id="nPts" min="100" max="6000" step="100" value="1500">
-      </div>
-      <div class="sliderline only-cloud">
-        <div class="lab"><span>Size of the starting blob</span><b id="blobV">0.05</b></div>
-        <input type="range" id="blob" min="-3" max="0.5" step="0.1" value="-1.3">
-      </div>
-    </div>
-
-    <div class="block">
-      <h3>THE THREE NUMBERS</h3>
-      <div class="sliderline">
-        <div class="lab"><span>&sigma; sigma</span><b id="sigV">10</b></div>
-        <input type="range" id="sig" min="1" max="20" step="0.1" value="10">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>&rho; rho (the heat)</span><b id="rhoV">28</b></div>
-        <input type="range" id="rho" min="0" max="150" step="0.5" value="28">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>&beta; beta</span><b id="betaV">2.667</b></div>
-        <input type="range" id="beta" min="0.5" max="6" step="0.01" value="2.667">
-      </div>
-      <div class="presets" id="presets"></div>
-    </div>
-
-    <div class="block">
-      <h3>VIEW</h3>
-      <div class="seg">
-        <button class="btn" id="viewXZ">SIDE</button>
-        <button class="btn" id="viewXY">TOP</button>
-        <button class="btn on" id="view3D">3D</button>
-      </div>
-      <div class="row"><label for="autoChk">Slowly spin the view</label><input type="checkbox" id="autoChk" checked></div>
-    </div>
-
-    <div class="block only-bfly">
-      <h3>DISTANCE BETWEEN THE TWO</h3>
+    <div class="only-bfly">
+      <h4>DISTANCE BETWEEN THE TWO</h4>
       <div class="stats">
+        <div class="stat"><b id="stDist">-</b><span>APART NOW</span></div>
         <div class="stat"><b id="stTime">0</b><span>TIME</span></div>
-        <div class="stat"><b id="stDist">-</b><span>DISTANCE APART</span></div>
-        <div class="stat"><b id="stDiv">waiting</b><span>PULLED APART AT</span></div>
+        <div class="stat"><b id="stDiv">not yet</b><span>PULLED APART AT</span></div>
         <div class="stat"><b id="stPred">-</b><span>EXPECTED AT</span></div>
       </div>
-      <canvas id="chart" width="320" height="130"></canvas>
-      <div class="info" style="margin-top:6px">
-        Cyan line: how far apart the two points are (log scale).
-        The amber dashed line is the growth chaos predicts.
-      </div>
+      <canvas class="chart" id="chDist" style="height:110px"></canvas>
+      <div class="note">Cyan: the real gap, on a log scale. Amber dashes: the growth that λ predicts.</div>
+
+      <h4>X OVER TIME</h4>
+      <canvas class="chart" id="chX" style="height:76px"></canvas>
+      <div class="note">The two lines run as one, then part.</div>
+
+      <h4>LORENZ'S MAP</h4>
+      <canvas class="chart" id="chMap" style="height:170px"></canvas>
+      <div class="note">Each peak height of z (across) against the next peak (up). In chaos the dots still fall on one sharp curve.</div>
     </div>
 
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info">
-        In 1963 the meteorologist Edward Lorenz simplified the weather into three equations:<br>
-        <span class="eq">dx = &sigma;(y &minus; x)</span><br>
-        <span class="eq">dy = x(&rho; &minus; z) &minus; y</span><br>
-        <span class="eq">dz = xy &minus; &beta;z</span><br>
-        They look simple, but the path they draw never repeats and never settles.
-        Two points that start almost in the same place end up far apart. This is the
-        <b>butterfly effect</b>, and it is why weather cannot be predicted far ahead.
-      </div>
+    <h4>VIEW</h4>
+    <div class="chips">
+      <button class="chip" id="v-side">SIDE</button>
+      <button class="chip" id="v-front">FRONT</button>
+      <button class="chip" id="v-top">TOP</button>
+      <button class="chip on" id="v-3d">3D</button>
     </div>
 
-  </aside>
-</main>
+    <h4>COLOUR</h4>
+    <div class="chips" id="cols"></div>
+
+    <h4>SHOW</h4>
+    <div class="chips" id="shows"></div>
+
+    <h4>EQUATIONS</h4>
+    <div class="note">dx = σ(y − x)<br>dy = x(ρ − z) − y<br>dz = xy − βz</div>
+  </div>
+</div>
+
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO TURN · RIGHT-DRAG TO MOVE · SCROLL OR PINCH TO ZOOM</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings and charts (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+    <button class="btn" id="btn-split" title="Put B back beside A, or make a new blob, right where things are now (S)">SPLIT AGAIN</button>
+    <button class="btn" id="btn-restart" title="New random starting point (N)">RESTART</button>
+    <button class="btn" id="btn-reset" title="Every setting back to the start (T)">RESET ALL</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Centre the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE LORENZ ATTRACTOR</h3>
+  <p><b>THE STORY</b> In 1963 the meteorologist Edward Lorenz boiled a model of rising and sinking air down to three equations. Tiny differences in the starting numbers led to completely different futures.</p>
+  <p><b>THE ATTRACTOR</b> The path is drawn towards a butterfly-shaped set, circling one wing, then the other, without ever repeating at the classic setting (σ 10, ρ 28, β 8/3).</p>
+  <p><b>λ, THE CHAOS RATE</b> The largest Lyapunov exponent: how fast two neighbouring paths separate. Above zero means chaos. It is measured here for your settings, so it is an estimate.</p>
+  <p><b>THE MAP</b> Lorenz noticed that each peak of z almost completely decides the height of the next one.</p>
+  <p><b>THE NUMBERS</b> Solved with 4th-order Runge-Kutta steps of 0.005. Because of chaos, the exact path differs a little between computers over long runs, but the butterfly shape stays.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  // ------------------------------------------------------------------
-  // Setup
-  // ------------------------------------------------------------------
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const chart = $('chart');
-  const cctx = chart.getContext('2d');
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+const DT = 0.005, MAXT = 12000, CLASSIC = 8 / 3;
 
-  const COL = { cyan: '#00e5ff', amber: '#ffb000', magenta: '#ff3d9a', text: '#bfeaf2', dim: '#5f8794' };
-  const FONT = '12px "Courier New", ui-monospace, monospace';
-  const DT = 0.005;                 // integration time step
-  const LYAPUNOV = 0.9056;          // largest Lyapunov exponent of the classic Lorenz system
-  const MAXT = 12000;               // capacity of each trail
-  const BUCKETS = 12;               // colour groups for the cloud
+// ------------------------------------------------------------------
+// The Lorenz system, 4th-order Runge-Kutta, on the point at a[o..o+2]
+// ------------------------------------------------------------------
+function rk4(a, o) {
+  const s = S.sigma, r = S.rho, b = S.beta, h = DT;
+  const x = a[o], y = a[o + 1], z = a[o + 2];
+  const ax = s * (y - x), ay = x * (r - z) - y, az = x * y - b * z;
+  let X = x + h / 2 * ax, Y = y + h / 2 * ay, Z = z + h / 2 * az;
+  const bx = s * (Y - X), by = X * (r - Z) - Y, bz = X * Y - b * Z;
+  X = x + h / 2 * bx; Y = y + h / 2 * by; Z = z + h / 2 * bz;
+  const cx = s * (Y - X), cy = X * (r - Z) - Y, cz = X * Y - b * Z;
+  X = x + h * cx; Y = y + h * cy; Z = z + h * cz;
+  const dx = s * (Y - X), dy = X * (r - Z) - Y, dz = X * Y - b * Z;
+  a[o] = x + h / 6 * (ax + 2 * bx + 2 * cx + dx);
+  a[o + 1] = y + h / 6 * (ay + 2 * by + 2 * cy + dy);
+  a[o + 2] = z + h / 6 * (az + 2 * bz + 2 * cz + dz);
+}
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function freshPoint() {
+  const s = new Float64Array([1 + Math.random(), 1 + Math.random(), 10 + Math.random()]);
+  for (let i = 0; i < 4000; i++) rk4(s, 0);       // run it on to the attractor
+  return s;
+}
+function gauss() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); }
 
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function gauss() {
-    let u = 0, v = 0;
-    while (u === 0) u = Math.random();
-    while (v === 0) v = Math.random();
-    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+// ------------------------------------------------------------------
+// State
+// ------------------------------------------------------------------
+const DEFAULTS = { mode: 'bfly', sigma: 10, rho: 28, beta: CLASSIC, speed: 6, eps: 1e-6, trailLen: 3000, nPts: 3000, blob: Math.pow(10, -1.3), col: 0 };
+const SHOW_DEFAULTS = { glow: true, spin: true, axes: false, points: true, streaks: true };
+const S = Object.assign({ playing: true, t: 0, steps: 0 }, DEFAULTS, SHOW_DEFAULTS);
+
+const trail = () => ({ s: new Float64Array(3), buf: new Float32Array(MAXT * 3), spd: new Float32Array(MAXT), head: 0, count: 0, proj: new Float32Array(MAXT * 2) });
+const A = trail(), B = trail();
+let start = new Float64Array(3);          // where A began, for share links
+let histT = [], histD = [], histXA = [], histXB = [], peaks = [], divergedAt = null, z1 = 0, z2 = 0;
+let cloud = new Float64Array(0), groups = [], cloudNow = new Float32Array(0), cloudWas = new Float32Array(0);
+let lambda = 0;
+
+function pushTrail(T) {
+  const i = T.head * 3, x = T.s[0], y = T.s[1], z = T.s[2];
+  T.buf[i] = x; T.buf[i + 1] = y; T.buf[i + 2] = z;
+  T.spd[T.head] = Math.hypot(S.sigma * (y - x), x * (S.rho - z) - y, x * y - S.beta * z);
+  T.head = (T.head + 1) % MAXT;
+  if (T.count < MAXT) T.count++;
+}
+
+// chaos rate (largest Lyapunov exponent) of the current settings, by following a close neighbour
+function measureLambda() {
+  const a = freshPoint(), b = new Float64Array(a), d0 = 1e-8;
+  for (let i = 0; i < 4000; i++) rk4(a, 0);
+  b.set(a); b[0] += d0;
+  let sum = 0, n = 0;
+  for (let i = 0; i < 4000; i++) {
+    for (let k = 0; k < 20; k++) { rk4(a, 0); rk4(b, 0); }
+    let d = dist(a, b);
+    if (!(d > 0)) { b.set(a); b[0] += d0; continue; }
+    sum += Math.log(d / d0); n++;
+    for (let j = 0; j < 3; j++) b[j] = a[j] + (b[j] - a[j]) * d0 / d;
   }
+  lambda = n ? sum / (n * 20 * DT) : -1;
+  $('stKind').textContent = lambda > 0.05 ? 'CHAOTIC' : lambda < -0.05 ? 'SETTLES' : 'LOOPS';
+  $('stLam').textContent = (Math.abs(lambda) < 0.005 ? 0 : lambda).toFixed(2);
+}
+let lambdaTimer = 0;
+const measureSoon = () => { $('stKind').textContent = '...'; clearTimeout(lambdaTimer); lambdaTimer = setTimeout(() => { measureLambda(); drawCharts(); }, 250); };
 
-  // ------------------------------------------------------------------
-  // State
-  // ------------------------------------------------------------------
-  const S = {
-    mode: 'bfly',
-    sigma: 10, rho: 28, beta: 8 / 3,
-    speed: 6,
-    playing: true,
-    eps: 1e-6,
-    trailLen: 2500,
-    nPts: 1500,
-    blob: Math.pow(10, -1.3),
-    yaw: 0.6, pitch: 0.3, zoom: 1,
-    autoSpin: true,
-    t: 0,
-    steps: 0
-  };
-
-  // two trails for the butterfly mode
-  const A = { s: new Float64Array(3), buf: new Float32Array(MAXT * 3), head: 0, count: 0 };
-  const B = { s: new Float64Array(3), buf: new Float32Array(MAXT * 3), head: 0, count: 0 };
-  const projA = new Float32Array(MAXT * 2);
-  const projB = new Float32Array(MAXT * 2);
-
-  // separation history
-  let histT = [], histD = [];
-  let divergedAt = null;
-
-  // cloud
-  let cloud = new Float64Array(0);
-  let cloudBucket = new Uint8Array(0);
-  let cloudProj = new Float32Array(0);
-
-  let W = 0, H = 0, dpr = 1;
-
-  // ------------------------------------------------------------------
-  // The Lorenz system, integrated with 4th-order Runge-Kutta
-  // ------------------------------------------------------------------
-  function rk4(a, o, dt) {
-    const sg = S.sigma, r = S.rho, b = S.beta;
-    const x = a[o], y = a[o + 1], z = a[o + 2];
-
-    const k1x = sg * (y - x), k1y = x * (r - z) - y, k1z = x * y - b * z;
-
-    const x2 = x + 0.5 * dt * k1x, y2 = y + 0.5 * dt * k1y, z2 = z + 0.5 * dt * k1z;
-    const k2x = sg * (y2 - x2), k2y = x2 * (r - z2) - y2, k2z = x2 * y2 - b * z2;
-
-    const x3 = x + 0.5 * dt * k2x, y3 = y + 0.5 * dt * k2y, z3 = z + 0.5 * dt * k2z;
-    const k3x = sg * (y3 - x3), k3y = x3 * (r - z3) - y3, k3z = x3 * y3 - b * z3;
-
-    const x4 = x + dt * k3x, y4 = y + dt * k3y, z4 = z + dt * k3z;
-    const k4x = sg * (y4 - x4), k4y = x4 * (r - z4) - y4, k4z = x4 * y4 - b * z4;
-
-    a[o]     = x + dt / 6 * (k1x + 2 * k2x + 2 * k3x + k4x);
-    a[o + 1] = y + dt / 6 * (k1y + 2 * k2y + 2 * k3y + k4y);
-    a[o + 2] = z + dt / 6 * (k1z + 2 * k2z + 2 * k3z + k4z);
+function resetHistory() {
+  S.t = 0; S.steps = 0;
+  histT = [0]; histD = [S.eps]; histXA = [A.s[0]]; histXB = [B.s[0]];
+  divergedAt = null; z1 = z2 = 0;
+}
+function begin(from) {                  // from: a starting point, or nothing for where things are now
+  if (from) { start = new Float64Array(from); A.s.set(from); A.head = A.count = 0; peaks = []; }
+  B.s.set([A.s[0] + S.eps, A.s[1], A.s[2]]);
+  B.head = B.count = 0;
+  resetHistory();
+  if (S.mode === 'bfly') { pushTrail(A); pushTrail(B); }
+  else makeCloud();
+  dirty = true;
+  updateStats();
+}
+function makeCloud() {
+  const n = S.nPts, xs = new Float64Array(n);
+  cloud = new Float64Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < 3; j++) cloud[i * 3 + j] = A.s[j] + gauss() * S.blob;
+    xs[i] = cloud[i * 3];
   }
+  // colour by where each point started, so you can watch the colours mix
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => xs[a] - xs[b]);
+  groups = Array.from({ length: 12 }, () => []);
+  order.forEach((p, r) => groups[Math.floor(r / n * 12)].push(p));
+  cloudNow = new Float32Array(n * 2); cloudWas = new Float32Array(n * 2);
+}
 
-  // run a point forward so it lands on the attractor
-  function warmUp(s, time) {
-    const n = Math.round(time / DT);
-    for (let i = 0; i < n; i++) rk4(s, 0, DT);
+function advance(steps) {
+  if (S.mode === 'bfly') {
+    for (let i = 0; i < steps; i++) {
+      rk4(A.s, 0); rk4(B.s, 0);
+      S.steps++; S.t += DT;
+      // peaks of z, for Lorenz's map
+      const z = A.s[2];
+      if (z1 > z2 && z1 > z && z2 > 0) { peaks.push(z1); if (peaks.length > 500) peaks.shift(); }
+      z2 = z1; z1 = z;
+      if (S.steps % 2 === 0) { pushTrail(A); pushTrail(B); }
+      if (S.steps % 5 === 0) {
+        const d = dist(A.s, B.s);
+        histT.push(S.t); histD.push(Math.max(d, 1e-14)); histXA.push(A.s[0]); histXB.push(B.s[0]);
+        if (divergedAt === null && d > 1) divergedAt = S.t;
+        if (histT.length > 8000) for (const h of [histT, histD, histXA, histXB]) h.splice(0, 1000);
+      }
+    }
+  } else {
+    for (let i = 0; i < steps; i++) {
+      rk4(A.s, 0); S.steps++; S.t += DT;
+      for (let p = 0; p < cloud.length; p += 3) rk4(cloud, p);
+    }
   }
+}
 
-  // ------------------------------------------------------------------
-  // Start / restart
-  // ------------------------------------------------------------------
-  function pushTrail(T) {
-    const i = T.head * 3;
-    T.buf[i] = T.s[0]; T.buf[i + 1] = T.s[1]; T.buf[i + 2] = T.s[2];
-    T.head = (T.head + 1) % MAXT;
-    if (T.count < MAXT) T.count++;
+// ------------------------------------------------------------------
+// Camera: everything eases towards a goal
+// ------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, dirty = true, hudHidden = false;
+const cam = { yaw: 0.6, pitch: 0.3, zoom: 1, px: 0, py: 0, cx: 0, cy: 0, k: 1, zc: 27 };
+const goal = { yaw: 0.6, pitch: 0.3, zoom: 1, px: 0, py: 0 };
+let spinV = 0, tiltV = 0;
+
+function freeArea() {
+  if (hudHidden) return { l: 20, r: W - 20, t: 20, b: H - 20 };
+  const open = $('ctl').classList.contains('show'), wide = W > 900;
+  const l = wide && open ? 332 : 14, r = W - (wide ? 30 : 10);
+  const t = wide ? 40 : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : 46;
+  const b = $('dock').offsetTop - 4;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function frameTarget() {
+  const F = freeArea();
+  return { cx: (F.l + F.r) / 2, cy: (F.t + F.b) / 2, k: Math.min((F.r - F.l) / Math.max(62, 2.3 * S.rho), (F.b - F.t) / Math.max(52, 1.8 * S.rho + 6)), zc: Math.max(0, S.rho - 1) };
+}
+function updateCamera(dt, snap) {
+  if (S.spin && S.playing && !dragging) goal.yaw += 0.21 * dt;
+  if (!dragging && (spinV || tiltV)) {                 // glide after a flick
+    goal.yaw += spinV * dt; goal.pitch = clamp(goal.pitch + tiltV * dt, -Math.PI / 2, Math.PI / 2);
+    const f = Math.exp(-4 * dt); spinV *= f; tiltV *= f;
+    if (Math.abs(spinV) + Math.abs(tiltV) < 0.02) spinV = tiltV = 0;
   }
+  const t = frameTarget(), k = snap ? 1 : ease(12, dt), slow = snap ? 1 : ease(6, dt);
+  let moved = 0;
+  const to = (key, value, rate) => { const d = (value - cam[key]) * rate; if (Math.abs(value - cam[key]) > 1e-4) { cam[key] += d; moved = 1; } };
+  // zoom and pan move in step, so the point under the cursor stays put
+  to('yaw', goal.yaw, k); to('pitch', goal.pitch, k); to('zoom', goal.zoom, k); to('px', goal.px, k); to('py', goal.py, k);
+  to('cx', t.cx, slow); to('cy', t.cy, slow); to('k', t.k, slow); to('zc', t.zc, slow);
+  if (moved) dirty = true;
+}
+let cyaw = 1, syaw = 0, cp = 1, sp = 0, sc = 1, ox = 0, oy = 0;
+function prepare() {
+  cyaw = Math.cos(cam.yaw); syaw = Math.sin(cam.yaw); cp = Math.cos(cam.pitch); sp = Math.sin(cam.pitch);
+  sc = cam.k * cam.zoom; ox = cam.cx + cam.px; oy = cam.cy + cam.py;
+}
+function project(x, y, z, out, i) {
+  out[2 * i] = ox + (x * cyaw - y * syaw) * sc;
+  out[2 * i + 1] = oy - ((x * syaw + y * cyaw) * sp + (z - cam.zc) * cp) * sc;
+}
+function zoomAt(x, y, f) {
+  const z = clamp(goal.zoom * f, 0.3, 12), r = z / goal.zoom, dx = x - cam.cx, dy = y - cam.cy;
+  goal.px = dx - (dx - goal.px) * r; goal.py = dy - (dy - goal.py) * r; goal.zoom = z;
+}
+function setView(name, yaw, pitch) {
+  if (name !== '3d') setShow('spin', false);
+  spinV = tiltV = 0;
+  goal.yaw = yaw + 2 * Math.PI * Math.round((goal.yaw - yaw) / (2 * Math.PI));     // the short way round
+  goal.pitch = pitch;
+  markView(name);
+}
+const markView = name => ['side', 'front', 'top', '3d'].forEach(v => $('v-' + v).classList.toggle('on', v === name));
+function goHome() { goal.zoom = 1; goal.px = goal.py = 0; spinV = tiltV = 0; }
 
-  function restart() {
-    S.t = 0;
-    S.steps = 0;
-    if (S.mode === 'bfly') {
-      const s = new Float64Array([1 + Math.random(), 1 + Math.random(), 10 + Math.random()]);
-      warmUp(s, 20);
-      A.s.set(s);
-      B.s.set([s[0] + S.eps, s[1], s[2]]);
-      A.head = A.count = B.head = B.count = 0;
-      pushTrail(A); pushTrail(B);
-      histT = [0]; histD = [S.eps];
-      divergedAt = null;
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+const THEMES = ['A AND B', 'BY SPEED', 'BY HEIGHT', 'RED AND WHITE'];
+const PAIRS = [['#00e5ff', '#ff3d9a'], null, null, ['#ff2b2b', '#e8edf2']];
+const HUES = 24;
+const hue = i => 'hsl(' + Math.round(230 - i / (HUES - 1) * 230) + ',95%,60%)';     // blue (low) to red (high)
+
+function drawTrail(T, color) {
+  const n = Math.min(T.count, S.trailLen);
+  if (n < 2) return;
+  const first = (T.head - n + MAXT) % MAXT, p = T.proj;
+  for (let i = 0; i < n; i++) { const j = (first + i) % MAXT * 3; project(T.buf[j], T.buf[j + 1], T.buf[j + 2], p, i); }
+  const chunks = 24, per = Math.ceil(n / chunks);
+  ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+  const top = S.col === 1 ? 14 * S.rho : 1.8 * S.rho;           // rough upper end of the colour scale
+  for (let c = 0; c < chunks; c++) {
+    const a = c * per, b = Math.min(n - 1, (c + 1) * per);
+    if (a >= b) break;
+    ctx.globalAlpha = 0.08 + 0.92 * Math.pow((c + 1) / chunks, 1.5);
+    if (color) {
+      ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(p[2 * a], p[2 * a + 1]);
+      for (let i = a + 1; i <= b; i++) ctx.lineTo(p[2 * i], p[2 * i + 1]);
+      ctx.stroke();
     } else {
-      const s = new Float64Array([1 + Math.random(), 1 + Math.random(), 10 + Math.random()]);
-      warmUp(s, 20);
-      const n = S.nPts;
-      cloud = new Float64Array(n * 3);
-      cloudBucket = new Uint8Array(n);
-      cloudProj = new Float32Array(n * 2);
-      const xs = new Float64Array(n);
-      for (let i = 0; i < n; i++) {
-        cloud[i * 3]     = s[0] + gauss() * S.blob;
-        cloud[i * 3 + 1] = s[1] + gauss() * S.blob;
-        cloud[i * 3 + 2] = s[2] + gauss() * S.blob;
-        xs[i] = cloud[i * 3];
-      }
-      // colour each point by where it started, so you can watch the colours mix
-      // (by rank, so every colour group holds the same number of points)
-      const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => xs[a] - xs[b]);
-      for (let r = 0; r < n; r++) {
-        cloudBucket[order[r]] = Math.min(BUCKETS - 1, Math.floor(r / n * BUCKETS));
-      }
-    }
-    updateStats();
-  }
-
-  // ------------------------------------------------------------------
-  // One animation tick of physics
-  // ------------------------------------------------------------------
-  function advance() {
-    const n = S.speed;
-    if (S.mode === 'bfly') {
-      for (let i = 0; i < n; i++) {
-        rk4(A.s, 0, DT);
-        rk4(B.s, 0, DT);
-        S.steps++;
-        S.t += DT;
-        if (S.steps % 2 === 0) { pushTrail(A); pushTrail(B); }
-        if (S.steps % 5 === 0) {
-          const dx = A.s[0] - B.s[0], dy = A.s[1] - B.s[1], dz = A.s[2] - B.s[2];
-          const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          histT.push(S.t);
-          histD.push(Math.max(d, 1e-14));
-          if (divergedAt === null && d > 1) divergedAt = S.t;
-          if (histT.length > 8000) { histT.splice(0, 1000); histD.splice(0, 1000); }
-        }
-      }
-    } else {
-      const total = cloud.length / 3;
-      for (let i = 0; i < n; i++) {
-        for (let p = 0; p < total; p++) rk4(cloud, p * 3, DT);
-        S.steps++;
-        S.t += DT;
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // Camera / projection
-  // ------------------------------------------------------------------
-  let cyaw = 1, syaw = 0, cp = 1, sp = 0, scale = 6;
-
-  function prepareCamera() {
-    cyaw = Math.cos(S.yaw); syaw = Math.sin(S.yaw);
-    cp = Math.cos(S.pitch); sp = Math.sin(S.pitch);
-    const extent = Math.max(60, S.rho * 1.5 + 20);
-    scale = Math.min(W, H) / extent * 0.95 * S.zoom;
-  }
-
-  // writes screen x, y into out[2*i], out[2*i+1]
-  function project(x, y, z, out, i) {
-    const Z = z - (S.rho - 1);                 // centre the picture on the attractor
-    const x1 = x * cyaw - y * syaw;
-    const y1 = x * syaw + y * cyaw;
-    const z2 = y1 * sp + Z * cp;
-    out[2 * i]     = W / 2 + x1 * scale;
-    out[2 * i + 1] = H / 2 - z2 * scale;
-  }
-
-  // ------------------------------------------------------------------
-  // Drawing
-  // ------------------------------------------------------------------
-  function drawTrail(T, proj, color, glow) {
-    const visible = Math.min(T.count, S.trailLen);
-    if (visible < 2) return;
-    const start = (T.head - visible + MAXT) % MAXT;
-    for (let i = 0; i < visible; i++) {
-      const j = ((start + i) % MAXT) * 3;
-      project(T.buf[j], T.buf[j + 1], T.buf[j + 2], proj, i);
-    }
-    // draw in chunks so older parts fade out
-    const chunks = 28;
-    const per = Math.ceil(visible / chunks);
-    ctx.lineWidth = 1.7;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = color;
-    for (let c = 0; c < chunks; c++) {
-      const a = c * per, b = Math.min(visible - 1, (c + 1) * per);
-      if (a >= b) break;
-      ctx.globalAlpha = 0.06 + 0.94 * Math.pow((c + 1) / chunks, 1.6);
+      let last = -1;
       ctx.beginPath();
-      ctx.moveTo(proj[2 * a], proj[2 * a + 1]);
-      for (let i = a + 1; i <= b; i++) ctx.lineTo(proj[2 * i], proj[2 * i + 1]);
+      for (let i = a; i < b; i++) {
+        const j = (first + i) % MAXT, v = S.col === 1 ? T.spd[j] : T.buf[j * 3 + 2];
+        const h = clamp(Math.floor(v / (top || 1) * HUES), 0, HUES - 1);
+        if (h !== last) {
+          if (last >= 0) ctx.stroke();
+          ctx.strokeStyle = hue(h); ctx.beginPath(); ctx.moveTo(p[2 * i], p[2 * i + 1]); last = h;
+        }
+        ctx.lineTo(p[2 * i + 2], p[2 * i + 3]);
+      }
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-    // bright head
-    const hx = proj[2 * (visible - 1)], hy = proj[2 * (visible - 1) + 1];
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = glow;
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.arc(hx, hy, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
   }
-
-  function drawCloud() {
-    const n = cloud.length / 3;
-    for (let i = 0; i < n; i++) {
-      project(cloud[i * 3], cloud[i * 3 + 1], cloud[i * 3 + 2], cloudProj, i);
-    }
-    const size = n > 3000 ? 2 : 2.6;
-    for (let b = 0; b < BUCKETS; b++) {
-      ctx.fillStyle = 'hsl(' + Math.round(b / BUCKETS * 330) + ', 92%, 60%)';
-      for (let i = 0; i < n; i++) {
-        if (cloudBucket[i] !== b) continue;
-        ctx.fillRect(cloudProj[2 * i] - size / 2, cloudProj[2 * i + 1] - size / 2, size, size);
+  ctx.globalAlpha = 1;
+}
+function drawHead(T, color) {
+  const i = Math.min(T.count, S.trailLen) - 1;
+  if (i < 0) return;
+  const q = new Float32Array(2);
+  project(T.s[0], T.s[1], T.s[2], q, 0);
+  for (const [r, a] of [[11, 0.18], [6.5, 0.4], [3.5, 1]]) {
+    ctx.globalAlpha = a; ctx.fillStyle = r > 4 ? color : '#fff';
+    ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawCloud() {
+  const n = cloud.length / 3, size = n > 8000 ? 1.6 : n > 3000 ? 2 : 2.6;
+  [cloudWas, cloudNow] = [cloudNow, cloudWas];
+  for (let i = 0; i < n; i++) project(cloud[i * 3], cloud[i * 3 + 1], cloud[i * 3 + 2], cloudNow, i);
+  groups.forEach((g, b) => {
+    const color = 'hsl(' + b * 28 + ',92%,60%)';
+    ctx.fillStyle = color;
+    for (const i of g) ctx.fillRect(cloudNow[2 * i] - size / 2, cloudNow[2 * i + 1] - size / 2, size, size);
+    if (S.streaks && S.playing && !dragging) {          // a short tail from where each point just was
+      ctx.strokeStyle = color; ctx.lineWidth = size * 0.6; ctx.globalAlpha = 0.45; ctx.beginPath();
+      for (const i of g) {
+        const dx = cloudNow[2 * i] - cloudWas[2 * i], dy = cloudNow[2 * i + 1] - cloudWas[2 * i + 1];
+        if (cloudWas[2 * i] && dx * dx + dy * dy < 3600) { ctx.moveTo(cloudWas[2 * i], cloudWas[2 * i + 1]); ctx.lineTo(cloudNow[2 * i], cloudNow[2 * i + 1]); }
       }
-    }
-  }
-
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.font = FONT;
-    prepareCamera();
-
-    if (S.mode === 'bfly') {
-      ctx.globalCompositeOperation = 'lighter';      // glowing trails
-      drawTrail(A, projA, COL.cyan, COL.cyan);
-      drawTrail(B, projB, COL.magenta, COL.magenta);
-      ctx.globalCompositeOperation = 'source-over';
-    } else {
-      drawCloud();                                    // plain colours so the mixing is visible
-    }
-
-    // legend
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = 'bold 13px "Courier New", monospace';
-    if (S.mode === 'bfly') {
-      ctx.fillStyle = COL.cyan;    ctx.fillText('● POINT A', 18, 26);
-      ctx.fillStyle = COL.magenta; ctx.fillText('● POINT B', 130, 26);
-      ctx.fillStyle = COL.dim;
-      ctx.font = FONT;
-      ctx.fillText('B started ' + fmtEps(S.eps) + ' away from A', 18, 46);
-    } else {
-      ctx.fillStyle = COL.cyan;
-      ctx.fillText(S.nPts.toLocaleString('en-US') + ' POINTS, ALL STARTED IN ONE TINY BLOB', 18, 26);
-      ctx.fillStyle = COL.dim;
-      ctx.font = FONT;
-      ctx.fillText('colour = where each point started', 18, 46);
-    }
-    ctx.font = FONT;
-  }
-
-  function fmtEps(e) {
-    if (e >= 0.001) return String(+e.toPrecision(2));
-    return e.toExponential(0).replace('e-', ' × 10^-');
-  }
-
-  // ------------------------------------------------------------------
-  // Separation chart (butterfly mode)
-  // ------------------------------------------------------------------
-  function drawChart() {
-    const w = chart.clientWidth || 320, h = 130;
-    const r = Math.min(window.devicePixelRatio || 1, 2);
-    if (chart.width !== Math.round(w * r)) { chart.width = Math.round(w * r); chart.height = Math.round(h * r); }
-    cctx.setTransform(r, 0, 0, r, 0, 0);
-    cctx.clearRect(0, 0, w, h);
-    cctx.font = '10px "Courier New", monospace';
-
-    const padL = 34, padR = 8, padT = 8, padB = 18;
-    const pw = w - padL - padR, ph = h - padT - padB;
-    const yMin = Math.floor(Math.log10(S.eps)) - 0.5;
-    const yMax = 2;
-    const tMax = Math.max(5, S.t * 1.05);
-    const X = (t) => padL + t / tMax * pw;
-    const Y = (lg) => padT + ph - (clamp(lg, yMin, yMax) - yMin) / (yMax - yMin) * ph;
-
-    // grid and labels
-    cctx.strokeStyle = 'rgba(0,229,255,0.12)';
-    cctx.fillStyle = COL.dim;
-    cctx.textAlign = 'right';
-    cctx.textBaseline = 'middle';
-    for (let e = Math.ceil(yMin); e <= yMax; e += (yMax - yMin > 9 ? 2 : 1)) {
-      const y = Y(e);
-      cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(padL + pw, y); cctx.stroke();
-      cctx.fillText('1e' + e, padL - 4, y);
-    }
-    cctx.textAlign = 'center';
-    cctx.textBaseline = 'top';
-    const tickStep = tMax > 60 ? 20 : tMax > 25 ? 10 : 5;
-    for (let t = 0; t <= tMax; t += tickStep) {
-      cctx.fillText(String(t), X(t), padT + ph + 4);
-    }
-
-    // the size of the attractor: the two points can never be further apart than this
-    cctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    cctx.setLineDash([2, 3]);
-    cctx.beginPath(); cctx.moveTo(padL, Y(1.6)); cctx.lineTo(padL + pw, Y(1.6)); cctx.stroke();
-    cctx.setLineDash([]);
-
-    // growth predicted by chaos (only meaningful for the classic setting)
-    cctx.strokeStyle = COL.amber;
-    cctx.setLineDash([5, 4]);
-    cctx.beginPath();
-    cctx.moveTo(X(0), Y(Math.log10(S.eps)));
-    const tHit = (yMax - Math.log10(S.eps)) / (LYAPUNOV / Math.LN10);
-    cctx.lineTo(X(Math.min(tHit, tMax)), Y(Math.log10(S.eps) + Math.min(tHit, tMax) * LYAPUNOV / Math.LN10));
-    cctx.stroke();
-    cctx.setLineDash([]);
-
-    // measured distance
-    cctx.strokeStyle = COL.cyan;
-    cctx.lineWidth = 1.5;
-    cctx.beginPath();
-    for (let i = 0; i < histT.length; i++) {
-      const x = X(histT[i]), y = Y(Math.log10(histD[i]));
-      if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
-    }
-    cctx.stroke();
-    cctx.lineWidth = 1;
-  }
-
-  // ------------------------------------------------------------------
-  // Stats
-  // ------------------------------------------------------------------
-  function updateStats() {
-    if (S.mode !== 'bfly') return;
-    const d = histD.length ? histD[histD.length - 1] : S.eps;
-    $('stTime').textContent = S.t.toFixed(1);
-    $('stDist').textContent = d < 0.001 ? d.toExponential(1) : d.toFixed(d < 1 ? 3 : 1);
-    $('stDiv').textContent = divergedAt === null ? 'not yet' : 't = ' + divergedAt.toFixed(1);
-    // distance grows like eps * e^(0.906 t); it reaches 1 at t = ln(1/eps) / 0.906
-    $('stPred').textContent = 't ≈ ' + (Math.log(1 / S.eps) / LYAPUNOV).toFixed(1);
-    drawChart();
-  }
-
-  // ------------------------------------------------------------------
-  // Main loop
-  // ------------------------------------------------------------------
-  let lastStats = 0;
-  function frame(t) {
-    if (S.playing) advance();
-    if (S.autoSpin && !dragging && S.playing) S.yaw += 0.0035;
-    draw();
-    if (t - lastStats > 120) { updateStats(); lastStats = t; }
-    requestAnimationFrame(frame);
-  }
-
-  // ------------------------------------------------------------------
-  // Pointer: drag to rotate, wheel / pinch to zoom
-  // ------------------------------------------------------------------
-  const ptrs = new Map();
-  let dragging = false;
-  let pinchDist = 0;
-
-  function localPos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-
-  cv.addEventListener('pointerdown', (e) => {
-    cv.setPointerCapture(e.pointerId);
-    ptrs.set(e.pointerId, localPos(e));
-    if (ptrs.size === 1) { dragging = true; cv.classList.add('dragging'); }
-    if (ptrs.size === 2) {
-      const a = Array.from(ptrs.values());
-      pinchDist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      ctx.stroke(); ctx.globalAlpha = 1;
     }
   });
-  cv.addEventListener('pointermove', (e) => {
-    if (!ptrs.has(e.pointerId)) return;
-    const p = localPos(e), prev = ptrs.get(e.pointerId);
-    ptrs.set(e.pointerId, p);
-    if (ptrs.size === 1) {
-      S.yaw -= (p.x - prev.x) * 0.008;
-      S.pitch = clamp(S.pitch + (p.y - prev.y) * 0.008, -Math.PI / 2, Math.PI / 2);
-      markView('3D');
-    } else if (ptrs.size === 2) {
-      const a = Array.from(ptrs.values());
-      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
-      if (pinchDist > 0) S.zoom = clamp(S.zoom * d / pinchDist, 0.3, 8);
-      pinchDist = d;
+}
+function drawGuides() {
+  const q = new Float32Array(4);
+  ctx.font = '10px "Space Mono", monospace'; ctx.textAlign = 'left';
+  if (S.axes) {
+    const L = Math.max(25, S.rho * 0.9);
+    for (const [name, x, y, z] of [['X', L, 0, 0], ['Y', 0, L, 0], ['Z', 0, 0, Math.max(50, S.rho * 1.7)]]) {
+      project(0, 0, 0, q, 0); project(x, y, z, q, 1);
+      ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[2], q[3]); ctx.stroke();
+      ctx.fillStyle = '#7a8494'; ctx.fillText(name, q[2] + 5, q[3]);
     }
-  });
-  function pointerEnd(e) {
-    ptrs.delete(e.pointerId);
-    if (ptrs.size === 0) { dragging = false; cv.classList.remove('dragging'); }
   }
-  cv.addEventListener('pointerup', pointerEnd);
-  cv.addEventListener('pointercancel', pointerEnd);
-  cv.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    S.zoom = clamp(S.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 8);
-  }, { passive: false });
+  if (S.points) {                                     // where the equations stand still
+    const c = S.rho > 1 ? Math.sqrt(S.beta * (S.rho - 1)) : 0;
+    const list = c ? [[0, 0, 0], [c, c, S.rho - 1], [-c, -c, S.rho - 1]] : [[0, 0, 0]];
+    ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 1.2;
+    for (const [x, y, z] of list) {
+      project(x, y, z, q, 0);
+      ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, 7); ctx.moveTo(q[0] - 8, q[1]); ctx.lineTo(q[0] + 8, q[1]); ctx.moveTo(q[0], q[1] - 8); ctx.lineTo(q[0], q[1] + 8); ctx.stroke();
+    }
+  }
+}
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bg = ctx.createRadialGradient(cam.cx, cam.cy, 0, cam.cx, cam.cy, Math.max(W, H) * 0.7);
+  bg.addColorStop(0, '#0a0f18'); bg.addColorStop(1, '#040507');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  prepare();
+  drawGuides();
+  if (S.mode === 'bfly') {
+    const pair = PAIRS[S.col], a = pair ? pair[0] : '#00e5ff', b = pair ? pair[1] : '#ff3d9a';
+    if (S.glow) ctx.globalCompositeOperation = 'lighter';
+    drawTrail(A, pair && a); drawTrail(B, pair && b);
+    ctx.globalCompositeOperation = 'source-over';
+    drawHead(A, a); drawHead(B, b);
+  } else {
+    drawCloud();                              // plain colours, so the mixing shows
+  }
+}
 
-  // ------------------------------------------------------------------
-  // UI wiring
-  // ------------------------------------------------------------------
-  const PRESETS = [
-    { name: 'Classic chaos', note: 'sigma 10, rho 28, beta 8/3: the famous butterfly', sig: 10, rho: 28, beta: 8 / 3 },
-    { name: 'Calm', note: 'rho 14: the path spirals in and stops', sig: 10, rho: 14, beta: 8 / 3 },
-    { name: 'Edge of chaos', note: 'rho 24.5: wanders for a long time, then may settle', sig: 10, rho: 24.5, beta: 8 / 3 },
-    { name: 'Order inside chaos', note: 'rho 100: a clean repeating loop', sig: 10, rho: 100, beta: 8 / 3 }
-  ];
+// ---------- the three small charts ----------
+function chartContext(id) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight;
+  if (!w) return null;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.font = '9px "Space Mono", monospace';
+  return { g, w, h };
+}
+function line(g, n, X, Y, color, width) {
+  g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+  const step = Math.max(1, Math.floor(n / 900));
+  for (let i = 0; i < n; i += step) i ? g.lineTo(X(i), Y(i)) : g.moveTo(X(i), Y(i));
+  g.stroke();
+}
+function drawCharts() {
+  if (S.mode !== 'bfly' || !$('ctl').classList.contains('show')) return;
+  let c = chartContext('chDist');
+  if (c) {
+    const { g, w, h } = c, lo = Math.floor(Math.log10(S.eps)) - 0.5, hi = 2.3, tMax = Math.max(5, S.t * 1.05);
+    const X = t => 30 + t / tMax * (w - 36), Y = v => 6 + (h - 20) * (1 - (clamp(v, lo, hi) - lo) / (hi - lo));
+    g.fillStyle = '#7a8494'; g.strokeStyle = '#ffffff14'; g.lineWidth = 1; g.textAlign = 'right';
+    for (let e = Math.ceil(lo); e <= hi; e += hi - lo > 8 ? 3 : 2) { g.beginPath(); g.moveTo(30, Y(e)); g.lineTo(w - 6, Y(e)); g.stroke(); g.fillText('1e' + e, 27, Y(e) + 3); }
+    g.textAlign = 'center';
+    const gap = tMax > 100 ? 40 : tMax > 60 ? 20 : tMax > 25 ? 10 : 5;
+    for (let t = 0; t <= tMax; t += gap) g.fillText(t, X(t), h - 3);
+    if (lambda > 0.05) {
+      const slope = lambda / Math.LN10, e0 = Math.log10(S.eps), end = Math.min(tMax, (1.5 - e0) / slope);
+      g.setLineDash([5, 4]); line(g, 2, i => X(i * end), i => Y(e0 + i * end * slope), '#ffb000', 1); g.setLineDash([]);
+    }
+    line(g, histT.length, i => X(histT[i]), i => Y(Math.log10(histD[i])), '#4fd8ff', 1.4);
+  }
+  c = chartContext('chX');
+  if (c) {
+    const { g, w, h } = c, n = histXA.length, from = Math.max(0, n - 900), m = n - from;       // the last 22 time units
+    let max = 1;
+    for (let i = from; i < n; i++) max = Math.max(max, Math.abs(histXA[i]), Math.abs(histXB[i]));
+    const X = i => 4 + i / 899 * (w - 8), Y = v => h / 2 - v / max * (h / 2 - 5);
+    line(g, 2, i => 4 + i * (w - 8), () => h / 2, '#ffffff14', 1);
+    line(g, m, X, i => Y(histXB[from + i]), '#ff3d9a', 1.3);
+    line(g, m, X, i => Y(histXA[from + i]), '#4fd8ff', 1.3);
+  }
+  c = chartContext('chMap');
+  if (c) {
+    const { g, w, h } = c;
+    if (peaks.length < 3) { g.fillStyle = '#7a8494'; g.fillText('collecting peaks...', 8, 16); return; }
+    let lo = Infinity, hi = -Infinity;
+    for (const v of peaks) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const pad = Math.max(1, (hi - lo) * 0.06); lo -= pad; hi += pad;
+    const X = v => 8 + (v - lo) / (hi - lo) * (w - 16), Y = v => h - 8 - (v - lo) / (hi - lo) * (h - 16);
+    g.setLineDash([2, 4]); line(g, 2, i => X(i ? hi : lo), i => Y(i ? hi : lo), '#ffffff33', 1); g.setLineDash([]);
+    g.fillStyle = '#4fd8ff';
+    for (let i = 1; i < peaks.length; i++) g.fillRect(X(peaks[i - 1]) - 1.2, Y(peaks[i]) - 1.2, 2.4, 2.4);
+    g.fillStyle = '#ffb000';
+    const k = peaks.length - 1;
+    g.beginPath(); g.arc(X(peaks[k - 1]), Y(peaks[k]), 3, 0, 7); g.fill();
+  }
+}
+function updateStats() {
+  const d = histD[histD.length - 1];
+  $('stat').innerHTML = 'ρ <b>' + +S.rho.toFixed(2) + '</b> · TIME <b>' + S.t.toFixed(1) + '</b>';
+  if (S.mode !== 'bfly') return;
+  $('stTime').textContent = S.t.toFixed(1);
+  $('stDist').textContent = d < 0.001 ? d.toExponential(1) : d.toFixed(d < 1 ? 3 : 1);
+  $('stDiv').textContent = divergedAt === null ? 'not yet' : 't = ' + divergedAt.toFixed(1);
+  // the gap grows like eps × e^(λt), so it reaches 1 at t = ln(1/eps) / λ
+  $('stPred').textContent = lambda > 0.05 ? 't ≈ ' + (Math.log(1 / S.eps) / lambda).toFixed(1) : 'no chaos';
+  drawCharts();
+}
+function updateLegend() {
+  const pair = PAIRS[S.col] || ['#00e5ff', '#ff3d9a'];
+  const scale = S.col === 1 ? 'BLUE SLOW · RED FAST' : S.col === 2 ? 'BLUE LOW · RED HIGH' : '';
+  $('legend').innerHTML = S.mode === 'bfly'
+    ? '<span style="color:' + pair[0] + '">● POINT A</span> &nbsp; <span style="color:' + pair[1] + '">● POINT B</span><br>' + (scale || 'B STARTED ' + fmtGap(S.eps) + ' AWAY')
+    : S.nPts.toLocaleString('en-US') + ' POINTS FROM ONE TINY BLOB<br>COLOUR = WHERE EACH BEGAN';
+}
+const fmtGap = e => e >= 0.001 ? String(+e.toPrecision(2)) : e.toExponential(0);
 
-  PRESETS.forEach((p, i) => {
-    const b = document.createElement('button');
-    b.className = 'pre' + (i === 0 ? ' on' : '');
-    b.innerHTML = p.name + '<small>' + p.note + '</small>';
-    b.addEventListener('click', () => {
-      setParams(p.sig, p.rho, p.beta);
-      document.querySelectorAll('.pre').forEach((x) => x.classList.toggle('on', x === b));
-      restart();
+// ------------------------------------------------------------------
+// Pointer: drag to turn, right-drag to move, wheel or pinch to zoom
+// ------------------------------------------------------------------
+const ptrs = new Map();
+let dragging = false, panning = false, lastMove = 0, pinch = null;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  dragging = true; spinV = tiltV = 0; lastMove = e.timeStamp;
+  panning = e.button === 1 || e.button === 2 || e.shiftKey;
+  if (ptrs.size === 2) pinch = pinchState();
+  goal.yaw = cam.yaw; goal.pitch = cam.pitch;
+  cv.classList.add('dragging');
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY }, dx = p.x - prev.x, dy = p.y - prev.y;
+  ptrs.set(e.pointerId, p);
+  if (ptrs.size === 1) {
+    if (panning) { goal.px += dx; goal.py += dy; cam.px += dx; cam.py += dy; }
+    else {
+      const dt = Math.max(8, e.timeStamp - lastMove) / 1000;
+      goal.yaw -= dx * 0.008; goal.pitch = clamp(goal.pitch + dy * 0.008, -Math.PI / 2, Math.PI / 2);
+      spinV = spinV * 0.3 - dx * 0.008 / dt * 0.7; tiltV = tiltV * 0.3 + dy * 0.008 / dt * 0.7;
+      markView('3d');
+    }
+    lastMove = e.timeStamp;
+  } else if (ptrs.size === 2 && pinch) {
+    const now = pinchState();
+    if (pinch.d > 0 && now.d > 0) zoomAt(now.x, now.y, now.d / pinch.d);
+    goal.px += now.x - pinch.x; goal.py += now.y - pinch.y;
+    Object.assign(cam, { zoom: goal.zoom, px: goal.px, py: goal.py });
+    pinch = now; spinV = tiltV = 0;
+  }
+  dirty = true;
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (ptrs.size) { pinch = null; panning = true; spinV = tiltV = 0; return; }     // no jump when one finger lifts first
+  if (e.timeStamp - lastMove > 80 || panning) spinV = tiltV = 0;
+  dragging = false; cv.classList.remove('dragging'); dirty = true;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  zoomAt(e.clientX, e.clientY, e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018));
+}, { passive: false });
+
+// ------------------------------------------------------------------
+// Controls
+// ------------------------------------------------------------------
+const PRESETS = [
+  ['CLASSIC', 28, 'The famous butterfly'],
+  ['CALM', 14, 'Spirals in and stops'],
+  ['EDGE', 24.5, 'Wanders for a long time, then may settle'],
+  ['LOOP 100', 100, 'A repeating loop inside the chaos'],
+  ['LOOP 160', 160, 'Another repeating loop']
+];
+const SLIDERS = [
+  // id, key, to slider, from slider, label
+  ['speed', 'speed', v => v, v => v, v => v],
+  ['eps', 'eps', v => Math.log10(v), v => Math.pow(10, v), fmtGap],
+  ['trail', 'trailLen', v => v, v => v, v => v],
+  ['npts', 'nPts', v => v, v => v, v => v],
+  ['blob', 'blob', v => Math.log10(v), v => Math.pow(10, v), v => +v.toPrecision(2)],
+  ['sig', 'sigma', v => v, v => v, v => +v.toFixed(1)],
+  ['rho', 'rho', v => v, v => v, v => +v.toFixed(1)],
+  ['beta', 'beta', v => v, v => v, v => v.toFixed(3)]
+];
+function syncUI() {
+  for (const [id, key, to, , label] of SLIDERS) { $(id).value = to(S[key]); $(id + 'V').textContent = label(S[key]); }
+  [...$('presets').children].forEach((b, i) => b.classList.toggle('on', S.sigma === 10 && Math.abs(S.beta - CLASSIC) < 0.001 && S.rho === PRESETS[i][1]));
+  [...$('cols').children].forEach((b, i) => b.classList.toggle('on', i === S.col));
+  [...$('shows').children].forEach(b => b.classList.toggle('on', S[b.dataset.key]));
+}
+function setShow(key, on) { S[key] = on; syncUI(); dirty = true; }
+function setPlaying(on) {
+  S.playing = on;
+  $('btn-play').textContent = on ? 'PAUSE' : 'PLAY';
+  $('btn-play').classList.toggle('active', !on);
+  dirty = true;
+}
+function setMode(m) {
+  S.mode = m;
+  $('m-bfly').classList.toggle('on', m === 'bfly'); $('m-cloud').classList.toggle('on', m === 'cloud');
+  document.querySelectorAll('.only-bfly').forEach(el => el.style.display = m === 'bfly' ? '' : 'none');
+  document.querySelectorAll('.only-cloud').forEach(el => el.style.display = m === 'cloud' ? '' : 'none');
+  $('modeInfo').textContent = m === 'bfly' ? 'Two points start almost in the same place. They move together, then split apart.' : 'Thousands of points start in one tiny blob. Watch it stretch, fold and spread over the butterfly.';
+  updateLegend();
+}
+function setCtl(on) {
+  $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on);
+  dirty = true;
+  if (on) updateStats();
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+  dirty = true;
+}
+function restart() { begin(freshPoint()); }
+function split() { begin(); showToast(S.mode === 'bfly' ? 'B IS BACK BESIDE A' : 'NEW BLOB'); }
+function resetAll() {
+  Object.assign(S, DEFAULTS, SHOW_DEFAULTS);
+  Object.assign(goal, { yaw: 0.6, pitch: 0.3 }); goHome(); markView('3d');
+  setPlaying(true); setMode(S.mode); syncUI(); restart(); measureSoon();
+}
+function share() {
+  const q = new URLSearchParams({ m: S.mode, s: S.sigma, r: S.rho, b: +S.beta.toFixed(6), e: +Math.log10(S.eps).toFixed(2), sp: S.speed, t: S.trailLen, n: S.nPts, bl: +Math.log10(S.blob).toFixed(2), c: S.col, p: [...start].join('_') });
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('r')) return null;
+  const num = (k, lo, hi, d) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? clamp(v, lo, hi) : d; };
+  S.mode = q.get('m') === 'cloud' ? 'cloud' : 'bfly';
+  S.sigma = num('s', 1, 20, 10); S.rho = num('r', 0, 200, 28); S.beta = num('b', 0.5, 6, CLASSIC);
+  S.eps = Math.pow(10, num('e', -10, -1, -6)); S.speed = Math.round(num('sp', 1, 40, 6));
+  S.trailLen = Math.round(num('t', 200, MAXT, 3000)); S.nPts = Math.round(num('n', 100, 20000, 3000));
+  S.blob = Math.pow(10, num('bl', -3, 0.5, -1.3)); S.col = Math.round(num('c', 0, 3, 0));
+  const p = (q.get('p') || '').split('_').map(Number);
+  return p.length === 3 && p.every(v => Number.isFinite(v) && Math.abs(v) < 1000) ? p : null;
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'lorenz-attractor-rho-' + +S.rho.toFixed(1) + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['WELCOME', 'Three short equations, drawn as a path through space. It circles one wing, jumps to the other, and at the classic setting it never repeats.'],
+  ['MOVE AROUND', 'Drag to turn the picture and flick to keep it spinning. Right-drag or Shift-drag to move it. Scroll or pinch to zoom, and HOME centres it again.'],
+  ['BUTTERFLY EFFECT', 'Point B starts a hair away from A. Watch the DISTANCE chart climb. SPLIT AGAIN puts B back beside A so you can watch it happen once more.'],
+  ['CHANGE THE WORLD', 'RHO is the heat. Try CALM, EDGE and the two LOOPs. The panel tells you whether your setting is chaotic, loops or settles down.'],
+  ['CLOUD', 'CLOUD mode releases thousands of points from one tiny blob. Their colours show how thoroughly chaos mixes them. HIDE HUD gives a clean view for recording.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+function buildUI() {
+  const chip = (box, text, title, fn) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = text; b.title = title; b.addEventListener('click', () => fn(b)); $(box).appendChild(b); return b; };
+  for (const [name, rho, note] of PRESETS) chip('presets', name, note, () => { Object.assign(S, { sigma: 10, rho, beta: CLASSIC }); syncUI(); restart(); measureSoon(); });
+  THEMES.forEach((t, i) => chip('cols', t, '', () => { S.col = i; syncUI(); updateLegend(); dirty = true; }));
+  for (const [key, text, title] of [['spin', 'SPIN', 'Slowly turn the view'], ['glow', 'GLOW', 'Brighten where the two paths cross'], ['points', 'STILL POINTS', 'Where the equations stand still'], ['axes', 'AXES', 'x, y and z'], ['streaks', 'STREAKS', 'Short tails in cloud mode']]) {
+    const b = chip('shows', text, title, () => setShow(key, !S[key]));
+    b.dataset.key = key;
+    if (key === 'streaks') b.classList.add('only-cloud');
+    if (key === 'glow') b.classList.add('only-bfly');
+  }
+  for (const [id, key, , from, label] of SLIDERS) {
+    $(id).addEventListener('input', e => {
+      S[key] = from(+e.target.value);
+      $(id + 'V').textContent = label(S[key]);
+      if (id === 'sig' || id === 'rho' || id === 'beta') { syncUI(); measureSoon(); }
+      if (id === 'eps') updateLegend();
+      dirty = true;
     });
-    $('presets').appendChild(b);
-  });
-
-  function setParams(sg, r, b) {
-    S.sigma = sg; S.rho = r; S.beta = b;
-    $('sig').value = sg;  $('sigV').textContent = (+sg.toFixed(1));
-    $('rho').value = r;   $('rhoV').textContent = (+r.toFixed(1));
-    $('beta').value = b;  $('betaV').textContent = b.toFixed(3);
   }
+  $('eps').addEventListener('change', () => begin());
+  $('blob').addEventListener('change', () => begin());
+  $('npts').addEventListener('change', () => { begin(); updateLegend(); });
+  for (const m of ['bfly', 'cloud']) $('m-' + m).addEventListener('click', () => { setMode(m); restart(); });
+  $('v-side').addEventListener('click', () => setView('side', 0, 0));
+  $('v-front').addEventListener('click', () => setView('front', Math.PI / 2, 0));
+  $('v-top').addEventListener('click', () => setView('top', 0, Math.PI / 2));
+  $('v-3d').addEventListener('click', () => setView('3d', 0.6, 0.3));
 
-  function paramInput(id, key, labelId, digits) {
-    $(id).addEventListener('input', (e) => {
-      S[key] = Number(e.target.value);
-      $(labelId).textContent = S[key].toFixed(digits).replace(/\.?0+$/, '') || '0';
-      document.querySelectorAll('.pre').forEach((x) => x.classList.remove('on'));
-    });
-  }
-  paramInput('sig', 'sigma', 'sigV', 1);
-  paramInput('rho', 'rho', 'rhoV', 1);
-  paramInput('beta', 'beta', 'betaV', 3);
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-play').addEventListener('click', () => setPlaying(!S.playing));
+  $('btn-split').addEventListener('click', split);
+  $('btn-restart').addEventListener('click', restart);
+  $('btn-reset').addEventListener('click', resetAll);
+  const centre = () => { const F = freeArea(); return [(F.l + F.r) / 2, (F.t + F.b) / 2]; };
+  $('btn-zin').addEventListener('click', () => zoomAt(...centre(), 1.4));
+  $('btn-zout').addEventListener('click', () => zoomAt(...centre(), 1 / 1.4));
+  $('btn-home').addEventListener('click', goHome);
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', share);
+  $('btn-hud').addEventListener('click', toggleHud);
+  $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show'));
+  $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
 
-  function setPlaying(on) {
-    S.playing = on;
-    $('playBtn').innerHTML = on ? '&#10074;&#10074; PAUSE' : '&#9654; PLAY';
-  }
-  $('playBtn').addEventListener('click', () => setPlaying(!S.playing));
-  $('restartBtn').addEventListener('click', restart);
-
-  $('speed').addEventListener('input', (e) => {
-    S.speed = Number(e.target.value);
-    $('speedV').textContent = S.speed;
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) setPlaying(!S.playing); }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === '1') $('m-bfly').click();
+    else if (k === '2') $('m-cloud').click();
+    else if (k === 's') split();
+    else if (k === 'n') restart();
+    else if (k === 't') resetAll();
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'r') goHome();
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
   });
-  $('eps').addEventListener('input', (e) => {
-    S.eps = Math.pow(10, Number(e.target.value));
-    $('epsV').textContent = S.eps < 0.001 ? S.eps.toExponential(0).replace('e-', 'e-') : String(+S.eps.toPrecision(2));
-  });
-  $('eps').addEventListener('change', restart);
-  $('trail').addEventListener('input', (e) => {
-    S.trailLen = Number(e.target.value);
-    $('trailV').textContent = S.trailLen;
-  });
-  $('nPts').addEventListener('input', (e) => {
-    S.nPts = Number(e.target.value);
-    $('nV').textContent = S.nPts;
-  });
-  $('nPts').addEventListener('change', restart);
-  $('blob').addEventListener('input', (e) => {
-    S.blob = Math.pow(10, Number(e.target.value));
-    $('blobV').textContent = String(+S.blob.toPrecision(2));
-  });
-  $('blob').addEventListener('change', restart);
+  // Space on a focused button must not also press that button
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
 
-  function setMode(m) {
-    S.mode = m;
-    $('modeBfly').classList.toggle('on', m === 'bfly');
-    $('modeCloud').classList.toggle('on', m === 'cloud');
-    document.querySelectorAll('.only-bfly').forEach((el) => el.classList.toggle('hidden', m !== 'bfly'));
-    document.querySelectorAll('.only-cloud').forEach((el) => el.classList.toggle('hidden', m !== 'cloud'));
-    $('modeInfo').innerHTML = m === 'bfly'
-      ? 'Two points start <b>almost</b> in the same place. At first they move together. Then they split apart and never meet again.'
-      : 'Thousands of points start in one tiny blob. Watch the blob stretch, fold and spread across the whole butterfly.';
-    $('hint').textContent = 'Drag to turn the view. Scroll or pinch to zoom. Space pauses.';
-    restart();
-  }
-  $('modeBfly').addEventListener('click', () => setMode('bfly'));
-  $('modeCloud').addEventListener('click', () => setMode('cloud'));
-
-  function markView(v) {
-    $('viewXZ').classList.toggle('on', v === 'XZ');
-    $('viewXY').classList.toggle('on', v === 'XY');
-    $('view3D').classList.toggle('on', v === '3D');
-  }
-  $('viewXZ').addEventListener('click', () => { S.yaw = 0; S.pitch = 0; S.autoSpin = false; $('autoChk').checked = false; markView('XZ'); });
-  $('viewXY').addEventListener('click', () => { S.yaw = 0; S.pitch = Math.PI / 2; S.autoSpin = false; $('autoChk').checked = false; markView('XY'); });
-  $('view3D').addEventListener('click', () => { S.yaw = 0.6; S.pitch = 0.3; markView('3D'); });
-  $('autoChk').addEventListener('change', (e) => { S.autoSpin = e.target.checked; });
-
-  // RESET ALL: every slider, the mode and the view go back to how the page first opened
-  function resetAll() {
-    setParams(10, 28, 8 / 3);
-    document.querySelectorAll('.pre').forEach((x, i) => x.classList.toggle('on', i === 0));
-
-    S.speed = 6;     $('speed').value = 6;      $('speedV').textContent = 6;
-    S.eps = 1e-6;    $('eps').value = -6;       $('epsV').textContent = '0.000001';
-    S.trailLen = 2500; $('trail').value = 2500; $('trailV').textContent = 2500;
-    S.nPts = 1500;   $('nPts').value = 1500;    $('nV').textContent = 1500;
-    S.blob = Math.pow(10, -1.3); $('blob').value = -1.3; $('blobV').textContent = '0.05';
-
-    S.yaw = 0.6; S.pitch = 0.3; S.zoom = 1;
-    S.autoSpin = true; $('autoChk').checked = true;
-    markView('3D');
-    setPlaying(true);
-    setMode('bfly');                 // also restarts the simulation
-  }
-  $('resetBtn').addEventListener('click', resetAll);
-
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
-  });
-
-  // ------------------------------------------------------------------
-  // Resize and start
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width;
-    H = r.height;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
-  }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
-
-  resize();
-  setMode('bfly');
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout();
+  dirty = true;
+}
+let prevT = performance.now(), statsT = 0, acc = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 0.1); prevT = now;
+  if (S.playing && !document.hidden) {
+    acc += dt * 60 * S.speed;                   // the same pace on 60 Hz and 144 Hz screens
+    const steps = Math.min(Math.floor(acc), S.speed * 4);
+    acc = Math.min(acc - steps, 1);
+    if (steps) { advance(steps); dirty = true; }
+  }
+  updateCamera(dt);
+  if (dirty) {
+    dirty = false;
+    draw();
+    if (now - statsT > 120) { updateStats(); statsT = now; }
+  }
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+buildUI();
+const shared = readHash();
+setMode(S.mode);
+syncUI();
+resize();
+window.addEventListener('resize', resize);
+updateCamera(0, true);
+measureLambda();
+begin(shared || freshPoint());
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
 
 <script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
-
-
 <script src="/tools-data.js"></script>
-<script src="/related-modules.js"></script>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
 

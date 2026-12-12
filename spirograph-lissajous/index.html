@@ -1,677 +1,917 @@
 <!DOCTYPE html>
+<!--
+Spirograph and Lissajous Curves - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spirograph and Lissajous Curves | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Draw spirograph patterns with rolling gears and Lissajous curves from two waves. Layer designs, hear the ratios, save PNG or SVG.">
+
+<title>Spirograph and Lissajous Curves | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/spirograph-and-lissajous">
+<meta property="og:title" content="Spirograph and Lissajous Curves">
+<meta property="og:description" content="Rolling gears and two waves. Layer them, hear them, save them.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/spirograph-and-lissajous">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/spirograph-and-lissajous.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
   }
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px;
-    border-bottom: 1px solid var(--line);
-  }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
-  main {
-    display: grid;
-    grid-template-columns: 1fr 360px;
-    height: calc(100vh - 46px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    overflow: hidden;
-    background: radial-gradient(ellipse at center, #07101a 0%, #020509 75%);
-  }
-  #cv { position: absolute; inset: 0; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    right: 14px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
-  .row label { flex: 1; color: var(--dim); }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 11px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.08em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  button.btn.on { background: var(--cyan); color: #001418; }
-  button.btn.amber { color: var(--amber); border-color: var(--amber); }
-  button.btn.amber:hover { background: rgba(255, 176, 0, 0.15); }
-  .seg { display: grid; gap: 6px; margin-bottom: 8px; }
-  .seg.c2 { grid-template-columns: repeat(2, 1fr); }
-  .seg.c3 { grid-template-columns: repeat(3, 1fr); }
-  .seg .btn { padding: 7px 2px; text-align: center; }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  input[type="checkbox"] { accent-color: var(--cyan); }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); gap: 8px; }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; white-space: nowrap; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b { display: block; font-size: 16px; color: var(--cyan); font-weight: normal; overflow-wrap: anywhere; }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  .hidden { display: none !important; }
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
-  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* curve pieces */
+  #run{display:flex;gap:6px;}
+  #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #ctl{background:rgba(14,4,7,.95);}
+  #cv{cursor:grab;} #cv.dragging{cursor:grabbing;}
+  .stats .stat b{font-size:14px;overflow-wrap:anywhere;}
+  #legend{position:fixed;right:40px;top:40px;z-index:54;text-align:right;font-size:10px;letter-spacing:1.5px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  #gallery{position:fixed;inset:0;z-index:90;background:rgba(3,4,8,.97);display:none;flex-direction:column;padding:16px;gap:10px;}
+  #gallery.show{display:flex;}
+  #gallery .head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;letter-spacing:2px;color:var(--amber);}
+  #tiles{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(52px,1fr));gap:6px;align-content:start;max-width:calc((100vh - 110px) * 1.0);width:100%;margin:0 auto;}
+  #tiles button{background:#070b11;border:1px solid #ffffff1f;padding:3px;cursor:pointer;color:var(--dim);font:10px 'Space Mono',monospace;}
+  #tiles button:hover,#tiles button.on{border-color:var(--red);color:#fff;}
+  #tiles canvas{width:100%;display:block;}
+  .only-spiro,.only-liss{}
+  body.mode-spiro .only-liss,body.mode-liss .only-spiro{display:none !important;}
+  body.hud-hidden #legend{opacity:0;}
+  @media (max-width:900px){ #legend{display:none;} }
 </style>
 </head>
-<body>
+<body class="mode-spiro">
 
-<header>
-  <span class="logo">RV·CURVES</span>
-  <span class="subtitle">SPIROGRAPH &amp; LISSAJOUS CURVES &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">OILING THE GEARS</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint"></div>
-  </section>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+<div id="legend"></div>
 
-  <aside>
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Start drawing again (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+    <h4>CURVE TYPE</h4>
+    <div class="chips"><button class="chip" id="m-spiro">SPIROGRAPH</button><button class="chip" id="m-liss">LISSAJOUS</button></div>
 
-    <div class="block">
-      <h3>CURVE TYPE</h3>
-      <div class="seg c2">
-        <button class="btn on" id="modeSpiro">SPIROGRAPH</button>
-        <button class="btn" id="modeLiss">LISSAJOUS</button>
-      </div>
-      <div class="info" id="modeInfo"></div>
+    <div class="only-spiro">
+      <h4>GEARS</h4>
+      <div class="chips"><button class="chip" id="t-in">GEAR INSIDE</button><button class="chip" id="t-out">GEAR OUTSIDE</button></div>
+      <div class="rangewrap"><span>RING</span><input id="R" type="range" min="30" max="150" step="1"><b id="RV"></b></div>
+      <div class="rangewrap"><span>GEAR</span><input id="r" type="range" min="3" max="149" step="1"><b id="rV"></b></div>
+      <div class="rangewrap"><span>PEN HOLE</span><input id="hole" type="range" min="0" max="150" step="1"><b id="holeV"></b></div>
+      <div class="rangewrap"><span>TURN</span><input id="rot" type="range" min="0" max="359" step="1"><b id="rotV"></b></div>
+      <div class="chips" style="margin-top:9px"><button class="chip" id="btn-rand">RANDOM</button><button class="chip" id="btn-art">LAYERED DESIGN</button></div>
+      <div class="chips" id="sp-presets" style="margin-top:7px"></div>
+
+      <h4>DRAWING</h4>
+      <div class="rangewrap"><span>PEN AT</span><input id="prog" type="range" min="0" max="1000" step="1"><b id="progV"></b></div>
+      <div class="rangewrap"><span>DRAW TIME</span><input id="dur" type="range" min="1" max="60" step="1"><b id="durV"></b></div>
+      <div class="chips" style="margin-top:9px"><button class="chip" id="btn-redraw">DRAW AGAIN</button><button class="chip" id="btn-gears" title="G">SHOW GEARS</button></div>
+
+      <h4>LAYERS</h4>
+      <div class="chips"><button class="chip" id="btn-keep" title="K">KEEP + ADD ANOTHER</button><button class="chip" id="btn-undo" title="U">UNDO LAYER</button><button class="chip" id="btn-clear">CLEAR LAYERS</button></div>
+      <div class="note" id="layerNote"></div>
     </div>
 
-    <!-- ============ SPIROGRAPH CONTROLS ============ -->
-    <div class="block only-spiro">
-      <h3>GEARS</h3>
-      <div class="seg c2">
-        <button class="btn on" id="typeIn">GEAR INSIDE</button>
-        <button class="btn" id="typeOut">GEAR OUTSIDE</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Big ring size (teeth)</span><b id="RV">96</b></div>
-        <input type="range" id="R" min="30" max="150" step="1" value="96">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Rolling gear size (teeth)</span><b id="rV">40</b></div>
-        <input type="range" id="r" min="3" max="149" step="1" value="40">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Pen hole (distance from gear centre)</span><b id="holeV">80%</b></div>
-        <input type="range" id="hole" min="0" max="150" step="1" value="80">
-      </div>
+    <div class="only-liss">
+      <h4>TWO WAVES</h4>
+      <div class="rangewrap"><span>ACROSS (a)</span><input id="a" type="range" min="1" max="12" step="1"><b id="aV"></b></div>
+      <div class="rangewrap"><span>UP-DOWN (b)</span><input id="b" type="range" min="1" max="12" step="1"><b id="bV"></b></div>
+      <div class="rangewrap"><span>PHASE</span><input id="ph" type="range" min="0" max="360" step="1"><b id="phV"></b></div>
+      <div class="rangewrap"><span>DOT SPEED</span><input id="lsp" type="range" min="0" max="40" step="1"><b id="lspV"></b></div>
+      <div class="chips" style="margin-top:9px"><button class="chip" id="btn-anim" title="A">ANIMATE PHASE</button><button class="chip" id="btn-waves" title="W">SHOW WAVES</button></div>
+      <div class="chips" style="margin-top:7px"><button class="chip" id="btn-table" title="M">SHAPE TABLE</button><button class="chip" id="btn-lrand">RANDOM</button><button class="chip" id="btn-sound" title="N">♪ HEAR IT</button></div>
+      <div class="note" id="interval"></div>
+
+      <h4>HARMONOGRAPH</h4>
+      <div class="rangewrap"><span>DETUNE</span><input id="det" type="range" min="-30" max="30" step="1"><b id="detV"></b></div>
+      <div class="rangewrap"><span>FADE OUT</span><input id="decay" type="range" min="0" max="40" step="1"><b id="decayV"></b></div>
+      <div class="rangewrap"><span>ROUNDS</span><input id="loops" type="range" min="4" max="120" step="1"><b id="loopsV"></b></div>
+      <div class="chips" style="margin-top:9px"><button class="chip" id="btn-harmo">SWINGING PENDULUM</button><button class="chip" id="btn-pure">PURE CURVE</button></div>
+      <div class="note">Nudge one wave off its speed and let the swing die down, as a two-pendulum drawing machine does.</div>
     </div>
 
-    <div class="block only-spiro">
-      <h3>DRAWING</h3>
-      <div class="row">
-        <button class="btn" id="redrawBtn">DRAW AGAIN</button>
-        <button class="btn amber" id="randBtn">RANDOM</button>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Time to draw the whole curve</span><b id="durV">12 s</b></div>
-        <input type="range" id="dur" min="1" max="60" step="1" value="12">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Line thickness</span><b id="widthV">1.2</b></div>
-        <input type="range" id="width" min="0.5" max="4" step="0.1" value="1.2">
-      </div>
-      <div class="row"><label for="gearsChk">Show the gears</label><input type="checkbox" id="gearsChk" checked></div>
-      <div class="row"><label for="rainbowChk">Rainbow colours</label><input type="checkbox" id="rainbowChk" checked></div>
+    <h4>LINE</h4>
+    <div class="rangewrap"><span>THICKNESS</span><input id="width" type="range" min="5" max="50" step="1"><b id="widthV"></b></div>
+    <div class="chips" id="cols" style="margin-top:9px"></div>
+
+    <h4>LIVE</h4>
+    <div class="stats only-spiro">
+      <div class="stat"><b id="stLobes"></b><span>PETALS</span></div>
+      <div class="stat"><b id="stTurns"></b><span>TURNS TO CLOSE</span></div>
+      <div class="stat"><b id="stGcd"></b><span>SHARED FACTOR</span></div>
+      <div class="stat"><b id="stShape"></b><span>SHAPE FAMILY</span></div>
+    </div>
+    <div class="stats only-liss">
+      <div class="stat"><b id="stRatio"></b><span>WAVE RATIO</span></div>
+      <div class="stat"><b id="stCross"></b><span>TOUCHES: SIDES / TOP+BOTTOM</span></div>
     </div>
 
-    <div class="block only-spiro">
-      <h3>WHAT IS HAPPENING</h3>
-      <div class="stats">
-        <div class="stat"><b id="stLobes">-</b><span>PETALS (LOBES)</span></div>
-        <div class="stat"><b id="stTurns">-</b><span>TURNS TO CLOSE</span></div>
-        <div class="stat"><b id="stGcd">-</b><span>SHARED FACTOR</span></div>
-        <div class="stat"><b id="stPts">-</b><span>POINTS IN CURVE</span></div>
-      </div>
-      <div class="info">The curve is closed when the gear comes back to where it started. A bigger shared factor means fewer, simpler loops.</div>
-    </div>
+    <h4>EXPORT</h4>
+    <div class="chips"><button class="chip" id="btn-big">PNG 4096 × 4096</button><button class="chip" id="btn-svg">SVG (VECTOR)</button></div>
+    <div class="note">Both save the curves alone, without gears or controls.</div>
+  </div>
+</div>
 
-    <!-- ============ LISSAJOUS CONTROLS ============ -->
-    <div class="block only-liss">
-      <h3>TWO WAVES</h3>
-      <div class="sliderline">
-        <div class="lab"><span>Side-to-side wave speed (a)</span><b id="aV">3</b></div>
-        <input type="range" id="la" min="1" max="12" step="1" value="3">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Up-and-down wave speed (b)</span><b id="bV">2</b></div>
-        <input type="range" id="lb" min="1" max="12" step="1" value="2">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Phase (how far the waves are shifted)</span><b id="phV">90&deg;</b></div>
-        <input type="range" id="ph" min="0" max="360" step="1" value="90">
-      </div>
-      <div class="row"><label for="phaseAnim">Animate the phase (the curve turns)</label><input type="checkbox" id="phaseAnim"></div>
-      <div class="sliderline">
-        <div class="lab"><span>Speed</span><b id="lspV">1.2</b></div>
-        <input type="range" id="lsp" min="0" max="40" step="1" value="12">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Line thickness</span><b id="lwidthV">2</b></div>
-        <input type="range" id="lwidth" min="0.5" max="5" step="0.1" value="2">
-      </div>
-    </div>
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint">DRAG TO MOVE · SCROLL OR PINCH TO ZOOM</div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the drawing (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this drawing">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
 
-    <div class="block only-liss">
-      <h3>FAMOUS SHAPES</h3>
-      <div class="seg c3" id="lissPresets"></div>
-      <div class="row"><button class="btn amber" id="lrandBtn">RANDOM</button></div>
-    </div>
-
-    <div class="block only-liss">
-      <h3>WHAT IS HAPPENING</h3>
-      <div class="stats">
-        <div class="stat"><b id="stRatio">3 : 2</b><span>WAVE RATIO</span></div>
-        <div class="stat"><b id="stCross">-</b><span>EDGE TOUCHES: SIDES / TOP+BOTTOM</span></div>
-      </div>
-      <div class="info">The dot moves by two waves at once: one pushes it left and right, one pushes it up and down. The two small wave pictures show each push.</div>
-    </div>
-
-    <div class="block">
-      <div class="row">
-        <button class="btn" id="saveBtn">SAVE PICTURE (PNG)</button>
-        <button class="btn amber" id="resetBtn" title="Put every setting back to how the page first opened">RESET ALL</button>
-      </div>
-    </div>
-
-    <div class="block">
-      <h3>WHAT IS THIS?</h3>
-      <div class="info only-spiro">
-        A <b>spirograph</b> is the toy with gears and a pen. A small gear rolls around inside (or outside) a big ring, and a pen in one of its holes draws the curve.
-        The only things that matter are the <b>number of teeth</b> on each gear and <b>how far the pen is from the centre</b>.
-        The maths behind it is simple, yet it can draw thousands of different flowers and stars.
-      </div>
-      <div class="info only-liss">
-        A <b>Lissajous curve</b> is what you get when one wave moves a dot left and right, while another wave moves it up and down, at the same time.
-        If the wave speeds make a simple ratio like 3 to 2, the curve closes into a neat knot. Oscilloscopes in labs draw these to compare two signals.
-      </div>
-    </div>
-
-  </aside>
-</main>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="gallery"><div class="head"><span>SHAPE TABLE · a ACROSS, b DOWN THE SIDE</span><button class="btn" id="gallery-x">CLOSE</button></div><div id="tiles"></div></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THESE CURVES</h3>
+  <p><b>SPIROGRAPH</b> The geared drawing toy by Denys Fisher went on sale in 1965. Its curves are called hypotrochoids (gear inside) and epitrochoids (gear outside).</p>
+  <p><b>LISSAJOUS</b> Nathaniel Bowditch studied these figures in 1815 and Jules Antoine Lissajous in 1857.</p>
+  <p><b>HARMONOGRAPH</b> A 19th-century drawing machine that used swinging pendulums, whose swings slowly die away.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
-  const PI = Math.PI, TAU = 2 * PI;
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const PI = Math.PI, TAU = 2 * PI;
+const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
 
-  const DEFAULTS = {
-    type: 'in', R: 96, r: 40, hole: 80, dur: 12, width: 1.2, gears: true, rainbow: true,
-    a: 3, b: 2, ph: 90, phaseAnim: false, lsp: 12, lwidth: 2
-  };
+const COLS = [
+  ['RAINBOW', f => 'hsl(' + Math.round(f * 540 % 360) + ',90%,60%)'],
+  ['CYAN', () => '#00e5ff'],
+  ['AMBER', () => '#ffb000'],
+  ['PINK', () => '#ff3d9a'],
+  ['WHITE', () => '#dfe7f2'],
+  ['FIRE', f => 'hsl(' + Math.round(30 + 30 * Math.sin(f * TAU * 2)) + ',100%,56%)'],
+  ['ICE', f => 'hsl(' + Math.round(205 + 35 * Math.sin(f * TAU * 2)) + ',95%,66%)']
+];
+const SPIRO_PRESETS = [
+  ['FLOWER', 'in', 96, 40, 80], ['STAR', 'in', 100, 60, 100], ['TRIANGLE', 'in', 96, 32, 60],
+  ['MESH', 'in', 105, 52, 90], ['RING', 'out', 96, 36, 110], ['HEART', 'out', 60, 60, 100]
+];
+const DEFAULTS = {
+  mode: 'spiro', type: 'in', R: 96, r: 25, hole: 80, rot: 0, dur: 60, gears: true,
+  a: 3, b: 2, ph: 90, lsp: 12, anim: false, waves: true, det: 0, decay: 0, loops: 40,
+  width: 14, col: 0
+};
+const S = Object.assign({ playing: true, held: false, progress: 0, layers: [] }, DEFAULTS);
 
-  const S = {
-    mode: 'spiro',
-    type: 'in', R: 96, r: 40, hole: 80, dur: 12, width: 1.2, gears: true, rainbow: true,
-    a: 3, b: 2, ph: 90, phaseAnim: false, lsp: 12, lwidth: 2
-  };
-
-  let W = 0, H = 0, dpr = 1;
-
-  // ================================================================
-  // SPIROGRAPH
-  // ================================================================
-  const layer = document.createElement('canvas');
-  const lctx = layer.getContext('2d');
-  let pts = new Float32Array(2), nPts = 0, T = TAU;
-  let sc = 1, drawn = 0, progress = 1, animating = false;
-  let spiroDirty = true;
-
-  function buildSpiro() {
-    const R = S.R, r = S.r, d = S.hole / 100 * r;
-    const g = gcd(R, r), turns = r / g;
-    T = TAU * turns;
-    nPts = clamp(Math.round(turns * 420), 800, 90000);
-    pts = new Float32Array((nPts + 1) * 2);
-    const inside = S.type === 'in';
-    const k = inside ? (R - r) / r : (R + r) / r;
-    const base = inside ? R - r : R + r;
-    let ext = R;
-    for (let i = 0; i <= nPts; i++) {
-      const t = T * i / nPts;
-      let x, y;
-      if (inside) {
-        x = base * Math.cos(t) + d * Math.cos(k * t);
-        y = base * Math.sin(t) - d * Math.sin(k * t);
-      } else {
-        x = base * Math.cos(t) - d * Math.cos(k * t);
-        y = base * Math.sin(t) - d * Math.sin(k * t);
-      }
-      pts[i * 2] = x; pts[i * 2 + 1] = y;
-      const rr = Math.sqrt(x * x + y * y);
-      if (rr > ext) ext = rr;
-    }
-    if (S.gears && !inside) ext = Math.max(ext, R + 2 * r);
-    sc = 0.46 * Math.min(W, H) / ext;
-    $('stLobes').textContent = R / g;
-    $('stTurns').textContent = turns;
-    $('stGcd').textContent = g;
-    $('stPts').textContent = nPts.toLocaleString('en-US');
+// ------------------------------------------------------------------
+// The curves, in their own units
+// ------------------------------------------------------------------
+const spiroCache = new Map();
+function spiroPoints(c) {
+  const key = [c.type, c.R, c.r, c.hole].join();
+  let p = spiroCache.get(key);
+  if (p) return p;
+  const R = c.R, r = c.r, d = c.hole / 100 * r, inside = c.type === 'in';
+  const turns = r / gcd(R, r), k = inside ? (R - r) / r : (R + r) / r, base = inside ? R - r : R + r, sign = inside ? 1 : -1;
+  const n = clamp(Math.round(turns * Math.max(360, 90 * (k + 1))), 720, 60000);
+  const xy = new Float32Array((n + 1) * 2);
+  let ext = 1;
+  for (let i = 0; i <= n; i++) {
+    const t = TAU * turns * i / n;
+    const x = base * Math.cos(t) + sign * d * Math.cos(k * t), y = base * Math.sin(t) - d * Math.sin(k * t);
+    xy[i * 2] = x; xy[i * 2 + 1] = y;
+    ext = Math.max(ext, Math.hypot(x, y));
   }
+  p = { xy, n, ext, T: TAU * turns };
+  if (spiroCache.size > 40) spiroCache.clear();
+  spiroCache.set(key, p);
+  return p;
+}
+const pure = () => !S.det && !S.decay;
+function lissPoint(t) {                              // square runs from -100 to 100
+  const amp = 96 * Math.exp(-S.decay * 0.001 * t);
+  return [amp * Math.sin((S.a + S.det * 0.002) * t + S.ph * PI / 180), -amp * Math.sin(S.b * t)];
+}
+function lissPoints() {
+  const end = pure() ? TAU : TAU * S.loops;
+  const n = pure() ? 2400 : clamp(Math.round(S.loops * Math.max(S.a, S.b) * 70), 2400, 60000);
+  const xy = new Float32Array((n + 1) * 2);
+  for (let i = 0; i <= n; i++) { const p = lissPoint(end * i / n); xy[i * 2] = p[0]; xy[i * 2 + 1] = p[1]; }
+  return { xy, n, ext: 100 };
+}
+const current = () => ({ type: S.type, R: S.R, r: S.r, hole: S.hole, rot: S.rot, col: S.col, width: S.width });
 
-  function rainbowColor(i) {
-    if (!S.rainbow) return 'rgba(0,229,255,0.85)';
-    return 'hsla(' + ((i / nPts) * 540 % 360).toFixed(0) + ',90%,60%,0.9)';
+// every curve on show: the kept layers, then the one being drawn
+function curves() {
+  if (S.mode === 'liss') { const p = lissPoints(); return [{ p, rot: 0, col: S.col, width: S.width, upto: p.n }]; }
+  const list = S.layers.concat(current()).map(c => { const p = spiroPoints(c); return { p, rot: c.rot, col: c.col, width: c.width, upto: p.n }; });
+  const last = list[list.length - 1];
+  last.upto = Math.floor(S.progress * last.p.n);
+  return list;
+}
+// draw points from..to of one curve; "k" is pixels per unit of the context
+function stroke(g, c, from, to, k) {
+  if (to <= from) return;
+  const { xy, n } = c.p, colour = COLS[c.col][1];
+  g.save();
+  g.rotate(c.rot * PI / 180);
+  g.lineWidth = c.width / 10 / k; g.lineJoin = 'round'; g.lineCap = 'butt';
+  const chunk = Math.max(12, Math.floor(n / 180));
+  for (let i = from; i < to;) {
+    const j = Math.min(to, (Math.floor(i / chunk) + 1) * chunk);
+    g.strokeStyle = colour((Math.floor(i / chunk) * chunk) / n);
+    g.beginPath(); g.moveTo(xy[i * 2], xy[i * 2 + 1]);
+    for (let m = i + 1; m <= j; m++) g.lineTo(xy[m * 2], xy[m * 2 + 1]);
+    g.stroke();
+    i = j;
   }
+  g.restore();
+}
 
-  function drawSegments(i0, i1) {
-    const cx = W / 2, cy = H / 2;
-    lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    lctx.globalCompositeOperation = 'lighter';
-    lctx.lineWidth = S.width;
-    lctx.lineJoin = 'round';
-    lctx.lineCap = 'round';
-    let i = i0;
-    while (i < i1) {
-      const j = Math.min(i1, i + 60);
-      lctx.strokeStyle = rainbowColor(i);
-      lctx.beginPath();
-      lctx.moveTo(cx + pts[i * 2] * sc, cy + pts[i * 2 + 1] * sc);
-      for (let m = i + 1; m <= j; m++) lctx.lineTo(cx + pts[m * 2] * sc, cy + pts[m * 2 + 1] * sc);
-      lctx.stroke();
-      i = j;
-    }
+// ------------------------------------------------------------------
+// Camera: fits the drawing into the free part of the window
+// ------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+const cache = document.createElement('canvas'), cg = cache.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
+const view = { x: 0, y: 0, k: 3 };                  // screen position of the origin, pixels per unit
+const cam = { z: 1, x: 0, y: 0 };                   // user zoom, and how far off-centre in units
+let goal = null;
+
+function freeArea() {
+  if (hudHidden) return { l: 8, r: W - 8, t: 8, b: H - 8 };
+  const open = $('ctl').classList.contains('show'), wide = W > 900;
+  const l = wide && open ? 332 : 8, r = W - 8;
+  const t = wide ? 44 : open ? $('ctl').offsetTop + $('ctl').offsetHeight + 6 : 44;
+  const b = $('dock').offsetTop - 4;
+  return { l, r: Math.max(r, l + 80), t, b: Math.max(b, t + 80) };
+}
+function bounds() {
+  if (S.mode === 'liss') return S.waves ? { x: -18, y: -18, w: 122, h: 122 } : { x: 0, y: 0, w: 102, h: 102 };
+  let e = 1;
+  for (const c of S.layers.concat(current())) e = Math.max(e, spiroPoints(c).ext);
+  if (S.gears) e = Math.max(e, S.type === 'in' ? S.R + 6 : S.R + 2 * S.r + 4);
+  return { x: 0, y: 0, w: e * 1.02, h: e * 1.02 };
+}
+function target() {
+  const F = freeArea(), B = bounds();
+  const fit = Math.min((F.r - F.l) / 2 / B.w, (F.b - F.t) / 2 / B.h);
+  return { F, B, fit };
+}
+let shown = null;                                    // the framing currently on screen, eased towards the target
+function updateCamera(dt, snap) {
+  const { F, B, fit } = target(), e = snap || !shown ? 1 : 1 - Math.exp(-10 * dt);
+  const want = { ox: (F.l + F.r) / 2, oy: (F.t + F.b) / 2, fit, bx: B.x, by: B.y };
+  if (!shown) shown = Object.assign({}, want);
+  for (const key in want) shown[key] += (want[key] - shown[key]) * e;
+  if (goal) {
+    const z = cam.z * Math.pow(goal.z / cam.z, e);
+    // move in step with the zoom so the point under the cursor stays put
+    const u = Math.abs(goal.z - cam.z) > 1e-9 ? (1 / z - 1 / cam.z) / (1 / goal.z - 1 / cam.z) : e;
+    cam.x += (goal.x - cam.x) * u; cam.y += (goal.y - cam.y) * u; cam.z = z;
+    if (Math.abs(goal.z / cam.z - 1) < 1e-4 && Math.hypot(goal.x - cam.x, goal.y - cam.y) < 1e-3) { Object.assign(cam, goal); goal = null; }
   }
+  view.k = shown.fit * cam.z;
+  view.x = shown.ox - (shown.bx + cam.x) * view.k;
+  view.y = shown.oy - (shown.by + cam.y) * view.k;
+}
+function zoomAt(px, py, f) {
+  const g = goal || cam, z = clamp(g.z * f, 0.3, 30);
+  const mx = px - shown.ox, my = py - shown.oy, k0 = shown.fit * g.z, k1 = shown.fit * z;
+  goal = { z, x: g.x + mx / k0 - mx / k1, y: g.y + my / k0 - my / k1 };
+}
+const home = () => { goal = { z: 1, x: 0, y: 0 }; };
 
-  // rebuild the curve; animate=true draws it slowly, false shows it at once
-  function refreshSpiro(animate) {
-    buildSpiro();
-    layer.width = Math.round(W * dpr);
-    layer.height = Math.round(H * dpr);
-    lctx.clearRect(0, 0, layer.width, layer.height);
-    drawn = 0;
-    if (animate) { progress = 0; animating = true; }
-    else { progress = 1; animating = false; drawSegments(0, nPts); drawn = nPts; }
-    spiroDirty = false;
+// ------------------------------------------------------------------
+// The curves are kept on a second canvas, redrawn when the view rests
+// ------------------------------------------------------------------
+let cached = null, cachedUpto = 0, stale = true, lastMove = 0, prevView = '';
+const invalid = () => { stale = true; };
+function renderCache() {
+  cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, cache.width, cache.height);
+  cg.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
+  cg.globalCompositeOperation = 'lighter';
+  const list = curves();
+  for (const c of list) stroke(cg, c, 0, c.upto, view.k);
+  cached = { x: view.x, y: view.y, k: view.k };
+  cachedUpto = list[list.length - 1].upto;
+  stale = false;
+}
+function extendCache() {                             // add only what the pen has drawn since last time
+  const c = current(), p = spiroPoints(c), upto = Math.floor(S.progress * p.n);
+  if (upto <= cachedUpto) return;
+  cg.setTransform(dpr * cached.k, 0, 0, dpr * cached.k, dpr * cached.x, dpr * cached.y);
+  cg.globalCompositeOperation = 'lighter';
+  stroke(cg, { p, rot: c.rot, col: c.col, width: c.width }, cachedUpto, upto, cached.k);
+  cachedUpto = upto;
+}
+
+// ---------- the gears ----------
+function gear(x, y, radius, teeth, turn, sign, colour) {
+  const n = teeth * 8, a = Math.min(2, radius * 0.12);
+  ctx.strokeStyle = colour; ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const q = TAU * i / n, rr = radius + sign * a * clamp(1.6 * Math.cos(teeth * q), -1, 1);
+    ctx.lineTo(x + rr * Math.cos(q + turn), y + rr * Math.sin(q + turn));
   }
+  ctx.stroke();
+}
+function drawGears() {
+  const R = S.R, r = S.r, d = S.hole / 100 * r, inside = S.type === 'in';
+  const t = spiroPoints(current()).T * S.progress, k = inside ? (R - r) / r : (R + r) / r, base = inside ? R - r : R + r;
+  const gx = base * Math.cos(t), gy = base * Math.sin(t), turn = inside ? -k * t : k * t + PI;
+  const px = gx + d * Math.cos(turn), py = gy + d * Math.sin(turn);
+  ctx.save();
+  ctx.rotate(S.rot * PI / 180);
+  ctx.lineWidth = 1.2 / view.k;
+  gear(0, 0, R, R, 0, 1, 'rgba(0,229,255,.45)');
+  gear(gx, gy, r, r, turn, inside ? 1 : -1, 'rgba(255,176,0,.85)');
+  ctx.strokeStyle = 'rgba(255,176,0,.6)';
+  ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(px, py); ctx.stroke();
+  ctx.fillStyle = '#ffb000'; ctx.beginPath(); ctx.arc(gx, gy, 3 / view.k, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#ff3d9a'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(px, py, 4.5 / view.k, 0, TAU); ctx.fill();
+  ctx.restore();
+}
 
-  function drawSpiro(dt) {
-    if (animating) {
-      progress = Math.min(1, progress + dt / S.dur);
-      const idx = Math.floor(progress * nPts);
-      if (idx > drawn) { drawSegments(drawn, idx); drawn = idx; }
-      if (progress >= 1) { animating = false; if (drawn < nPts) { drawSegments(drawn, nPts); drawn = nPts; } }
-    }
-    ctx.drawImage(layer, 0, 0, W, H);
-
-    const cx = W / 2, cy = H / 2;
-    const R = S.R, r = S.r, d = S.hole / 100 * r, inside = S.type === 'in';
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText((inside ? 'GEAR INSIDE RING' : 'GEAR OUTSIDE RING') + '   ' + R + ' / ' + r + ' teeth', 18, 26);
-
-    if (S.gears) {
-      const t = T * progress;
-      const base = inside ? R - r : R + r;
-      const k = inside ? (R - r) / r : (R + r) / r;
-      const gx = base * Math.cos(t), gy = base * Math.sin(t);
-      const penx = inside ? gx + d * Math.cos(k * t) : gx - d * Math.cos(k * t);
-      const peny = gy - d * Math.sin(k * t);
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = 'rgba(0,229,255,0.45)';
-      ctx.beginPath(); ctx.arc(cx, cy, R * sc, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,176,0,0.8)';
-      ctx.beginPath(); ctx.arc(cx + gx * sc, cy + gy * sc, r * sc, 0, TAU); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx + gx * sc, cy + gy * sc); ctx.lineTo(cx + penx * sc, cy + peny * sc); ctx.stroke();
-      ctx.fillStyle = '#ffb000';
-      ctx.beginPath(); ctx.arc(cx + gx * sc, cy + gy * sc, 2.5, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ff3d9a';
-      ctx.beginPath(); ctx.arc(cx + penx * sc, cy + peny * sc, 4, 0, TAU); ctx.fill();
-    }
-  }
-
-  // ================================================================
-  // LISSAJOUS
-  // ================================================================
-  let tau = 0;                      // time of the moving dot
-  function drawLiss(dt) {
-    if (S.lsp > 0) tau += dt * S.lsp / 10;
-    if (S.phaseAnim) {
-      S.ph = (S.ph + dt * S.lsp * 3) % 360;
-      $('ph').value = Math.round(S.ph);
-      $('phV').innerHTML = Math.round(S.ph) + '&deg;';
-    }
-    const a = S.a, b = S.b, del = S.ph * PI / 180;
-    const M = 74;
-    const s = Math.max(120, Math.min(W - M - 40, H - M - 40));
-    const left = (W - (s + M)) / 2, top = (H - (s + M)) / 2 + 4;
-    const px0 = left + M, py0 = top + M;
-    const cx = px0 + s / 2, cy = py0 + s / 2, amp = s / 2 * 0.94;
-
-    // frame and middle lines
-    ctx.strokeStyle = 'rgba(0,229,255,0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px0, py0, s, s);
-    ctx.strokeStyle = 'rgba(0,229,255,0.12)';
-    ctx.beginPath();
-    ctx.moveTo(cx, py0); ctx.lineTo(cx, py0 + s);
-    ctx.moveTo(px0, cy); ctx.lineTo(px0 + s, cy);
-    ctx.stroke();
-
-    // the curve
-    const N = 2400;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineWidth = S.lwidth;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    const chunk = 40;
-    for (let i = 0; i < N; i += chunk) {
-      ctx.strokeStyle = 'hsla(' + ((i / N) * 360).toFixed(0) + ',90%,60%,0.9)';
-      ctx.beginPath();
-      for (let m = i; m <= Math.min(N, i + chunk); m++) {
-        const t = TAU * m / N;
-        const x = cx + amp * Math.sin(a * t + del), y = cy - amp * Math.sin(b * t);
-        if (m === i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+// ---------- the moving dot and its two waves ----------
+let tau = 0;
+function drawDot() {
+  const k = view.k, line = w => { ctx.lineWidth = w / k; };
+  line(1); ctx.strokeStyle = 'rgba(0,229,255,.35)'; ctx.strokeRect(-100, -100, 200, 200);
+  ctx.strokeStyle = 'rgba(0,229,255,.12)'; ctx.beginPath(); ctx.moveTo(0, -100); ctx.lineTo(0, 100); ctx.moveTo(-100, 0); ctx.lineTo(100, 0); ctx.stroke();
+  const [dx, dy] = lissPoint(tau);
+  if (S.waves) {
+    const top = -104, left = -104, L = 34;
+    for (const side of [0, 1]) {
+      line(1.6); ctx.strokeStyle = side ? '#ff3d9a' : '#00e5ff'; ctx.beginPath();
+      for (let u = 0; u <= 160; u++) {
+        const past = tau - u / 160 * TAU, p = lissPoint(pure() ? past : Math.max(0, past));
+        side ? ctx.lineTo(left - u / 160 * L, p[1]) : ctx.lineTo(p[0], top - u / 160 * L);
       }
       ctx.stroke();
     }
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.setLineDash([3 / k, 4 / k]); line(1); ctx.strokeStyle = 'rgba(255,255,255,.45)';
+    ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx, top); ctx.moveTo(dx, dy); ctx.lineTo(left, dy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(dx, top, 4 / k, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ff3d9a'; ctx.beginPath(); ctx.arc(left, dy, 4 / k, 0, TAU); ctx.fill();
+  }
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(dx, dy, 5 / k, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+}
 
-    // the two small waves
-    const dx = cx + amp * Math.sin(a * tau + del), dy = cy - amp * Math.sin(b * tau);
-    const stripTop = top + M - 10, stripLeft = left + M - 10;
-    const L = M - 16;
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#00e5ff';
-    ctx.beginPath();
-    for (let u = 0; u <= 160; u++) {
-      const tt = tau - u / 160 * TAU;
-      const x = cx + amp * Math.sin(a * tt + del), y = stripTop - u / 160 * L;
-      if (u === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+function draw(now) {
+  const key = [view.x, view.y, view.k].map(v => v.toFixed(2)).join();
+  if (key !== prevView) { prevView = key; lastMove = now; }
+  const moved = cached && (cached.k !== view.k || cached.x !== view.x || cached.y !== view.y);
+  if (stale || !cached || (moved && now - lastMove > 140)) renderCache();
+  else if (S.mode === 'spiro') extendCache();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#030408'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const s = view.k / cached.k;                       // stretch the stored picture while the view is moving
+  ctx.drawImage(cache, dpr * (view.x - cached.x * s), dpr * (view.y - cached.y * s), cache.width * s, cache.height * s);
+  ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
+  if (S.mode === 'liss') drawDot();
+  else if (S.gears) drawGears();
+}
+
+// ------------------------------------------------------------------
+// Sound: two tones in the same ratio as the two waves
+// ------------------------------------------------------------------
+let audio = null, tones = null;
+function soundOn() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    const gain = audio.createGain(); gain.gain.value = 0; gain.connect(audio.destination);
+    gain.gain.linearRampToValueAtTime(0.08, audio.currentTime + 0.15);
+    const osc = [0, 1].map(() => { const o = audio.createOscillator(); o.type = 'sine'; o.connect(gain); o.start(); return o; });
+    tones = { gain, osc };
+    tune();
+  } catch (e) { showToast('THIS BROWSER CANNOT PLAY SOUND'); }
+  $('btn-sound').classList.toggle('on', !!tones);
+}
+function soundOff() {
+  if (tones) {
+    const t = audio.currentTime;
+    tones.gain.gain.cancelScheduledValues(t); tones.gain.gain.setValueAtTime(tones.gain.gain.value, t); tones.gain.gain.linearRampToValueAtTime(0, t + 0.1);
+    tones.osc.forEach(o => o.stop(t + 0.12));
+    tones = null;
+  }
+  $('btn-sound').classList.remove('on');
+}
+function tune() {
+  if (!tones) return;
+  const base = 660 / Math.max(S.a, S.b, 3);
+  tones.osc[0].frequency.value = base * (S.a + S.det * 0.002);
+  tones.osc[1].frequency.value = base * S.b;
+}
+const INTERVALS = { '1:1': 'the same note (unison)', '2:1': 'an octave', '3:2': 'a perfect fifth', '4:3': 'a perfect fourth', '5:3': 'a major sixth', '5:4': 'a major third', '6:5': 'a minor third', '8:5': 'a minor sixth', '9:8': 'a whole tone', '3:1': 'an octave and a fifth', '4:1': 'two octaves' };
+
+// ------------------------------------------------------------------
+// Interface
+// ------------------------------------------------------------------
+function touches() {                                 // how many different points meet the edges
+  const seen = [new Set(), new Set()], d = S.ph * PI / 180;
+  for (let m = 0; m < 2 * S.a; m++) { const t = (PI / 2 + m * PI - d) / S.a; seen[0].add((m % 2) + ':' + Math.round(Math.sin(S.b * t) * 1e4)); }
+  for (let m = 0; m < 2 * S.b; m++) { const t = (PI / 2 + m * PI) / S.b; seen[1].add((m % 2) + ':' + Math.round(Math.sin(S.a * t + d) * 1e4)); }
+  return seen[0].size + ' / ' + seen[1].size;
+}
+function syncUI() {
+  document.body.classList.toggle('mode-spiro', S.mode === 'spiro');
+  document.body.classList.toggle('mode-liss', S.mode === 'liss');
+  const max = S.type === 'in' ? S.R - 1 : 149;       // a gear inside the ring must be smaller than it
+  S.r = Math.min(S.r, max); $('r').max = max;
+  for (const id of ['R', 'r', 'hole', 'rot', 'dur', 'a', 'b', 'ph', 'lsp', 'det', 'decay', 'loops', 'width']) $(id).value = S[id];
+  $('RV').textContent = S.R + ' T'; $('rV').textContent = S.r + ' T'; $('holeV').textContent = S.hole + '%'; $('rotV').textContent = S.rot + '°';
+  $('durV').textContent = S.dur + ' s'; $('aV').textContent = S.a; $('bV').textContent = S.b; $('phV').textContent = Math.round(S.ph) + '°';
+  $('lspV').textContent = (S.lsp / 10).toFixed(1); $('detV').textContent = (S.det > 0 ? '+' : '') + (S.det * 0.002).toFixed(3);
+  $('decayV').textContent = S.decay; $('loopsV').textContent = S.loops; $('widthV').textContent = (S.width / 10).toFixed(1);
+  const on = (id, v) => $(id).classList.toggle('on', v);
+  on('m-spiro', S.mode === 'spiro'); on('m-liss', S.mode === 'liss'); on('t-in', S.type === 'in'); on('t-out', S.type === 'out');
+  on('btn-gears', S.gears); on('btn-anim', S.anim); on('btn-waves', S.waves);
+  [...$('cols').children].forEach((b, i) => b.classList.toggle('on', i === S.col));
+  [...$('sp-presets').children].forEach((b, i) => { const p = SPIRO_PRESETS[i]; b.classList.toggle('on', p[1] === S.type && p[2] === S.R && p[3] === S.r && p[4] === S.hole); });
+  $('layerNote').textContent = S.layers.length ? S.layers.length + ' kept underneath. Up to 12.' : 'Keep a curve, change the settings and draw the next one on top.';
+  const g = gcd(S.R, S.r);
+  $('stLobes').textContent = S.hole ? S.R / g : '—'; $('stTurns').textContent = S.r / g; $('stGcd').textContent = g;
+  $('stShape').textContent = !S.hole ? 'CIRCLE' : S.type === 'out' ? 'EPITROCHOID' : S.r * 2 === S.R ? 'ELLIPSE' : 'HYPOTROCHOID';
+  const h = gcd(S.a, S.b), ratio = S.a / h + ' : ' + S.b / h;
+  $('stRatio').textContent = ratio; $('stCross').textContent = pure() ? touches() : '—';
+  const name = INTERVALS[Math.max(S.a, S.b) / h + ':' + Math.min(S.a, S.b) / h];
+  $('interval').textContent = 'As sound, ' + ratio + (name ? ' is ' + name + '.' : ' is a ratio with no simple interval name.');
+  $('legend').textContent = S.mode === 'spiro'
+    ? (S.type === 'in' ? 'GEAR INSIDE' : 'GEAR OUTSIDE') + ' · ' + S.R + ' / ' + S.r + ' TEETH' + (S.layers.length ? ' · ' + (S.layers.length + 1) + ' LAYERS' : '')
+    : 'LISSAJOUS ' + S.a + ' : ' + S.b + ' · PHASE ' + Math.round(S.ph) + '°';
+  updateStat();
+}
+function updateStat() {
+  const html = S.mode === 'spiro' ? 'DRAWN <b>' + Math.round(S.progress * 100) + '%</b>' : 'RATIO <b>' + S.a + ' : ' + S.b + '</b>';
+  if ($('stat').innerHTML !== html) $('stat').innerHTML = html;
+  $('prog').value = Math.round(S.progress * 1000); $('progV').textContent = Math.round(S.progress * 100) + '%';
+}
+function changed() { syncUI(); invalid(); tune(); }
+function setMode(m) { S.mode = m; setPlaying(!S.held); if (m !== 'liss') soundOff(); cam.z = 1; cam.x = cam.y = 0; goal = null; shown = null; changed(); }
+const full = () => { S.progress = 1; };              // show the whole curve while a slider is being moved
+const redraw = () => { S.progress = 0; setPlaying(!S.held); invalid(); };   // stays paused if paused
+const restart = () => { S.held = false; redraw(); };            // RESTART and DRAW AGAIN always play
+function setPlaying(on) {
+  S.playing = on;
+  $('btn-play').textContent = on ? 'PAUSE' : 'PLAY';
+  $('btn-play').classList.toggle('active', !on);
+}
+function togglePlay() {
+  if (!S.playing && S.mode === 'spiro' && S.progress >= 1) restart();
+  else { S.held = S.playing; setPlaying(!S.playing); }
+}
+function keep() {
+  if (S.layers.length >= 12) { showToast('TWELVE LAYERS IS THE LIMIT'); return; }
+  S.layers.push(current());
+  S.hole = S.hole > 35 ? S.hole - 15 : S.hole + 60;   // nudge the pen so the next curve shows
+  S.col = 1 + (S.col % (COLS.length - 1));
+  changed(); redraw();
+}
+function undo() {
+  const l = S.layers.pop();
+  if (!l) { showToast('NO KEPT LAYERS'); return; }
+  Object.assign(S, l); full(); changed();
+}
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function randomGears() {
+  S.type = Math.random() < 0.7 ? 'in' : 'out';
+  S.R = rnd(60, 150); S.r = rnd(8, S.type === 'in' ? S.R - 5 : 90); S.hole = rnd(30, 129); S.rot = 0;
+}
+function layeredDesign() {
+  const R = [96, 105, 120, 144][rnd(0, 3)], r = [36, 40, 45, 52, 56, 63, 75][rnd(0, 6)], n = rnd(4, 7), col = rnd(0, 1) ? -1 : rnd(5, 6);
+  S.layers = [];
+  for (let i = 0; i < n; i++) {
+    const c = { type: 'in', R, r, hole: 100 - i * Math.floor(70 / n), rot: Math.round(i * 360 * gcd(R, r) / R / n) % 360, col: col < 0 ? 1 + i % 4 : col, width: 10 };
+    if (i < n - 1) S.layers.push(c); else Object.assign(S, c);
+  }
+  S.gears = false;
+  changed(); redraw();
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+}
+function resetAll() {
+  soundOff();
+  Object.assign(S, DEFAULTS, { layers: [] });
+  tau = 0; cam.z = 1; cam.x = cam.y = 0; goal = null; shown = null;
+  changed(); restart();
+}
+
+// ---------- share, save ----------
+const NUM = { R: [30, 150], r: [3, 149], hole: [0, 150], rot: [0, 359], a: [1, 12], b: [1, 12], ph: [0, 360], lsp: [0, 40], det: [-30, 30], decay: [0, 40], loops: [4, 120], width: [5, 50], col: [0, COLS.length - 1], dur: [1, 60] };
+function share() {
+  const q = new URLSearchParams({ m: S.mode, t: S.type });
+  const keys = S.mode === 'spiro' ? ['R', 'r', 'hole', 'rot', 'dur', 'width', 'col'] : ['a', 'b', 'ph', 'lsp', 'det', 'decay', 'loops', 'width', 'col'];
+  for (const k of keys) q.set(k, Math.round(S[k]));
+  if (S.mode === 'spiro' && S.layers.length) q.set('L', S.layers.map(l => [l.type, l.R, l.r, l.hole, l.rot, l.col, l.width].join('.')).join('_'));
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+    .then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('m')) return;
+  const num = (v, k) => clamp(parseInt(v, 10) || 0, NUM[k][0], NUM[k][1]);
+  S.mode = q.get('m') === 'liss' ? 'liss' : 'spiro';
+  S.type = q.get('t') === 'out' ? 'out' : 'in';
+  for (const k in NUM) if (q.has(k)) S[k] = num(q.get(k), k);
+  S.layers = (q.get('L') || '').split('_').filter(Boolean).slice(0, 12).map(s => {
+    const [type, R, r, hole, rot, col, width] = s.split('.');
+    const l = { type: type === 'out' ? 'out' : 'in', R: num(R, 'R'), r: num(r, 'r'), hole: num(hole, 'hole'), rot: num(rot, 'rot'), col: num(col, 'col'), width: num(width, 'width') };
+    if (l.type === 'in') l.r = Math.min(l.r, l.R - 1);
+    return l;
+  });
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function savePng(canvas, name) {
+  canvas.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    download(b, name); showToast('SAVED ' + canvas.width + ' × ' + canvas.height);
+  }, 'image/png');
+}
+const fileName = () => S.mode === 'spiro' ? 'spirograph-' + S.R + '-' + S.r : 'lissajous-' + S.a + '-' + S.b;
+const wholeCurves = () => { const list = curves(); list.forEach(c => c.upto = c.p.n); return list; };
+const reach = list => Math.max(...list.map(c => c.p.ext)) * 1.05;
+function saveBig() {
+  const c = document.createElement('canvas'); c.width = c.height = 4096;
+  const g = c.getContext('2d'), list = wholeCurves(), k = 2048 / reach(list);
+  g.fillStyle = '#030408'; g.fillRect(0, 0, 4096, 4096);
+  g.setTransform(k, 0, 0, k, 2048, 2048); g.globalCompositeOperation = 'lighter';
+  for (const q of list) stroke(g, q, 0, q.p.n, k / 4);
+  savePng(c, fileName() + '.png');
+}
+function saveSvg() {
+  const list = wholeCurves(), e = +reach(list).toFixed(1);
+  let out = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [-e, -e, 2 * e, 2 * e].join(' ') + '" width="2000" height="2000">\n<rect x="' + -e + '" y="' + -e + '" width="' + 2 * e + '" height="' + 2 * e + '" fill="#030408"/>\n';
+  for (const c of list) {
+    const { xy, n } = c.p, chunk = Math.max(12, Math.floor(n / 180)), w = (c.width / 10 * e / 500).toFixed(3);
+    out += '<g fill="none" stroke-width="' + w + '" stroke-linejoin="round" transform="rotate(' + c.rot + ')">\n';
+    for (let i = 0; i < n; i += chunk) {
+      let d = 'M';
+      for (let m = i; m <= Math.min(n, i + chunk); m++) d += xy[m * 2].toFixed(2) + ' ' + xy[m * 2 + 1].toFixed(2) + ' ';
+      out += '<path stroke="' + COLS[c.col][1](i / n) + '" d="' + d.trim() + '"/>\n';
     }
-    ctx.stroke();
-    ctx.strokeStyle = '#ff3d9a';
-    ctx.beginPath();
-    for (let u = 0; u <= 160; u++) {
-      const tt = tau - u / 160 * TAU;
-      const y = cy - amp * Math.sin(b * tt), x = stripLeft - u / 160 * L;
-      if (u === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    out += '</g>\n';
+  }
+  download(new Blob([out + '</svg>\n'], { type: 'image/svg+xml' }), fileName() + '.svg');
+  showToast('SVG SAVED');
+}
+
+// ---------- Lissajous shape table ----------
+function openTable() {
+  const box = $('tiles'); box.textContent = '';
+  for (let b = 1; b <= 6; b++) for (let a = 1; a <= 6; a++) {
+    const btn = document.createElement('button'), c = document.createElement('canvas');
+    c.width = c.height = 120;
+    const g = c.getContext('2d'); g.strokeStyle = '#00e5ff'; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i <= 600; i++) { const t = TAU * i / 600; g.lineTo(60 + 52 * Math.sin(a * t + S.ph * PI / 180), 60 - 52 * Math.sin(b * t)); }
+    g.stroke();
+    btn.appendChild(c); btn.appendChild(document.createTextNode(a + ' : ' + b));
+    if (a === S.a && b === S.b) btn.className = 'on';
+    btn.addEventListener('click', () => { S.a = a; S.b = b; closeTable(); changed(); });
+    box.appendChild(btn);
+  }
+  $('gallery').classList.add('show');
+}
+function closeTable() { $('gallery').classList.remove('show'); }
+
+// ---------- tour: opens only from the HELP button ----------
+const TOUR = [
+  ['TWO MACHINES', 'SPIROGRAPH rolls a small gear round a ring with a pen in it. LISSAJOUS moves a dot with two waves at once.'],
+  ['GEARS', 'Change the ring, the gear and the pen hole. The teeth they share decide how many petals you get.'],
+  ['LAYERS', 'KEEP + ADD ANOTHER stacks curves into a design. LAYERED DESIGN makes one for you.'],
+  ['WAVES', 'In LISSAJOUS, open the SHAPE TABLE, press HEAR IT, or try the SWINGING PENDULUM.'],
+  ['LOOK AND SAVE', 'Scroll or pinch to zoom and drag to move. Save a large PNG or an SVG from EXPORT.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+// ---------- pointer ----------
+const ptrs = new Map();
+let pinch = null;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (document.activeElement) document.activeElement.blur();
+  goal = null;
+  if (ptrs.size === 2) pinch = pinchState();
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) return;
+  const p = { x: e.clientX, y: e.clientY };
+  ptrs.set(e.pointerId, p);
+  if (ptrs.size === 1) { cv.classList.add('dragging'); cam.x -= (p.x - prev.x) / view.k; cam.y -= (p.y - prev.y) / view.k; }
+  else if (ptrs.size === 2) {
+    const now = pinchState(), z = clamp(cam.z * (pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1), 0.3, 30), k0 = shown.fit * cam.z, k1 = shown.fit * z;
+    cam.x += (pinch.x - shown.ox) / k0 - (now.x - shown.ox) / k1; cam.y += (pinch.y - shown.oy) / k0 - (now.y - shown.oy) / k1; cam.z = z;
+    pinch = now;
+  }
+});
+function endPointer(e) { ptrs.delete(e.pointerId); if (!ptrs.size) cv.classList.remove('dragging'); }
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('dblclick', home);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  zoomAt(e.clientX, e.clientY, e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018));
+}, { passive: false });
+
+function buildUI() {
+  const chip = (box, text, fn) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = text; b.addEventListener('click', fn); $(box).appendChild(b); };
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  SPIRO_PRESETS.forEach(p => chip('sp-presets', p[0], () => { [, S.type, S.R, S.r, S.hole] = p; changed(); redraw(); }));
+  COLS.forEach((c, i) => chip('cols', c[0], () => { S.col = i; changed(); }));
+  // sliders that reshape the curve start it again from nothing, so the finished shape is never shown first
+  for (const id of ['R', 'r', 'hole', 'rot']) $(id).addEventListener('input', e => { S[id] = +e.target.value; changed(); redraw(); });
+  for (const id of ['a', 'b', 'ph', 'det', 'decay', 'loops', 'width']) $(id).addEventListener('input', e => { S[id] = +e.target.value; changed(); });
+  for (const id of ['dur', 'lsp']) $(id).addEventListener('input', e => { S[id] = +e.target.value; syncUI(); });
+  $('prog').addEventListener('input', e => { S.held = true; setPlaying(false); S.progress = e.target.value / 1000; invalid(); updateStat(); });
+  click('m-spiro', () => setMode('spiro')); click('m-liss', () => setMode('liss'));
+  click('t-in', () => { S.type = 'in'; changed(); redraw(); }); click('t-out', () => { S.type = 'out'; changed(); redraw(); });
+  click('btn-rand', () => { randomGears(); changed(); redraw(); });
+  click('btn-art', layeredDesign);
+  click('btn-keep', keep); click('btn-undo', undo);
+  click('btn-clear', () => { S.layers = []; changed(); });
+  click('btn-redraw', restart);
+  click('btn-gears', () => { S.gears = !S.gears; syncUI(); });
+  click('btn-anim', () => { S.anim = !S.anim; if (S.anim) { S.held = false; setPlaying(true); } syncUI(); });
+  click('btn-waves', () => { S.waves = !S.waves; syncUI(); });
+  click('btn-table', openTable); click('gallery-x', closeTable);
+  click('btn-lrand', () => { S.a = rnd(1, 9); S.b = rnd(1, 9); S.ph = rnd(0, 359); changed(); });
+  click('btn-sound', () => tones ? soundOff() : soundOn());
+  click('btn-harmo', () => { S.det = (Math.random() < 0.5 ? -1 : 1) * rnd(2, 6); S.decay = rnd(5, 12); S.loops = 60; S.width = 8; changed(); });
+  click('btn-pure', () => { S.det = 0; S.decay = 0; S.width = DEFAULTS.width; changed(); });
+  click('btn-big', saveBig); click('btn-svg', saveSvg);
+
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  click('btn-play', togglePlay);
+  click('btn-restart', () => { tau = 0; restart(); });
+  click('btn-reset', resetAll);
+  const centre = () => { const F = freeArea(); return [(F.l + F.r) / 2, (F.t + F.b) / 2]; };
+  click('btn-zin', () => zoomAt(...centre(), 1.5));
+  click('btn-zout', () => zoomAt(...centre(), 1 / 1.5));
+  click('btn-home', home);
+  click('btn-save', () => { renderCache(); draw(performance.now()); savePng(cv, fileName() + '.png'); });
+  click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
+
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour();
+      else if (e.key === 'ArrowRight') $('tour-next').click();
+      else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
     }
-    ctx.stroke();
-
-    // guide lines from the dot to the waves
-    ctx.setLineDash([3, 4]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath();
-    ctx.moveTo(dx, dy); ctx.lineTo(dx, stripTop);
-    ctx.moveTo(dx, dy); ctx.lineTo(stripLeft, dy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.fillStyle = '#00e5ff';
-    ctx.beginPath(); ctx.arc(dx, stripTop, 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ff3d9a';
-    ctx.beginPath(); ctx.arc(stripLeft, dy, 4, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.arc(dx, dy, 5, 0, TAU); ctx.fill();
-    ctx.shadowBlur = 0;
-
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText('LISSAJOUS  ' + a + ' : ' + b + '  PHASE ' + Math.round(S.ph) + '°', 18, 26);
-  }
-
-  function updateLissStats() {
-    $('stRatio').textContent = S.a + ' : ' + S.b;
-    $('stCross').textContent = (2 * S.a) + ' / ' + (2 * S.b);
-  }
-
-  // ================================================================
-  // Main loop and drawing
-  // ================================================================
-  let lastT = 0;
-  function frame(t) {
-    const dt = Math.min((t - lastT) / 1000, 1 / 20);
-    lastT = t;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    if (S.mode === 'spiro') { if (spiroDirty) refreshSpiro(true); drawSpiro(dt); }
-    else drawLiss(dt);
-    requestAnimationFrame(frame);
-  }
-
-  // ================================================================
-  // Controls
-  // ================================================================
-  const MODE_INFO = {
-    spiro: 'A pen in a rolling gear draws loops. Move the sliders to see the shape change at once, or press DRAW AGAIN to watch it being drawn.',
-    liss: 'Two waves push a dot, one sideways and one up and down. Different wave speeds give different knots.'
-  };
-  const HINTS = {
-    spiro: 'Tip: when the big ring and rolling gear share a large factor (like 96 and 40, factor 8), the curve has fewer, simpler loops.',
-    liss: 'Tip: turn on "Animate the phase" to watch the curve turn like a 3D ribbon.'
-  };
-
-  function setMode(m) {
-    S.mode = m;
-    $('modeSpiro').classList.toggle('on', m === 'spiro');
-    $('modeLiss').classList.toggle('on', m === 'liss');
-    document.querySelectorAll('.only-spiro').forEach((el) => el.classList.toggle('hidden', m !== 'spiro'));
-    document.querySelectorAll('.only-liss').forEach((el) => el.classList.toggle('hidden', m !== 'liss'));
-    $('modeInfo').textContent = MODE_INFO[m];
-    $('hint').textContent = HINTS[m];
-    if (m === 'spiro') spiroDirty = true;
-    else updateLissStats();
-  }
-  $('modeSpiro').addEventListener('click', () => setMode('spiro'));
-  $('modeLiss').addEventListener('click', () => setMode('liss'));
-
-  function setType(t) {
-    S.type = t;
-    $('typeIn').classList.toggle('on', t === 'in');
-    $('typeOut').classList.toggle('on', t === 'out');
-    fixRMax();
-  }
-  // the rolling gear must be smaller than the ring when it rolls inside
-  function fixRMax() {
-    const max = S.type === 'in' ? S.R - 1 : 149;
-    $('r').max = max;
-    if (S.r > max) { S.r = max; $('r').value = max; $('rV').textContent = max; }
-  }
-  $('typeIn').addEventListener('click', () => { setType('in'); refreshSpiro(false); });
-  $('typeOut').addEventListener('click', () => { setType('out'); refreshSpiro(false); });
-
-  $('R').addEventListener('input', (e) => {
-    S.R = Number(e.target.value); $('RV').textContent = S.R; fixRMax(); refreshSpiro(false);
+    if ($('gallery').classList.contains('show')) { if (e.key === 'Escape') closeTable(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase(), spiro = S.mode === 'spiro';
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') {
+      if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === 't') $('btn-restart').click();
+    else if (k === 'x') resetAll();
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === '1') setMode('spiro');
+    else if (k === '2') setMode('liss');
+    else if (k === 'k' && spiro) keep();
+    else if (k === 'u' && spiro) undo();
+    else if (k === 'g' && spiro) $('btn-gears').click();
+    else if (k === 'a' && !spiro) $('btn-anim').click();
+    else if (k === 'w' && !spiro) $('btn-waves').click();
+    else if (k === 'm' && !spiro) openTable();
+    else if (k === 'n' && !spiro) $('btn-sound').click();
+    else if (k === 'r') home();
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
   });
-  $('r').addEventListener('input', (e) => {
-    S.r = Number(e.target.value); $('rV').textContent = S.r; refreshSpiro(false);
-  });
-  $('hole').addEventListener('input', (e) => {
-    S.hole = Number(e.target.value); $('holeV').textContent = S.hole + '%'; refreshSpiro(false);
-  });
-  $('dur').addEventListener('input', (e) => { S.dur = Number(e.target.value); $('durV').textContent = S.dur + ' s'; });
-  $('width').addEventListener('input', (e) => {
-    S.width = Number(e.target.value); $('widthV').textContent = S.width; refreshSpiro(false);
-  });
-  $('gearsChk').addEventListener('change', (e) => { S.gears = e.target.checked; refreshSpiro(false); });
-  $('rainbowChk').addEventListener('change', (e) => { S.rainbow = e.target.checked; refreshSpiro(false); });
-  $('redrawBtn').addEventListener('click', () => refreshSpiro(true));
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !$('tour').classList.contains('show')) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) soundOff(); });
+}
 
-  function syncSpiroUI() {
-    $('R').value = S.R; $('RV').textContent = S.R;
-    $('r').value = S.r; $('rV').textContent = S.r;
-    $('hole').value = S.hole; $('holeV').textContent = S.hole + '%';
-    $('typeIn').classList.toggle('on', S.type === 'in');
-    $('typeOut').classList.toggle('on', S.type === 'out');
-  }
-  $('randBtn').addEventListener('click', () => {
-    S.type = Math.random() < 0.7 ? 'in' : 'out';
-    S.R = 60 + Math.floor(Math.random() * 91);
-    const maxr = S.type === 'in' ? S.R - 5 : 110;
-    S.r = 8 + Math.floor(Math.random() * (maxr - 8));
-    S.hole = 30 + Math.floor(Math.random() * 100);
-    syncSpiroUI();
-    fixRMax();
-    refreshSpiro(true);
-  });
-
-  // ---- Lissajous
-  $('la').addEventListener('input', (e) => { S.a = Number(e.target.value); $('aV').textContent = S.a; updateLissStats(); });
-  $('lb').addEventListener('input', (e) => { S.b = Number(e.target.value); $('bV').textContent = S.b; updateLissStats(); });
-  $('ph').addEventListener('input', (e) => { S.ph = Number(e.target.value); $('phV').innerHTML = S.ph + '&deg;'; });
-  $('phaseAnim').addEventListener('change', (e) => { S.phaseAnim = e.target.checked; });
-  $('lsp').addEventListener('input', (e) => { S.lsp = Number(e.target.value); $('lspV').textContent = (S.lsp / 10).toFixed(1); });
-  $('lwidth').addEventListener('input', (e) => { S.lwidth = Number(e.target.value); $('lwidthV').textContent = S.lwidth; });
-
-  const LISS_PRESETS = [
-    ['CIRCLE 1:1', 1, 1, 90], ['EIGHT 1:2', 1, 2, 90], ['KNOT 3:2', 3, 2, 90],
-    ['3:4', 3, 4, 90], ['5:4', 5, 4, 90], ['5:6', 5, 6, 90]
-  ];
-  function syncLissUI() {
-    $('la').value = S.a; $('aV').textContent = S.a;
-    $('lb').value = S.b; $('bV').textContent = S.b;
-    $('ph').value = Math.round(S.ph); $('phV').innerHTML = Math.round(S.ph) + '&deg;';
-    updateLissStats();
-  }
-  LISS_PRESETS.forEach((p) => {
-    const btn = document.createElement('button');
-    btn.className = 'btn';
-    btn.textContent = p[0];
-    btn.addEventListener('click', () => {
-      S.a = p[1]; S.b = p[2]; S.ph = p[3];
-      syncLissUI();
-    });
-    $('lissPresets').appendChild(btn);
-  });
-  $('lrandBtn').addEventListener('click', () => {
-    S.a = 1 + Math.floor(Math.random() * 9);
-    S.b = 1 + Math.floor(Math.random() * 9);
-    S.ph = Math.floor(Math.random() * 360);
-    syncLissUI();
-  });
-
-  // ---- Save, reset
-  $('saveBtn').addEventListener('click', () => {
-    const c = document.createElement('canvas');
-    c.width = cv.width; c.height = cv.height;
-    const cc = c.getContext('2d');
-    cc.fillStyle = '#04070b';
-    cc.fillRect(0, 0, c.width, c.height);
-    cc.drawImage(cv, 0, 0);
-    c.toBlob((blob) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = (S.mode === 'spiro' ? 'spirograph' : 'lissajous') + '.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    });
-  });
-
-  function resetAll() {
-    Object.assign(S, DEFAULTS);
-    S.mode = 'spiro';
-    syncSpiroUI();
-    $('dur').value = S.dur; $('durV').textContent = S.dur + ' s';
-    $('width').value = S.width; $('widthV').textContent = S.width;
-    $('gearsChk').checked = S.gears; $('rainbowChk').checked = S.rainbow;
-    $('phaseAnim').checked = false;
-    $('lsp').value = S.lsp; $('lspV').textContent = (S.lsp / 10).toFixed(1);
-    $('lwidth').value = S.lwidth; $('lwidthV').textContent = S.lwidth;
-    syncLissUI();
-    tau = 0;
-    fixRMax();
-    setMode('spiro');
-    spiroDirty = true;
-  }
-  $('resetBtn').addEventListener('click', resetAll);
-
-  // ---- Size
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
-    if (S.mode === 'spiro') refreshSpiro(false);
-  }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
-
-  resize();
-  fixRMax();
-  setMode('spiro');
-  spiroDirty = true;
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function layout() { $('ctl').style.bottom = W > 900 && (W - $('dock').offsetWidth) / 2 > 332 ? '44px' : ''; }
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = cache.width = Math.round(W * dpr); cv.height = cache.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout(); shown = null; invalid();
+}
+let prevT = performance.now();
+function frame(now) {
   requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 1 / 20); prevT = now;
+  if (S.playing && S.mode === 'spiro' && S.progress >= 1) setPlaying(false);   // nothing left to draw
+  if (S.playing) {
+    if (S.mode === 'spiro' && S.progress < 1) { S.progress = Math.min(1, S.progress + dt / S.dur); updateStat(); }
+    if (S.mode === 'liss') {
+      tau += dt * S.lsp / 10;
+      if (!pure() && tau > TAU * S.loops) tau = 0;
+      if (S.anim) {
+        S.ph = (S.ph + dt * Math.max(4, S.lsp) * 3) % 360;
+        $('ph').value = Math.round(S.ph); $('phV').textContent = Math.round(S.ph) + '°';
+        $('legend').textContent = 'LISSAJOUS ' + S.a + ' : ' + S.b + ' · PHASE ' + Math.round(S.ph) + '°';
+        invalid();
+      }
+    }
+  }
+  updateCamera(dt);
+  draw(now);
+}
+
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+buildUI();
+readHash();
+resize();
+window.addEventListener('resize', resize);
+syncUI();
+updateCamera(0, true);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
 })();
 </script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
 </body>
 </html>
