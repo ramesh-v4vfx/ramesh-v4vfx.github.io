@@ -1,1190 +1,1220 @@
 <!DOCTYPE html>
+<!--
+Collatz Explorer - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
 <html lang="en">
 <head>
+
+<link rel="icon" type="image/png" href="/favicon.png">
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Collatz Explorer | RameshVerse</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Pick any number and watch it fall to 1. See its Collatz path, grow the whole Collatz tree, and compare how many steps every number takes.">
+
+<title>Collatz Explorer – The 3n+1 Problem | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/collatz-explorer">
+<meta property="og:title" content="Collatz Explorer – The 3n+1 Problem">
+<meta property="og:description" content="Pick any number, halve it or triple it and add one, and watch it fall to 1.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/collatz-explorer">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/collatz-explorer.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
 <style>
-  :root {
-    --bg: #04070b;
-    --panel: #080e15;
-    --line: rgba(0, 229, 255, 0.28);
-    --cyan: #00e5ff;
-    --amber: #ffb000;
-    --magenta: #ff3d9a;
-    --text: #bfeaf2;
-    --dim: #5f8794;
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
   }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Courier New", ui-monospace, monospace;
-    font-size: 13px;
-  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.dragging{cursor:grabbing;}
 
-  header {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    padding: 10px 18px 6px;
-  }
-  .logo {
-    color: var(--cyan);
-    font-weight: bold;
-    letter-spacing: 0.22em;
-    text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
-  }
-  .subtitle { color: var(--dim); letter-spacing: 0.08em; }
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 180px rgba(0,0,0,0.85);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
 
-  nav {
-    display: flex;
-    gap: 6px;
-    padding: 0 18px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .tab {
-    background: transparent;
-    color: var(--dim);
-    border: 1px solid var(--line);
-    padding: 7px 14px;
-    font: inherit;
-    letter-spacing: 0.14em;
-    cursor: pointer;
-  }
-  .tab:hover { color: var(--text); }
-  .tab.active {
-    color: #001418;
-    background: var(--cyan);
-    border-color: var(--cyan);
-    box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
-  }
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
 
-  main {
-    display: grid;
-    grid-template-columns: 1fr 350px;
-    height: calc(100vh - 92px);
-    min-height: 480px;
-  }
-  #stage {
-    position: relative;
-    min-height: 0;
-    background-image:
-      linear-gradient(rgba(0, 229, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0, 229, 255, 0.035) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-  #cv { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
-  #hint {
-    position: absolute;
-    left: 14px;
-    bottom: 10px;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    pointer-events: none;
-    text-shadow: 0 0 6px #000;
-  }
+  /* top bar with the three views */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+  #tabs{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:59;display:flex;gap:6px;}
 
-  aside {
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    padding: 14px;
-    overflow-y: auto;
-  }
-  .block { margin-bottom: 16px; }
-  .block h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: normal;
-    letter-spacing: 0.2em;
-    color: var(--cyan);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 4px;
-  }
-  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
-  .row label { flex: 1; color: var(--dim); }
-  input[type="text"] {
-    flex: 1;
-    min-width: 0;
-    background: #02050a;
-    color: var(--amber);
-    border: 1px solid var(--line);
-    padding: 8px;
-    font: inherit;
-    font-size: 15px;
-  }
-  button.btn {
-    background: transparent;
-    color: var(--cyan);
-    border: 1px solid var(--cyan);
-    padding: 7px 12px;
-    font: inherit;
-    cursor: pointer;
-    letter-spacing: 0.1em;
-  }
-  button.btn:hover { background: rgba(0, 229, 255, 0.15); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .chip {
-    background: transparent;
-    color: var(--text);
-    border: 1px solid var(--line);
-    padding: 4px 9px;
-    font: inherit;
-    cursor: pointer;
-  }
-  .chip:hover { border-color: var(--amber); color: var(--amber); }
-  input[type="range"] { width: 100%; accent-color: var(--cyan); }
-  .sliderline { margin-bottom: 10px; }
-  .sliderline .lab { display: flex; justify-content: space-between; color: var(--dim); }
-  .sliderline .lab b { color: var(--amber); font-weight: normal; }
-  input[type="checkbox"] { accent-color: var(--cyan); }
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
 
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .stat { border: 1px solid var(--line); padding: 7px 8px; min-width: 0; }
-  .stat b {
-    display: block;
-    font-size: 16px;
-    color: var(--cyan);
-    font-weight: normal;
-    overflow-wrap: anywhere;
-  }
-  .stat span { font-size: 10px; color: var(--dim); letter-spacing: 0.12em; }
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.92),rgba(7,8,11,.93) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:4px 7px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .numrow{display:flex;gap:6px;margin-bottom:8px;}
+  #nInput{flex:1;min-width:0;background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--amber);font-size:14px;padding:6px 9px;outline:none;-webkit-user-select:text;user-select:text;}
+  #nInput:focus{border-color:var(--red);}
+  #nInput.bad{border-color:#ff3d9a;}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:50px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+  .place{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff0d;font-size:10.5px;cursor:pointer;}
+  .place:hover{color:var(--red);}
+  .place span:last-child{color:var(--dim);}
+  #seqBox{max-height:130px;overflow-y:auto;border:1px solid #ffffff14;padding:8px;font-size:10.5px;line-height:1.6;word-break:break-all;-webkit-user-select:text;user-select:text;}
+  .only-path,.only-tree,.only-steps{display:none;}
+  body.m-path .only-path,body.m-tree .only-tree,body.m-steps .only-steps{display:block;}
 
-  #seqBox {
-    max-height: 130px;
-    overflow-y: auto;
-    border: 1px solid var(--line);
-    padding: 8px;
-    color: var(--text);
-    line-height: 1.5;
-    word-break: break-all;
-    font-size: 12px;
-  }
-  .info { color: var(--dim); line-height: 1.5; }
-  .info b { color: var(--text); font-weight: normal; }
-  .records div {
-    display: flex;
-    justify-content: space-between;
-    padding: 3px 6px;
-    border-bottom: 1px dashed rgba(0, 229, 255, 0.12);
-    cursor: pointer;
-  }
-  .records div:hover { background: rgba(255, 176, 0, 0.12); color: var(--amber); }
-  .hidden { display: none !important; }
+  /* selected number, inside the left drawer */
+  #readout{background:rgba(0,0,0,.35);border:1px solid #ffffff14;padding:8px 10px;font-size:10px;letter-spacing:.8px;line-height:1.7;}
+  #readout .t{font-size:13px;letter-spacing:2px;color:#fff;font-weight:700;word-break:break-all;}
+  #readout .f{color:var(--cyan);margin-top:1px;letter-spacing:1px;}
+  #readout .r{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff0d;padding:2px 0;}
+  #readout .r span:first-child{color:var(--dim);white-space:nowrap;}
+  #readout .r span:last-child{text-align:right;word-break:break-all;}
+  #readout .an{margin-top:7px;color:#b8c0cc;font-size:9.5px;line-height:1.6;}
+  #cursor-info{position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:56;font-size:10px;letter-spacing:1px;color:var(--cyan);pointer-events:none;white-space:nowrap;}
 
-  @media (max-width: 820px) {
-    main { display: block; height: auto; }
-    #stage { height: 62vh; min-height: 360px; }
-    aside { border-left: 0; border-top: 1px solid var(--line); }
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.85);border:1px solid #ffffff14;padding:6px 8px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:96px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;pointer-events:none;}
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #tabs,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden #cursor-info,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:10px 8px;}
+    #logo .lt,#stat{display:none;}
+    #logo{font-size:18px;padding:4px 12px;}
+    #tabs{top:10px;}
+    #ctl{left:10px;right:10px;width:auto;top:50px;bottom:auto;max-height:54vh;}
+    #cursor-info,#credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    .corner{display:none;}
   }
 </style>
 </head>
-<body>
+<body class="m-path">
 
-<header>
-  <span class="logo">RV·COLLATZ</span>
-  <span class="subtitle">COLLATZ CONJECTURE EXPLORER &mdash; rameshverse.com</span>
-</header>
+<div id="loading"><div class="txt">FALLING TO ONE</div><div class="bar"><div class="fill"></div></div></div>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+<canvas id="cv"></canvas>
 
-<nav>
-  <button class="tab active" data-mode="path">PATH</button>
-  <button class="tab" data-mode="tree">TREE</button>
-  <button class="tab" data-mode="steps">STEPS</button>
-</nav>
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
 
-<main>
-  <section id="stage">
-    <canvas id="cv"></canvas>
-    <div id="hint"></div>
-  </section>
+<div id="tabs">
+  <button class="btn active" data-mode="path" title="Path of one number (1)">PATH</button>
+  <button class="btn" data-mode="tree" title="Tree of many numbers (2)">TREE</button>
+  <button class="btn" data-mode="steps" title="Steps for every number (3)">STEPS</button>
+</div>
 
-  <aside>
+<div id="cursor-info"></div>
 
-    <!-- Always visible: the selected number -->
-    <div class="block">
-      <h3>SELECTED NUMBER</h3>
-      <div class="row">
-        <input type="text" id="nInput" value="27" inputmode="numeric" autocomplete="off" spellcheck="false">
-        <button class="btn" id="goBtn">GO</button>
-      </div>
-      <div class="chips" id="chips"></div>
-      <div class="stats">
-        <div class="stat"><b id="stSteps">-</b><span>STEPS TO 1</span></div>
-        <div class="stat"><b id="stPeak">-</b><span>HIGHEST VALUE</span></div>
-        <div class="stat"><b id="stPeakAt">-</b><span>PEAK AT STEP</span></div>
-        <div class="stat"><b id="stEvenOdd">-</b><span>EVEN / ODD STEPS</span></div>
-      </div>
+<div id="ctl">
+  <div id="ctl-body">
+    <h4>NUMBER</h4>
+    <div class="numrow">
+      <input type="text" id="nInput" value="27" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Number">
+      <button class="btn" id="goBtn">GO</button>
+    </div>
+    <div class="chips" id="nums"></div>
+
+    <div class="only-path">
+      <h4>PATH</h4>
+      <div class="chips"><button class="chip on" id="btn-log">LOG SCALE: ON</button></div>
     </div>
 
-    <!-- PATH controls -->
-    <div class="block only-path">
-      <h3>PATH OPTIONS</h3>
-      <div class="row">
-        <label for="logChk">Log scale (height)</label>
-        <input type="checkbox" id="logChk" checked>
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Animation speed</span><b id="speedV">5</b></div>
-        <input type="range" id="speed" min="1" max="20" step="1" value="5">
-      </div>
-      <button class="btn" id="replayBtn">&#9654; REPLAY</button>
+    <div class="only-tree">
+      <h4>TREE</h4>
+      <div class="rangewrap"><span>1 TO</span><input id="treeN" type="range" min="50" max="50000" step="50" value="3000"><b id="treeNv">3,000</b></div>
+      <div class="rangewrap"><span>EVEN TURN</span><input id="angE" type="range" min="0" max="30" step="0.5" value="8"><b id="angEv">8°</b></div>
+      <div class="rangewrap"><span>ODD TURN</span><input id="angO" type="range" min="0" max="40" step="0.5" value="16"><b id="angOv">16°</b></div>
+      <div class="chips" style="margin-top:8px"><button class="chip on" id="btn-hl">SELECTED PATH: ON</button></div>
     </div>
-    <div class="block only-path">
-      <h3>SEQUENCE</h3>
+
+    <div class="only-steps">
+      <h4>STEPS</h4>
+      <div class="rangewrap"><span>1 TO</span><input id="stepsN" type="range" min="100" max="100000" step="100" value="10000"><b id="stepsNv">10,000</b></div>
+      <h4>RECORD HOLDERS</h4>
+      <div id="records"></div>
+    </div>
+
+    <h4>MOTION</h4>
+    <div class="rangewrap"><span>SPEED</span><input id="sp" type="range" min="1" max="20" step="1" value="5"><b id="sp-val">5</b></div>
+    <div class="chips" style="margin-top:8px"><button class="chip" id="btn-follow">FOLLOW THE DOT: OFF</button></div>
+
+    <h4>SELECTED NUMBER</h4>
+    <div id="readout">
+      <div class="t" id="ro-title">—</div>
+      <div class="f">even → n/2 · odd → 3n+1</div>
+      <div class="rr">
+        <div class="r"><span>STEPS TO 1</span><span id="ro-steps">—</span></div>
+        <div class="r"><span>HIGHEST VALUE</span><span id="ro-peak">—</span></div>
+        <div class="r"><span>PEAK AT STEP</span><span id="ro-at">—</span></div>
+        <div class="r"><span>EVEN / ODD</span><span id="ro-eo">—</span></div>
+      </div>
+      <div class="tbl" id="ro-tbl"></div>
+      <div class="an" id="ro-an"></div>
+    </div>
+
+    <h4>COLOUR</h4>
+    <div class="chips" id="cols"></div>
+
+    <div class="only-path">
+      <h4>SEQUENCE</h4>
       <div id="seqBox"></div>
     </div>
+  </div>
+</div>
 
-    <!-- TREE controls -->
-    <div class="block only-tree">
-      <h3>TREE OPTIONS</h3>
-      <div class="sliderline">
-        <div class="lab"><span>Numbers drawn: 1 to</span><b id="treeNv">3000</b></div>
-        <input type="range" id="treeN" min="50" max="50000" step="50" value="3000">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Turn on even step (halve)</span><b id="angEv">8&deg;</b></div>
-        <input type="range" id="angE" min="0" max="30" step="0.5" value="8">
-      </div>
-      <div class="sliderline">
-        <div class="lab"><span>Turn on odd step (3n+1)</span><b id="angOv">16&deg;</b></div>
-        <input type="range" id="angO" min="0" max="40" step="0.5" value="16">
-      </div>
-      <div class="row">
-        <label for="hlChk">Highlight selected path</label>
-        <input type="checkbox" id="hlChk" checked>
-      </div>
-      <button class="btn" id="fitBtn">FIT TO SCREEN</button>
-      <div class="info" id="treeInfo" style="margin-top:10px"></div>
-    </div>
+<div id="dock">
+  <div id="credit">rameshverse.com</div>
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Number and settings (C)">☰ CONTROLS</button>
+    <button class="btn" id="btn-replay" title="Play the path again (P)">REPLAY</button>
+    <button class="btn" id="btn-grow" title="Grow the tree one step at a time (G)">GROW TREE</button>
+    <button class="btn" id="btn-pause" title="Pause or play (Space)">PAUSE</button>
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Reset the view (R)">HOME</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-save" title="Save the picture as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to this view">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
 
-    <!-- STEPS controls -->
-    <div class="block only-steps">
-      <h3>STEPS OPTIONS</h3>
-      <div class="sliderline">
-        <div class="lab"><span>Numbers shown: 1 to</span><b id="stepsNv">10000</b></div>
-        <input type="range" id="stepsN" min="100" max="100000" step="100" value="10000">
-      </div>
-      <div class="info" id="stepsInfo"></div>
-    </div>
-    <div class="block only-steps">
-      <h3>RECORD HOLDERS</h3>
-      <div class="records" id="records"></div>
-    </div>
-
-    <!-- Explanation -->
-    <div class="block">
-      <h3>THE RULE</h3>
-      <div class="info">
-        Pick any positive whole number.<br>
-        <b>Even?</b> divide it by 2.<br>
-        <b>Odd?</b> multiply by 3 and add 1.<br>
-        Repeat. The conjecture says you always end at 1.
-        Nobody has proved it, and computers have checked numbers beyond 2<sup>68</sup>.
-      </div>
-    </div>
-
-  </aside>
-</main>
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THE MATHS</h3>
+  <p><b>THE RULE</b> Pick any positive whole number. If it is even, halve it. If it is odd, multiply by 3 and add 1. Repeat.</p>
+  <p><b>THE CONJECTURE</b> Every starting number reaches 1. Lothar Collatz posed the problem in 1937, and nobody has proved it. Computers have checked every number up to 2<sup>71</sup> (David Barina, 2025).</p>
+  <p><b>THE TREE</b> Each number is joined to the number that comes after it, so all paths meet and end at 1. The line turns one way on an even number and the other way on an odd one, which gives the plant-like shape.</p>
+  <p><b>THE STEPS VIEW</b> Each dot is one starting number, placed by how many steps it needs. A record holder needs more steps than every smaller number.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
 
 <script>
 (function () {
-  'use strict';
+'use strict';
 
-  // ------------------------------------------------------------------
-  // Helpers
-  // ------------------------------------------------------------------
-  const $ = (id) => document.getElementById(id);
-  const cv = $('cv');
-  const ctx = cv.getContext('2d');
-  const stage = $('stage');
+// ------------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const TAU = Math.PI * 2;
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+const easeLog = (from, to, k) => from * Math.pow(to / from, k);    // equal steps feel equal at every zoom level
+const comma = n => n.toLocaleString('en-US');
 
-  const FONT = '12px "Courier New", ui-monospace, monospace';
-  const COL = {
-    cyan: '#00e5ff',
-    amber: '#ffb000',
-    magenta: '#ff3d9a',
-    text: '#bfeaf2',
-    dim: '#5f8794',
-    grid: 'rgba(0, 229, 255, 0.10)'
-  };
+function fmtBig(v) {
+  const s = v.toString();
+  if (s.length <= 15) return comma(Number(v));
+  return s[0] + '.' + s.slice(1, 5) + 'e+' + (s.length - 1);
+}
+function fmtNum(n) {
+  if (n >= 1e9) return n.toExponential(1).replace('e+', 'e');
+  return comma(Math.round(n));
+}
+function niceStep(range, target) {
+  const raw = range / target, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+}
 
-  function fmtBig(v) {
-    const s = v.toString();
-    if (s.length <= 15) return Number(v).toLocaleString('en-US');
-    return s[0] + '.' + s.slice(1, 5) + 'e+' + (s.length - 1);
+// colour themes: hue runs from "far from 1" to "close to 1"
+const THEMES = [
+  ['NEON',    f => 'hsl(' + (190 + f * 130) + ',95%,58%)'],
+  ['RED',     f => 'hsl(' + (355 + f * 25) + ',100%,' + (48 + f * 22) + '%)'],
+  ['AMBER',   f => 'hsl(' + (22 + f * 28) + ',100%,' + (48 + f * 18) + '%)'],
+  ['RAINBOW', f => 'hsl(' + (f * 320) + ',90%,60%)'],
+  ['WHITE',   f => 'hsl(210,15%,' + (60 + f * 35) + '%)']
+];
+const color = f => THEMES[S.col][1](f);
+
+// ------------------------------------------------------------------
+// State
+// ------------------------------------------------------------------
+const S = {
+  mode: 'path',
+  sel: 27n,
+  seq: [], seqLin: null, seqLog: null, peak: 1n, peakIdx: 0,
+  pos: 0,                 // walking dot, in steps along the sequence
+  speed: 5, paused: false, logScale: true, col: 0,
+  follow: false, followW: 30, followK: 14,
+
+  treeN: 3000, angE: 8, angO: 16, highlight: true,
+  topo: null, layout: null, path: null,
+  grow: null,             // depth shown while the tree grows, or null for all of it
+
+  stepsN: 10000, steps: null
+};
+let W = innerWidth, H = innerHeight, dpr = 1, dirty = true, hudHidden = false;
+
+// cameras: the tree has a free 2D view, the two charts have a visible range [a, b]
+const view = { x: 0, y: 0, k: 1 };
+const ranges = { path: { a: 0, b: 1 }, steps: { a: 1, b: 10000 } };
+let goal = null;                       // where the current camera is gliding to
+let glide = { x: 0, y: 0 };            // speed left over after a drag (px per second)
+let followOff = { x: 0, y: 0 }, followFresh = true;
+
+const cv = $('cv');
+const main = cv.getContext('2d');
+let ctx = main;
+const layer = document.createElement('canvas');     // cached picture of the heavy tree / dot plot
+
+// ------------------------------------------------------------------
+// Collatz maths
+// ------------------------------------------------------------------
+function collatzSeq(n) {
+  const seq = [n];
+  let v = n;
+  while (v !== 1n && seq.length < 200000) {
+    v = (v & 1n) === 0n ? v >> 1n : 3n * v + 1n;
+    seq.push(v);
   }
+  return seq;
+}
 
-  function fmtNum(n) {
-    if (n >= 1e9) return n.toExponential(1).replace('e+', 'e');
-    return Math.round(n).toLocaleString('en-US');
-  }
-
-  function niceStep(range, target) {
-    const raw = range / target;
-    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
-    const f = raw / mag;
-    const nf = f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10;
-    return nf * mag;
-  }
-
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
-  // ------------------------------------------------------------------
-  // State
-  // ------------------------------------------------------------------
-  const S = {
-    mode: 'path',
-    sel: 27n,
-    seq: [],            // BigInt sequence of the selected number
-    seqLin: null,       // Float64Array of values
-    seqLog: null,       // Float64Array of log10 values
-    peak: 1n,
-    peakIdx: 0,
-    evens: 0,
-    odds: 0,
-    progress: 0,        // path animation 0..1
-    speed: 5,
-    logScale: true,
-
-    treeN: 3000,
-    angE: 8,
-    angO: 16,
-    highlight: true,
-    topo: null,         // tree topology (depends on N only)
-    layout: null,       // tree positions (depends on angles)
-    view: { x: 0, y: 0, k: 1 },
-
-    stepsN: 10000,
-    steps: null,
-    stepsMap: null
-  };
-
-  let W = 0, H = 0, dpr = 1;
-
-  // ------------------------------------------------------------------
-  // Collatz maths
-  // ------------------------------------------------------------------
-  function collatzSeq(n) {
-    const seq = [n];
+// Every number from 1..N is walked down to 1. Shared numbers are stored once, so it is a tree rooted at 1.
+function buildTopology(N) {
+  const parent = new Map([[1, 0]]);
+  for (let n = 2; n <= N; n++) {
     let v = n;
-    let guard = 0;
-    while (v !== 1n && guard < 200000) {
-      v = (v & 1n) === 0n ? v >> 1n : 3n * v + 1n;
-      seq.push(v);
-      guard++;
-    }
-    return seq;
-  }
-
-  function setSelected(n) {
-    S.sel = n;
-    $('nInput').value = n.toString();
-    const seq = collatzSeq(n);
-    S.seq = seq;
-    S.seqLin = new Float64Array(seq.length);
-    S.seqLog = new Float64Array(seq.length);
-    let peak = seq[0], peakIdx = 0, evens = 0, odds = 0;
-    for (let i = 0; i < seq.length; i++) {
-      const num = Number(seq[i]);
-      S.seqLin[i] = num;
-      S.seqLog[i] = Math.log10(num);
-      if (seq[i] > peak) { peak = seq[i]; peakIdx = i; }
-      if (i < seq.length - 1) {
-        if ((seq[i] & 1n) === 0n) evens++; else odds++;
-      }
-    }
-    S.peak = peak;
-    S.peakIdx = peakIdx;
-    S.evens = evens;
-    S.odds = odds;
-
-    $('stSteps').textContent = (seq.length - 1).toLocaleString('en-US');
-    $('stPeak').textContent = fmtBig(peak);
-    $('stPeakAt').textContent = peakIdx.toLocaleString('en-US');
-    $('stEvenOdd').textContent = evens + ' / ' + odds;
-
-    // Sequence text
-    const MAXSHOW = 150;
-    let txt = seq.slice(0, MAXSHOW).map(fmtBig).join(' → ');
-    if (seq.length > MAXSHOW) txt += ' → … (' + (seq.length - MAXSHOW) + ' more) → 1';
-    $('seqBox').textContent = txt;
-
-    S.progress = (S.mode === 'path') ? 0 : 1;
-    updateInfoPanels();
-    requestDraw();
-  }
-
-  function parseInput() {
-    const raw = $('nInput').value.replace(/[,\s_]/g, '');
-    if (!/^\d+$/.test(raw) || raw.length > 60) return null;
-    const n = BigInt(raw);
-    return n >= 1n ? n : null;
-  }
-
-  // ------------------------------------------------------------------
-  // Tree: topology + layout
-  // ------------------------------------------------------------------
-  // Every number from 1..N is walked down to 1. Numbers shared by several
-  // walks are stored once, so the result is a true tree rooted at 1.
-  function buildTopology(N) {
-    const parent = new Map();
-    parent.set(1, 0);
-    for (let n = 2; n <= N; n++) {
-      if (parent.has(n)) continue;
-      let v = n;
-      while (!parent.has(v)) {
-        const nx = (v % 2 === 0) ? v / 2 : 3 * v + 1;
-        parent.set(v, nx);
-        v = nx;
-      }
-    }
-    const count = parent.size;
-    const vals = new Float64Array(count);
-    const idxOf = new Map();
-    vals[0] = 1;
-    idxOf.set(1, 0);
-    let i = 1;
-    for (const v of parent.keys()) {
-      if (v === 1) continue;
-      vals[i] = v;
-      idxOf.set(v, i);
-      i++;
-    }
-    const parentIdx = new Int32Array(count);
-    parentIdx[0] = -1;
-    for (let j = 1; j < count; j++) {
-      parentIdx[j] = idxOf.get(parent.get(vals[j]));
-    }
-    // children lists (head/next), then breadth-first order
-    const head = new Int32Array(count).fill(-1);
-    const next = new Int32Array(count).fill(-1);
-    for (let j = 1; j < count; j++) {
-      const p = parentIdx[j];
-      next[j] = head[p];
-      head[p] = j;
-    }
-    const order = new Int32Array(count);
-    const depth = new Int32Array(count);
-    let qh = 0, qt = 0;
-    order[qt++] = 0;
-    let maxDepth = 0, maxVal = 1;
-    while (qh < qt) {
-      const p = order[qh++];
-      for (let c = head[p]; c !== -1; c = next[c]) {
-        depth[c] = depth[p] + 1;
-        if (depth[c] > maxDepth) maxDepth = depth[c];
-        order[qt++] = c;
-      }
-      if (vals[p] > maxVal) maxVal = vals[p];
-    }
-    // colour buckets by depth (steps to reach 1)
-    const NB = 32;
-    const counts = new Int32Array(NB);
-    const bucketOf = new Uint8Array(count);
-    for (let j = 1; j < count; j++) {
-      const b = Math.min(NB - 1, Math.floor(depth[j] / (maxDepth + 1) * NB));
-      bucketOf[j] = b;
-      counts[b]++;
-    }
-    const buckets = [];
-    for (let b = 0; b < NB; b++) buckets.push(new Int32Array(counts[b]));
-    const fill = new Int32Array(NB);
-    for (let j = 1; j < count; j++) {
-      const b = bucketOf[j];
-      buckets[b][fill[b]++] = j;
-    }
-    return { N, count, vals, idxOf, parentIdx, order, depth, maxDepth, maxVal, buckets, NB };
-  }
-
-  function buildLayout(topo, angEdeg, angOdeg) {
-    const ae = angEdeg * Math.PI / 180;
-    const ao = angOdeg * Math.PI / 180;
-    const n = topo.count;
-    const xs = new Float32Array(n);
-    const ys = new Float32Array(n);
-    const hd = new Float32Array(n);
-    hd[0] = Math.PI / 2;
-    let minx = 0, maxx = 0, miny = 0, maxy = 0;
-    for (let q = 1; q < n; q++) {
-      const i = topo.order[q];
-      const p = topo.parentIdx[i];
-      const even = (topo.vals[i] % 2 === 0);
-      const h = hd[p] + (even ? ae : -ao);
-      hd[i] = h;
-      xs[i] = xs[p] + Math.cos(h);
-      ys[i] = ys[p] + Math.sin(h);
-      if (xs[i] < minx) minx = xs[i];
-      if (xs[i] > maxx) maxx = xs[i];
-      if (ys[i] < miny) miny = ys[i];
-      if (ys[i] > maxy) maxy = ys[i];
-    }
-    return { xs, ys, minx, maxx, miny, maxy };
-  }
-
-  function rebuildTree(keepTopo) {
-    if (!keepTopo || !S.topo || S.topo.N !== S.treeN) {
-      S.topo = buildTopology(S.treeN);
-    }
-    S.layout = buildLayout(S.topo, S.angE, S.angO);
-    fitTree();
-    updateInfoPanels();
-    requestDraw();
-  }
-
-  function fitTree() {
-    if (!S.layout || W < 10) return;
-    const L = S.layout;
-    const bw = Math.max(1e-6, L.maxx - L.minx);
-    const bh = Math.max(1e-6, L.maxy - L.miny);
-    const pad = 40;
-    const k = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh);
-    S.view.k = k;
-    S.view.x = W / 2 - (L.minx + L.maxx) / 2 * k;
-    S.view.y = H / 2 + (L.miny + L.maxy) / 2 * k;
-  }
-
-  // ------------------------------------------------------------------
-  // Steps scatter data
-  // ------------------------------------------------------------------
-  function computeSteps(N) {
-    const arr = new Uint16Array(N + 1);
-    arr[1] = 0;
-    let max = 0;
-    const records = [];
-    let best = -1;
-    for (let n = 2; n <= N; n++) {
-      let v = n, c = 0;
-      while (v >= n) {
-        v = (v % 2 === 0) ? v / 2 : 3 * v + 1;
-        c++;
-      }
-      arr[n] = c + arr[v];
-      if (arr[n] > max) max = arr[n];
-      if (arr[n] > best) { best = arr[n]; records.push([n, arr[n]]); }
-    }
-    return { N, arr, max, records };
-  }
-
-  function ensureSteps() {
-    if (!S.steps || S.steps.N !== S.stepsN) S.steps = computeSteps(S.stepsN);
-  }
-
-  // ------------------------------------------------------------------
-  // Info panels
-  // ------------------------------------------------------------------
-  function updateInfoPanels() {
-    if (S.topo) {
-      $('treeInfo').innerHTML =
-        '<b>' + S.topo.count.toLocaleString('en-US') + '</b> numbers in the tree<br>' +
-        'longest path: <b>' + S.topo.maxDepth + '</b> steps<br>' +
-        'highest value touched: <b>' + fmtNum(S.topo.maxVal) + '</b><br>' +
-        'colour = steps needed to reach 1';
-    }
-    if (S.steps) {
-      const st = S.steps;
-      let line = 'Longest path under ' + fmtNum(st.N) + ': <b>' +
-        st.records[st.records.length - 1][0].toLocaleString('en-US') +
-        '</b> with <b>' + st.max + '</b> steps.';
-      $('stepsInfo').innerHTML = line + '<br>Each dot is one starting number.';
-      const box = $('records');
-      box.innerHTML = '';
-      const last = st.records.slice(-10).reverse();
-      for (const r of last) {
-        const d = document.createElement('div');
-        d.innerHTML = '<span>' + r[0].toLocaleString('en-US') + '</span><span>' + r[1] + ' steps</span>';
-        d.addEventListener('click', () => setSelected(BigInt(r[0])));
-        box.appendChild(d);
-      }
+    while (!parent.has(v)) {
+      const nx = v % 2 === 0 ? v / 2 : 3 * v + 1;
+      parent.set(v, nx);
+      v = nx;
     }
   }
-
-  // ------------------------------------------------------------------
-  // Drawing
-  // ------------------------------------------------------------------
-  let drawPending = false;
-  let lastT = 0;
-
-  function requestDraw() {
-    if (drawPending) return;
-    drawPending = true;
-    requestAnimationFrame(frame);
+  const count = parent.size, vals = new Float64Array(count), idxOf = new Map();
+  let i = 0;
+  for (const v of parent.keys()) { vals[i] = v; idxOf.set(v, i); i++; }      // 1 is first
+  const parentIdx = new Int32Array(count).fill(-1);
+  const head = new Int32Array(count).fill(-1), next = new Int32Array(count).fill(-1);
+  for (let j = 1; j < count; j++) {
+    const p = idxOf.get(parent.get(vals[j]));
+    parentIdx[j] = p; next[j] = head[p]; head[p] = j;
   }
-
-  function frame(t) {
-    drawPending = false;
-    const dt = Math.min(0.05, Math.max(0, (t - lastT) / 1000));
-    lastT = t;
-    let again = false;
-    if (S.mode === 'path' && S.progress < 1) {
-      S.progress = Math.min(1, S.progress + dt * S.speed / 6);
-      again = S.progress < 1;
+  const order = new Int32Array(count), depth = new Int32Array(count);       // breadth first
+  let qh = 0, qt = 1, maxDepth = 0, maxVal = 1;
+  while (qh < qt) {
+    const p = order[qh++];
+    if (vals[p] > maxVal) maxVal = vals[p];
+    for (let c = head[p]; c !== -1; c = next[c]) {
+      depth[c] = depth[p] + 1;
+      if (depth[c] > maxDepth) maxDepth = depth[c];
+      order[qt++] = c;
     }
-    draw();
-    if (again) requestDraw();
   }
-
-  function draw() {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.font = FONT;
-    if (S.mode === 'path') drawPath();
-    else if (S.mode === 'tree') drawTree();
-    else drawSteps();
+  const NB = 32, buckets = Array.from({ length: NB }, () => []);             // one colour per bucket, each sorted by depth
+  for (let q = 1; q < count; q++) {
+    const j = order[q];
+    buckets[Math.min(NB - 1, Math.floor(depth[j] / (maxDepth + 1) * NB))].push(j);
   }
+  return { N, count, vals, idxOf, parentIdx, order, depth, maxDepth, maxVal, buckets, NB };
+}
 
-  function title(text) {
-    ctx.fillStyle = COL.cyan;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = 'bold 13px "Courier New", monospace';
-    ctx.fillText(text, 18, 28);
-    ctx.font = FONT;
+function buildLayout(topo) {
+  const ae = S.angE * Math.PI / 180, ao = S.angO * Math.PI / 180, n = topo.count;
+  const xs = new Float32Array(n), ys = new Float32Array(n), hd = new Float32Array(n);
+  hd[0] = Math.PI / 2;
+  let minx = 0, maxx = 0, miny = 0, maxy = 0;
+  for (let q = 1; q < n; q++) {
+    const i = topo.order[q], p = topo.parentIdx[i];
+    const h = hd[p] + (topo.vals[i] % 2 === 0 ? ae : -ao);
+    hd[i] = h;
+    xs[i] = xs[p] + Math.cos(h); ys[i] = ys[p] + Math.sin(h);
+    minx = Math.min(minx, xs[i]); maxx = Math.max(maxx, xs[i]);
+    miny = Math.min(miny, ys[i]); maxy = Math.max(maxy, ys[i]);
   }
+  return { xs, ys, minx, maxx, miny, maxy };
+}
 
-  // ---------- PATH ----------
-  function drawPath() {
-    const seq = S.seq;
-    const steps = seq.length - 1;
-    const padL = 74, padR = 28, padT = 52, padB = 74;
-    const pw = W - padL - padR;
-    const ph = H - padT - padB;
-    if (pw < 60 || ph < 60) return;
+// tree position of every number on the selected path, even when it is bigger than the tree limit
+function buildPathPoints() {
+  const n = S.seq.length, xs = new Float64Array(n), ys = new Float64Array(n);
+  const ae = S.angE * Math.PI / 180, ao = S.angO * Math.PI / 180;
+  let h = Math.PI / 2;
+  for (let i = n - 2; i >= 0; i--) {
+    h += (S.seq[i] & 1n) === 0n ? ae : -ao;
+    xs[i] = xs[i + 1] + Math.cos(h); ys[i] = ys[i + 1] + Math.sin(h);
+  }
+  S.path = { xs, ys };
+}
 
-    title('n = ' + fmtBig(S.sel) + '   |   ' + steps.toLocaleString('en-US') +
-      ' steps   |   peak ' + fmtBig(S.peak));
+function computeSteps(N) {
+  const arr = new Uint16Array(N + 1), records = [];
+  let max = 0, best = -1;
+  for (let n = 2; n <= N; n++) {
+    let v = n, c = 0;
+    while (v >= n) { v = v % 2 === 0 ? v / 2 : 3 * v + 1; c++; }
+    arr[n] = c + arr[v];
+    if (arr[n] > max) max = arr[n];
+    if (arr[n] > best) { best = arr[n]; records.push([n, arr[n]]); }
+  }
+  const NB = 16, buckets = Array.from({ length: NB }, () => []);
+  for (let n = 1; n <= N; n++) buckets[Math.min(NB - 1, Math.floor(arr[n] / (max + 1) * NB))].push(n);
+  return { N, arr, max, records, buckets, NB };
+}
 
-    const useLog = S.logScale;
-    const data = useLog ? S.seqLog : S.seqLin;
-    let ymax;
-    if (useLog) {
-      ymax = Math.max(1, Math.ceil(Number(S.seqLog[S.peakIdx]) + 0.0001));
+// ------------------------------------------------------------------
+// Selection and data changes
+// ------------------------------------------------------------------
+function setSelected(n, quiet) {
+  S.sel = n;
+  $('nInput').value = n.toString();
+  const seq = S.seq = collatzSeq(n);
+  S.seqLin = new Float64Array(seq.length);
+  S.seqLog = new Float64Array(seq.length);
+  let peak = seq[0], peakIdx = 0, evens = 0, odds = 0;
+  for (let i = 0; i < seq.length; i++) {
+    const num = Number(seq[i]);
+    S.seqLin[i] = num; S.seqLog[i] = Math.log10(num);
+    if (seq[i] > peak) { peak = seq[i]; peakIdx = i; }
+    if (i < seq.length - 1) ((seq[i] & 1n) === 0n ? evens++ : odds++);
+  }
+  S.peak = peak; S.peakIdx = peakIdx;
+  buildPathPoints();
+
+  $('ro-title').textContent = 'n = ' + fmtBig(n);
+  $('ro-steps').textContent = comma(seq.length - 1);
+  $('ro-peak').textContent = fmtBig(peak);
+  $('ro-at').textContent = comma(peakIdx);
+  $('ro-eo').textContent = evens + ' / ' + odds;
+  $('stat').innerHTML = '<b>' + comma(seq.length - 1) + '</b> STEPS TO 1';
+
+  const MAXSHOW = 150;
+  let txt = seq.slice(0, MAXSHOW).map(fmtBig).join(' → ');
+  if (seq.length > MAXSHOW) txt += ' → … (' + (seq.length - MAXSHOW) + ' more) → 1';
+  $('seqBox').textContent = txt;
+
+  ranges.path = fullRange('path');
+  S.pos = 0; followFresh = true;
+  if (S.mode !== 'steps') goal = null;
+  updateInfo(); dirty = true;
+  if (!quiet) writeHash();
+}
+
+let layoutId = 0;
+function rebuildTree(keepTopo, keepView) {
+  if (!keepTopo || !S.topo || S.topo.N !== S.treeN) S.topo = buildTopology(S.treeN);
+  S.layout = buildLayout(S.topo);
+  layoutId++;
+  buildPathPoints();
+  if (!keepView && S.mode === 'tree') { goal = null; Object.assign(view, homeView()); }
+  followFresh = true;
+  updateInfo(); dirty = true;
+}
+
+function ensureSteps() {
+  if (S.steps && S.steps.N === S.stepsN) return;
+  S.steps = computeSteps(S.stepsN);
+  ranges.steps = fullRange('steps');
+  layoutId++;
+  const box = $('records');
+  box.innerHTML = '';
+  for (const r of S.steps.records.slice(-10).reverse()) {
+    const d = document.createElement('div');
+    d.className = 'place';
+    d.innerHTML = '<span>' + comma(r[0]) + '</span><span>' + r[1] + ' steps</span>';
+    d.addEventListener('click', () => setSelected(BigInt(r[0])));
+    box.appendChild(d);
+  }
+}
+
+function updateInfo() {
+  const row = (k, v) => '<div class="r"><span>' + k + '</span><span>' + v + '</span></div>';
+  let h = '', note = '';
+  if (S.mode === 'tree' && S.topo) {
+    h = row('NUMBERS IN TREE', comma(S.topo.count)) + row('LONGEST PATH', S.topo.maxDepth + ' steps') + row('HIGHEST TOUCHED', fmtNum(S.topo.maxVal));
+    note = 'Colour shows how many steps each number is from 1.';
+  } else if (S.mode === 'steps' && S.steps) {
+    const rec = S.steps.records[S.steps.records.length - 1];
+    h = row('RANGE', '1 to ' + comma(S.steps.N)) + row('LONGEST', comma(rec[0])) + row('ITS STEPS', rec[1]);
+    note = 'Each dot is one starting number. Amber dots set a new record.';
+  } else {
+    note = S.seq.length > 80 ? 'A long journey. Try FOLLOW THE DOT to ride along.' : 'Odd steps climb, even steps fall.';
+  }
+  $('ro-tbl').innerHTML = h;
+  $('ro-an').textContent = note;
+}
+
+// ------------------------------------------------------------------
+// Layout of the free area between the panels
+// ------------------------------------------------------------------
+function freeArea() {
+  if (hudHidden) return { l: 20, r: W - 20, t: 30, b: H - 30 };
+  const wide = W > 900;
+  const l = wide && $('ctl').classList.contains('show') ? 340 : 16;
+  const r = W - (wide ? 30 : 12);
+  const t = wide ? 64 : 56;
+  const b = $('dock').offsetTop - 8;
+  return { l, r: Math.max(r, l + 120), t, b: Math.max(b, t + 120) };
+}
+function plotRect() {
+  const A = freeArea(), x = A.l + 58, y = A.t + 24;
+  return { x, y, w: Math.max(40, A.r - x - 10), h: Math.max(40, A.b - y - 44) };
+}
+
+// ------------------------------------------------------------------
+// Camera
+// ------------------------------------------------------------------
+function fullRange(mode) {
+  return mode === 'path' ? { a: 0, b: Math.max(1, S.seq.length - 1) } : { a: 1, b: S.stepsN };
+}
+const minWidth = mode => mode === 'path' ? 8 : 20;
+function clampRange(a, w, mode) {
+  const F = fullRange(mode);
+  w = clamp(w, Math.min(minWidth(mode), F.b - F.a), F.b - F.a);
+  a = clamp(a, F.a, F.b - w);
+  return { a, b: a + w };
+}
+
+function homeView() {
+  const L = S.layout, A = freeArea(), pad = 24;
+  const k = Math.min((A.r - A.l - 2 * pad) / Math.max(1e-6, L.maxx - L.minx), (A.b - A.t - 2 * pad) / Math.max(1e-6, L.maxy - L.miny));
+  return { k, x: (A.l + A.r) / 2 - (L.minx + L.maxx) / 2 * k, y: (A.t + A.b) / 2 + (L.miny + L.maxy) / 2 * k };
+}
+
+function stopMotion() { goal = null; glide.x = glide.y = 0; }
+
+function zoomBy(px, py, f) {
+  if (S.follow && S.mode !== 'steps') {                 // while following, zoom stays on the dot
+    if (S.mode === 'tree') S.followK = clamp(S.followK * f, 3, 200);
+    else S.followW = clamp(S.followW / f, 8, 400);
+    dirty = true; return;
+  }
+  glide.x = glide.y = 0;
+  if (S.mode === 'tree') {
+    const g = goal || view, k = clamp(g.k * f, 0.05, 4000), r = k / g.k;
+    goal = { k, x: px - (px - g.x) * r, y: py - (py - g.y) * r };
+  } else {
+    const g = goal || ranges[S.mode], P = plotRect(), frac = clamp((px - P.x) / P.w, 0, 1);
+    const F = fullRange(S.mode), w = clamp((g.b - g.a) / f, Math.min(minWidth(S.mode), F.b - F.a), F.b - F.a);
+    goal = clampRange(g.a + frac * (g.b - g.a) - frac * w, w, S.mode);
+  }
+}
+
+function panBy(dx, dy) {
+  if (S.mode === 'tree') { view.x += dx; view.y += dy; }
+  else {
+    const r = ranges[S.mode], w = r.b - r.a;
+    ranges[S.mode] = clampRange(r.a - dx / plotRect().w * w, w, S.mode);
+  }
+  dirty = true;
+}
+
+function goHome() {
+  setFollow(false);
+  goal = S.mode === 'tree' ? homeView() : fullRange(S.mode);
+}
+
+// position of the walking dot in tree units
+function walkPoint() {
+  const i = Math.floor(S.pos), j = Math.min(i + 1, S.seq.length - 1), f = S.pos - i, P = S.path;
+  return [P.xs[i] + (P.xs[j] - P.xs[i]) * f, P.ys[i] + (P.ys[j] - P.ys[i]) * f];
+}
+
+function updateCamera(dt) {
+  if (dragging) return;
+  if (S.follow && S.mode !== 'steps') {
+    const A = freeArea(), keep = ease(12, dt);
+    if (S.mode === 'tree') {
+      const [tx, ty] = walkPoint(), cxs = (A.l + A.r) / 2, cys = (A.t + A.b) / 2;
+      if (followFresh) { followOff.x = (cxs - view.x) / view.k - tx; followOff.y = (view.y - cys) / view.k - ty; followFresh = false; }
+      followOff.x -= followOff.x * keep; followOff.y -= followOff.y * keep;
+      const k = easeLog(view.k, S.followK, ease(4, dt)), x = cxs - (tx + followOff.x) * k, y = cys + (ty + followOff.y) * k;
+      if (Math.abs(x - view.x) + Math.abs(y - view.y) + Math.abs(k - view.k) > 0.01) { view.k = k; view.x = x; view.y = y; dirty = true; }
     } else {
-      ymax = Math.max(2, S.seqLin[S.peakIdx] * 1.08);
+      const r = ranges.path, w = easeLog(r.b - r.a, Math.min(S.followW, fullRange('path').b), ease(4, dt));
+      if (followFresh) { followOff.x = (r.a + r.b) / 2 - S.pos; followFresh = false; }
+      followOff.x -= followOff.x * keep;
+      const a = S.pos + followOff.x - w / 2;               // may run past the ends so the dot stays centred
+      if (Math.abs(a - r.a) + Math.abs(a + w - r.b) > 1e-4) { ranges.path = { a, b: a + w }; dirty = true; }
     }
-    const X = (i) => padL + (steps === 0 ? 0 : i / steps * pw);
-    const Y = (v) => padT + ph - v / ymax * ph;
-
-    // horizontal grid + labels
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 1;
-    if (useLog) {
-      const stepK = ymax > 24 ? Math.ceil(ymax / 12) : 1;
-      for (let k = 0; k <= ymax; k += stepK) {
-        const y = Y(k);
-        ctx.strokeStyle = COL.grid;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
-        ctx.fillStyle = COL.dim;
-        ctx.fillText(k <= 9 ? Math.pow(10, k).toLocaleString('en-US') : '1e' + k, padL - 8, y);
-      }
+    return;
+  }
+  if (goal) {
+    const k = ease(12, dt);
+    if (S.mode === 'tree') {
+      const nk = easeLog(view.k, goal.k, k), u = Math.abs(goal.k - view.k) > 1e-9 ? (nk - view.k) / (goal.k - view.k) : k;
+      view.x += (goal.x - view.x) * u; view.y += (goal.y - view.y) * u; view.k = nk;     // pan and zoom stay in step
+      if (Math.abs(Math.log(view.k / goal.k)) < 0.001 && Math.abs(view.x - goal.x) < 0.5 && Math.abs(view.y - goal.y) < 0.5) { Object.assign(view, goal); goal = null; }
     } else {
-      const st = niceStep(ymax, 6);
-      for (let v = 0; v <= ymax; v += st) {
-        const y = Y(v);
-        ctx.strokeStyle = COL.grid;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + pw, y); ctx.stroke();
-        ctx.fillStyle = COL.dim;
-        ctx.fillText(fmtNum(v), padL - 8, y);
+      const r = ranges[S.mode], w = r.b - r.a, gw = goal.b - goal.a, nw = easeLog(w, gw, k);
+      const u = Math.abs(gw - w) > 1e-9 ? (nw - w) / (gw - w) : k, a = r.a + (goal.a - r.a) * u;
+      ranges[S.mode] = { a, b: a + nw };
+      if (Math.abs(a - goal.a) < gw * 0.001 && Math.abs(nw - gw) < gw * 0.001) { ranges[S.mode] = goal; goal = null; }
+    }
+    dirty = true;
+  } else if (glide.x || glide.y) {
+    panBy(glide.x * dt, glide.y * dt);
+    const d = Math.exp(-6 * dt); glide.x *= d; glide.y *= d;
+    if (Math.hypot(glide.x, glide.y) < 8) glide.x = glide.y = 0;
+  }
+}
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+const FONT = '11px "Space Mono", monospace';
+const GRID = 'rgba(255,255,255,0.07)', DIM = '#7a8494', TEXT = '#d8dde3', AMBER = '#ffb000';
+
+function dot(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+function headDot(x, y) {
+  dot(x, y, 4, '#fff');
+  ctx.strokeStyle = '#ff2b2b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.stroke();
+}
+function label(text, x, y, fill, rightEdge) {
+  const flip = x + 10 + ctx.measureText(text).width > rightEdge;
+  ctx.fillStyle = fill; ctx.textAlign = flip ? 'right' : 'left';
+  ctx.fillText(text, x + (flip ? -10 : 10), y);
+}
+
+function draw() {
+  ctx = main;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#07080b'; ctx.fillRect(0, 0, W, H);
+  ctx.font = FONT;
+  if (S.mode === 'path') drawPath();
+  else if (S.mode === 'tree') drawTree();
+  else drawSteps();
+}
+
+// shared axes for the two charts
+function axes(P, r, ymax, xTitle, yTitle, yLabel, yStep) {
+  ctx.lineWidth = 1; ctx.strokeStyle = GRID; ctx.fillStyle = DIM;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let v = 0; v <= ymax; v += yStep) {
+    const y = P.y + P.h - v / ymax * P.h;
+    ctx.beginPath(); ctx.moveTo(P.x, y); ctx.lineTo(P.x + P.w, y); ctx.stroke();
+    ctx.fillText(yLabel(v), P.x - 8, y);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const sx = Math.max(1, niceStep(r.b - r.a, Math.max(2, P.w / 90)));
+  for (let v = Math.ceil(Math.max(0, r.a) / sx) * sx; v <= r.b; v += sx) {
+    const x = P.x + (v - r.a) / (r.b - r.a) * P.w;
+    ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke();
+    ctx.fillText(fmtNum(v), x, P.y + P.h + 8);
+  }
+  ctx.fillText(xTitle, P.x + P.w / 2, P.y + P.h + 26);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText(yTitle, P.x - 50, P.y - 8);
+  ctx.strokeStyle = 'rgba(255,43,43,.55)';
+  ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x, P.y + P.h); ctx.lineTo(P.x + P.w, P.y + P.h); ctx.stroke();
+}
+
+function clipPlot(P) { ctx.save(); ctx.beginPath(); ctx.rect(P.x - 1, P.y - 10, P.w + 12, P.h + 11); ctx.clip(); }
+
+function drawPath() {
+  const P = plotRect(), r = ranges.path, steps = S.seq.length - 1;
+  const data = S.logScale ? S.seqLog : S.seqLin;
+  const ymax = S.logScale ? Math.max(1, Math.ceil(S.seqLog[S.peakIdx] + 0.0001)) : Math.max(2, S.seqLin[S.peakIdx] * 1.08);
+  const X = i => P.x + (i - r.a) / (r.b - r.a) * P.w;
+  const Y = v => P.y + P.h - v / ymax * P.h;
+  const yStep = S.logScale ? Math.max(1, Math.ceil(ymax / 12)) : niceStep(ymax, 6);
+  axes(P, r, ymax, 'STEP NUMBER', S.logScale ? 'VALUE (LOG)' : 'VALUE', v => S.logScale ? (v <= 5 ? comma(Math.pow(10, v)) : '1e' + v) : fmtNum(v), yStep);
+
+  if (steps === 0) {
+    ctx.fillStyle = AMBER; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('1 is already the end of the road.', P.x + P.w / 2, P.y + P.h / 2);
+    return;
+  }
+  const i0 = Math.max(0, Math.floor(r.a)), upto = Math.min(steps, Math.floor(S.pos)), i1 = Math.min(upto, Math.ceil(r.b));
+  const j = Math.min(upto + 1, steps), f = S.pos - upto;
+  const hx = X(upto + (j - upto) * f), hy = Y(data[upto] + (data[j] - data[upto]) * f);
+  const showHead = S.pos <= r.b;
+
+  clipPlot(P);
+  if (i0 <= upto) {
+    const trace = () => {
+      ctx.moveTo(X(i0), Y(data[i0]));
+      for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(X(i), Y(data[i]));
+      if (showHead) ctx.lineTo(hx, hy);
+    };
+    const grad = ctx.createLinearGradient(0, P.y, 0, P.y + P.h);
+    grad.addColorStop(0, 'rgba(255,255,255,0.13)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath(); trace(); ctx.lineTo(showHead ? hx : X(i1), Y(0)); ctx.lineTo(X(i0), Y(0)); ctx.fillStyle = grad; ctx.fill();
+    const line = ctx.createLinearGradient(P.x, 0, P.x + P.w, 0);
+    line.addColorStop(0, color(0)); line.addColorStop(0.5, color(0.5)); line.addColorStop(1, color(1));
+    ctx.strokeStyle = line; ctx.lineJoin = 'round'; ctx.beginPath(); trace();
+    ctx.globalAlpha = 0.18; ctx.lineWidth = 7; ctx.stroke();           // soft glow
+    ctx.globalAlpha = 1; ctx.lineWidth = 2; ctx.stroke();
+
+    const spacing = P.w / (r.b - r.a);                                  // zoomed in: show every number
+    if (spacing > 14) {
+      ctx.textBaseline = 'bottom'; ctx.textAlign = 'center';
+      for (let i = i0; i <= i1; i++) {
+        dot(X(i), Y(data[i]), 2.5, (S.seq[i] & 1n) === 0n ? color(0.1) : AMBER);
+        if (spacing > 46) { ctx.fillStyle = TEXT; ctx.fillText(fmtBig(S.seq[i]), X(i), Y(data[i]) - 7); }
       }
-    }
-    // vertical grid + labels
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    if (steps > 0) {
-      const sx = niceStep(steps, 8);
-      for (let i = 0; i <= steps; i += sx) {
-        const x = X(i);
-        ctx.strokeStyle = COL.grid;
-        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
-        ctx.fillStyle = COL.dim;
-        ctx.fillText(String(Math.round(i)), x, padT + ph + 8);
-      }
-    }
-    ctx.fillStyle = COL.dim;
-    ctx.fillText('STEP NUMBER', padL + pw / 2, padT + ph + 28);
-    ctx.save();
-    ctx.translate(16, padT + ph / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText(useLog ? 'VALUE (log scale)' : 'VALUE', 0, 0);
-    ctx.restore();
-
-    // axes
-    ctx.strokeStyle = COL.cyan;
-    ctx.globalAlpha = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ph); ctx.lineTo(padL + pw, padT + ph);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    if (steps === 0) {
-      ctx.fillStyle = COL.amber;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '16px "Courier New", monospace';
-      ctx.fillText('1 is already the end of the road.', W / 2, H / 2);
-      ctx.font = FONT;
-      return;
-    }
-
-    const upto = Math.min(steps, Math.round(S.progress * steps));
-
-    // area fill
-    const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
-    grad.addColorStop(0, 'rgba(0, 229, 255, 0.22)');
-    grad.addColorStop(1, 'rgba(0, 229, 255, 0.0)');
-    ctx.beginPath();
-    ctx.moveTo(X(0), Y(0));
-    for (let i = 0; i <= upto; i++) ctx.lineTo(X(i), Y(data[i]));
-    ctx.lineTo(X(upto), Y(0));
-    ctx.closePath();
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // line
-    const lg = ctx.createLinearGradient(padL, 0, padL + pw, 0);
-    lg.addColorStop(0, COL.cyan);
-    lg.addColorStop(1, COL.magenta);
-    ctx.strokeStyle = lg;
-    ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
-    ctx.shadowColor = 'rgba(0, 229, 255, 0.6)';
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    for (let i = 0; i <= upto; i++) {
-      const x = X(i), y = Y(data[i]);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // peak marker
-    if (upto >= S.peakIdx && S.peakIdx > 0) {
-      const px = X(S.peakIdx), py = Y(data[S.peakIdx]);
-      ctx.strokeStyle = COL.amber;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, padT + ph); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = COL.amber;
-      ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.textAlign = px > W - 150 ? 'right' : 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText('PEAK ' + fmtBig(S.peak), px + (px > W - 150 ? -8 : 8), py - 6);
-    }
-
-    // moving dot
-    const cx = X(upto), cy = Y(data[upto]);
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#ffffff';
-    ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-    if (S.progress < 1) {
-      ctx.fillStyle = COL.text;
-      ctx.textAlign = cx > W - 140 ? 'right' : 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(fmtBig(seq[upto]), cx + (cx > W - 140 ? -8 : 8), cy + 8);
-    } else {
-      // end marker
-      ctx.fillStyle = COL.amber;
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText('reached 1 after ' + steps + ' steps', padL + pw, padT + ph - 8);
     }
   }
+  if (S.peakIdx > 0 && upto >= S.peakIdx) {
+    const x = X(S.peakIdx), y = Y(data[S.peakIdx]);
+    ctx.strokeStyle = AMBER; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.setLineDash([]);
+    dot(x, y, 4, AMBER);
+    ctx.textBaseline = 'bottom'; label('PEAK ' + fmtBig(S.peak), x, y - 3, AMBER, P.x + P.w);
+  }
+  if (showHead) {
+    headDot(hx, hy);
+    ctx.textBaseline = 'top'; label(fmtBig(S.seq[upto]), hx, hy + 6, TEXT, P.x + P.w);
+  }
+  ctx.restore();
+}
 
-  // ---------- TREE ----------
-  function drawTree() {
-    if (!S.layout) return;
-    const T = S.topo, L = S.layout, v = S.view;
-    title('COLLATZ TREE   |   numbers 1 to ' + fmtNum(T.N) + '   |   ' +
-      T.count.toLocaleString('en-US') + ' nodes');
+// ---------- cached heavy layers: redrawn in full when still, moved as a picture while moving ----------
+let cache = null;
+function drawCached(heavy, data, params, place) {
+  const key = [data, layoutId, S.col, S.grow, W, H, dpr, ...Object.values(params)].join();
+  const moving = dragging || goal || glide.x || glide.y || (S.follow && !S.paused && S.pos < S.seq.length - 1);
+  if (!cache || cache.key !== key) {
+    const t = cache && cache.data === data ? place(cache.params) : null;
+    const usable = heavy && moving && S.grow === null && t && t.sx > 0.6 && t.sx < 1.7 && Math.abs(t.dx) < W * 0.35 && Math.abs(t.dy) < H * 0.35;
+    if (!usable) {
+      if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
+      const g = layer.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, layer.width, layer.height);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cache = { key, data, params, paint: g };
+    }
+  }
+  if (cache.paint) { ctx = cache.paint; return true; }       // caller paints into the layer
+  return false;
+}
+function blit(place) {
+  ctx = main;
+  cache.paint = null;
+  const t = place(cache.params);
+  ctx.drawImage(layer, t.dx, t.dy, W * t.sx, H * t.sy);
+}
 
-    const lw = clamp(v.k * 0.18, 0.5, 3);
-    ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.85;
+function drawTree() {
+  if (!S.layout) return;
+  const T = S.topo, L = S.layout, v = view;
+  const place = c => { const s = v.k / c.k; return { sx: s, sy: s, dx: v.x - c.x * s, dy: v.y - c.y * s }; };
+  if (drawCached(T.count > 15000, 'tree', { x: v.x, y: v.y, k: v.k }, place)) {
+    const grow = S.grow === null ? Infinity : S.grow;
+    ctx.lineWidth = clamp(v.k * 0.18, 0.5, 3); ctx.lineCap = 'round'; ctx.globalAlpha = 0.85;
+    const x0 = -v.k - 4, x1 = W + v.k + 4, y1 = H + v.k + 4;       // skip lines that are off screen
     for (let b = 0; b < T.NB; b++) {
       const list = T.buckets[b];
-      if (list.length === 0) continue;
-      const hue = 190 + (b / (T.NB - 1)) * 130;   // cyan to magenta
-      ctx.strokeStyle = 'hsl(' + hue + ', 95%, 58%)';
+      if (!list.length) continue;
+      ctx.strokeStyle = color(1 - b / (T.NB - 1));
       ctx.beginPath();
       for (let q = 0; q < list.length; q++) {
         const i = list[q];
+        if (T.depth[i] > grow) break;
+        const x = v.x + L.xs[i] * v.k, y = v.y - L.ys[i] * v.k;
+        if (x < x0 || x > x1 || y < x0 || y > y1) continue;
         const p = T.parentIdx[i];
         ctx.moveTo(v.x + L.xs[p] * v.k, v.y - L.ys[p] * v.k);
-        ctx.lineTo(v.x + L.xs[i] * v.k, v.y - L.ys[i] * v.k);
+        ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-
-    // root
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(v.x, v.y, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = COL.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('1', v.x + 7, v.y + 5);
-
-    // highlighted path of the selected number
-    if (S.highlight) {
-      const selNum = Number(S.sel);
-      const idx = Number.isSafeInteger(selNum) ? T.idxOf.get(selNum) : undefined;
-      if (idx !== undefined) {
-        ctx.strokeStyle = COL.amber;
-        ctx.lineWidth = Math.max(2, lw * 1.8);
-        ctx.shadowColor = COL.amber;
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        let i = idx;
-        ctx.moveTo(v.x + L.xs[i] * v.k, v.y - L.ys[i] * v.k);
-        while (T.parentIdx[i] !== -1) {
-          i = T.parentIdx[i];
-          ctx.lineTo(v.x + L.xs[i] * v.k, v.y - L.ys[i] * v.k);
-        }
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-        const sx = v.x + L.xs[idx] * v.k, sy = v.y - L.ys[idx] * v.k;
-        ctx.fillStyle = COL.amber;
-        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(String(S.sel), sx + 8, sy - 6);
-      } else {
-        ctx.fillStyle = COL.amber;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'top';
-        ctx.fillText('selected number ' + fmtBig(S.sel) + ' is not in this tree (raise the limit)', W - 16, 16);
-      }
-    }
   }
+  blit(place);
 
-  // ---------- STEPS ----------
-  function drawSteps() {
-    ensureSteps();
-    const st = S.steps;
-    const N = st.N;
-    const padL = 66, padR = 26, padT = 52, padB = 74;
-    const pw = W - padL - padR;
-    const ph = H - padT - padB;
-    if (pw < 60 || ph < 60) return;
-    const ymax = Math.max(10, st.max * 1.06);
-    S.stepsMap = { padL, padT, pw, ph, N, ymax };
+  dot(v.x, v.y, 4, '#fff');
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.fillText('1', v.x + 7, v.y + 5);
 
-    title('STEPS TO REACH 1   |   starting numbers 1 to ' + fmtNum(N));
+  if (!S.highlight) return;
+  const P = S.path, last = S.seq.length - 1, i = Math.floor(S.pos), [wx, wy] = walkPoint();
+  ctx.strokeStyle = AMBER; ctx.lineJoin = 'round'; ctx.beginPath();
+  ctx.moveTo(v.x + P.xs[0] * v.k, v.y - P.ys[0] * v.k);
+  for (let n = 1; n <= Math.min(i, last); n++) ctx.lineTo(v.x + P.xs[n] * v.k, v.y - P.ys[n] * v.k);
+  const hx = v.x + wx * v.k, hy = v.y - wy * v.k;
+  ctx.lineTo(hx, hy);
+  ctx.globalAlpha = 0.22; ctx.lineWidth = 9; ctx.stroke();
+  ctx.globalAlpha = 1; ctx.lineWidth = 2.4; ctx.stroke();
+  dot(v.x + P.xs[0] * v.k, v.y - P.ys[0] * v.k, 4, AMBER);
+  headDot(hx, hy);
+  ctx.textBaseline = 'bottom';
+  if (i < last) label(fmtBig(S.seq[i]), hx, hy - 4, '#fff', W - 8);      // the root already has its label
+}
 
-    const X = (n) => padL + (n - 1) / Math.max(1, N - 1) * pw;
-    const Y = (s) => padT + ph - s / ymax * ph;
+function drawSteps() {
+  ensureSteps();
+  const st = S.steps, P = plotRect(), r = ranges.steps, ymax = Math.max(10, st.max * 1.06);
+  const X = n => P.x + (n - r.a) / (r.b - r.a) * P.w;
+  const Y = s => P.y + P.h - s / ymax * P.h;
+  axes(P, r, ymax, 'STARTING NUMBER', 'STEPS TO 1', v => String(Math.round(v)), niceStep(ymax, 6));
 
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    const sy = niceStep(ymax, 6);
-    for (let v = 0; v <= ymax; v += sy) {
-      ctx.strokeStyle = COL.grid;
-      ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(padL + pw, Y(v)); ctx.stroke();
-      ctx.fillStyle = COL.dim;
-      ctx.fillText(String(Math.round(v)), padL - 8, Y(v));
-    }
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const sx = niceStep(N, 8);
-    for (let n = 0; n <= N; n += sx) {
-      const x = X(Math.max(1, n));
-      ctx.strokeStyle = COL.grid;
-      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
-      ctx.fillStyle = COL.dim;
-      ctx.fillText(fmtNum(n), x, padT + ph + 8);
-    }
-    ctx.fillStyle = COL.dim;
-    ctx.fillText('STARTING NUMBER', padL + pw / 2, padT + ph + 28);
-    ctx.save();
-    ctx.translate(16, padT + ph / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText('STEPS TO REACH 1', 0, 0);
-    ctx.restore();
-
-    // dots, grouped by colour bucket
-    const NB = 16;
-    const size = N > 30000 ? 1.4 : N > 5000 ? 2 : 3;
-    for (let b = 0; b < NB; b++) {
-      const hue = 190 + (b / (NB - 1)) * 130;
-      ctx.fillStyle = 'hsl(' + hue + ', 95%, 58%)';
-      ctx.globalAlpha = 0.8;
-      for (let n = 1; n <= N; n++) {
-        const bk = Math.min(NB - 1, Math.floor(st.arr[n] / (st.max + 1) * NB));
-        if (bk !== b) continue;
-        ctx.fillRect(X(n) - size / 2, Y(st.arr[n]) - size / 2, size, size);
+  const place = c => ({ sx: (c.b - c.a) / (r.b - r.a) * (P.w / c.pw), sy: 1, dx: X(c.a) - c.px * ((c.b - c.a) / (r.b - r.a) * (P.w / c.pw)), dy: 0 });
+  clipPlot(P);
+  if (drawCached(st.N > 15000, 'steps', { a: r.a, b: r.b, px: P.x, pw: P.w, py: P.y, ph: P.h }, place)) {
+    const n = r.b - r.a, size = n > 30000 ? 1.4 : n > 5000 ? 2 : n > 500 ? 3 : 5;
+    ctx.globalAlpha = 0.8;
+    for (let b = 0; b < st.NB; b++) {
+      const list = st.buckets[b];
+      ctx.fillStyle = color(b / (st.NB - 1));
+      for (let q = 0; q < list.length; q++) {
+        const m = list[q];
+        if (m < r.a) continue;
+        if (m > r.b) break;
+        ctx.fillRect(X(m) - size / 2, Y(st.arr[m]) - size / 2, size, size);
       }
     }
     ctx.globalAlpha = 1;
-
-    // record holders
-    ctx.fillStyle = COL.amber;
-    for (const r of st.records) {
-      ctx.beginPath();
-      ctx.arc(X(r[0]), Y(r[1]), 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.textBaseline = 'bottom';
-    const lastRecs = st.records.slice(-3);
-    for (const r of lastRecs) {
-      const x = X(r[0]), y = Y(r[1]);
-      ctx.textAlign = x > W - 120 ? 'right' : 'left';
-      ctx.fillText(r[0].toLocaleString('en-US') + ' (' + r[1] + ')', x + (x > W - 120 ? -8 : 8), y - 6);
-    }
-
-    // selected number
-    const selNum = Number(S.sel);
-    if (Number.isSafeInteger(selNum) && selNum <= N) {
-      const x = X(selNum), y = Y(st.arr[selNum]);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([3, 4]);
-      ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, padT + ph); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = x > W - 120 ? 'right' : 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(selNum.toLocaleString('en-US') + ': ' + st.arr[selNum] + ' steps', x + (x > W - 120 ? -10 : 10), y + 10);
-    }
   }
+  blit(place);
 
-  // ------------------------------------------------------------------
-  // Pointer interaction (pan, zoom, pick)
-  // ------------------------------------------------------------------
-  const ptrs = new Map();
-  let downPos = null;
-  let moved = false;
-  let pinchDist = 0;
+  for (const rec of st.records) if (rec[0] >= r.a && rec[0] <= r.b) dot(X(rec[0]), Y(rec[1]), 3.5, AMBER);
+  ctx.textBaseline = 'bottom';
+  for (const rec of st.records.filter(q => q[0] >= r.a && q[0] <= r.b).slice(-3)) label(comma(rec[0]) + ' (' + rec[1] + ')', X(rec[0]), Y(rec[1]) - 4, AMBER, P.x + P.w);
 
-  function localPos(e) {
-    const r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  const sel = Number(S.sel);
+  if (sel <= st.N && sel >= r.a && sel <= r.b) {
+    const x = X(sel), y = Y(st.arr[sel]);
+    headDot(x, y);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(x, y + 9); ctx.lineTo(x, P.y + P.h); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textBaseline = 'top'; label(comma(sel) + ': ' + st.arr[sel] + ' steps', x, y + 8, '#fff', P.x + P.w);
   }
+  ctx.restore();
+}
 
-  function zoomAt(mx, my, factor) {
-    const v = S.view;
-    const nk = clamp(v.k * factor, 0.05, 4000);
-    const r = nk / v.k;
-    v.x = mx - (mx - v.x) * r;
-    v.y = my - (my - v.y) * r;
-    v.k = nk;
-    requestDraw();
-  }
+// ------------------------------------------------------------------
+// Pointer: drag to move, scroll or pinch to zoom, click to pick
+// ------------------------------------------------------------------
+const ptrs = new Map();
+let dragging = false, downPos = null, pinch = null, lastMove = 0;
+const pinchState = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 
-  cv.addEventListener('pointerdown', (e) => {
-    cv.setPointerCapture(e.pointerId);
-    const p = localPos(e);
-    ptrs.set(e.pointerId, p);
-    if (ptrs.size === 1) { downPos = { x: p.x, y: p.y }; moved = false; }
-    if (ptrs.size === 2) {
-      const [a, b] = Array.from(ptrs.values());
-      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
-      moved = true;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  stopMotion();
+  if (ptrs.size === 1) downPos = { x: e.clientX, y: e.clientY };
+  if (ptrs.size === 2) { pinch = pinchState(); dragging = true; downPos = null; }
+});
+cv.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) { hover(e.clientX, e.clientY); return; }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2 && pinch) {
+    const now = pinchState(), f = pinch.d > 0 && now.d > 0 ? now.d / pinch.d : 1;
+    if (S.follow && S.mode !== 'steps') zoomBy(now.x, now.y, f);
+    else {
+      zoomBy(pinch.x, pinch.y, f);
+      if (goal) { if (S.mode === 'tree') Object.assign(view, goal); else ranges[S.mode] = goal; goal = null; }   // fingers move it directly
+      panBy(now.x - pinch.x, now.y - pinch.y);
     }
-  });
+    pinch = now; return;
+  }
+  if (!dragging && downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) {
+    dragging = true; cv.classList.add('dragging'); setFollow(false, true); lastMove = e.timeStamp;
+  }
+  if (dragging) {
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y, dt = Math.max(8, e.timeStamp - lastMove) / 1000;
+    panBy(dx, dy);
+    glide.x = glide.x * 0.3 + dx / dt * 0.7; glide.y = glide.y * 0.3 + dy / dt * 0.7;
+    lastMove = e.timeStamp;
+  }
+});
+function endPointer(e) {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (ptrs.size === 1) { pinch = null; return; }          // one finger left: it keeps dragging
+  if (ptrs.size) return;
+  if (dragging && (pinch || e.type === 'pointercancel' || e.timeStamp - lastMove > 80)) glide.x = glide.y = 0;
+  if (!dragging && downPos && e.type === 'pointerup') handleClick(e.clientX, e.clientY);
+  dragging = false; pinch = null; downPos = null; dirty = true;
+  cv.classList.remove('dragging');
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? H : 1);
+  const f = e.ctrlKey ? Math.exp(-clamp(dy, -40, 40) * 0.01) : Math.exp(-clamp(dy, -240, 240) * 0.0018);   // ctrlKey = trackpad pinch
+  zoomBy(e.clientX, e.clientY, f);
+}, { passive: false });
 
-  cv.addEventListener('pointermove', (e) => {
-    if (!ptrs.has(e.pointerId)) return;
-    const p = localPos(e);
-    const prev = ptrs.get(e.pointerId);
-    ptrs.set(e.pointerId, p);
-    if (downPos && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 5) moved = true;
-    if (S.mode !== 'tree') return;
-    if (ptrs.size === 1 && moved) {
-      S.view.x += p.x - prev.x;
-      S.view.y += p.y - prev.y;
-      requestDraw();
-    } else if (ptrs.size === 2) {
-      const [a, b] = Array.from(ptrs.values());
-      const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDist > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
-      pinchDist = d;
+// the number under the pointer, or null
+function pick(px, py) {
+  if (S.mode === 'tree' && S.layout) {
+    const T = S.topo, L = S.layout;
+    let best = -1, bestD = 14 * 14;
+    for (let i = 0; i < T.count; i++) {
+      if (S.grow !== null && T.depth[i] > S.grow) continue;
+      const dx = view.x + L.xs[i] * view.k - px, dy = view.y - L.ys[i] * view.k - py, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = i; }
     }
-  });
-
-  function pointerEnd(e) {
-    if (!ptrs.has(e.pointerId)) return;
-    const p = localPos(e);
-    ptrs.delete(e.pointerId);
-    if (ptrs.size === 0 && !moved) handleClick(p);
+    return best >= 0 ? { n: T.vals[best], steps: T.depth[best] } : null;
   }
-  cv.addEventListener('pointerup', pointerEnd);
-  cv.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); });
-
-  cv.addEventListener('wheel', (e) => {
-    if (S.mode !== 'tree') return;
-    e.preventDefault();
-    const p = localPos(e);
-    zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.0015));
-  }, { passive: false });
-
-  function handleClick(p) {
-    if (S.mode === 'tree' && S.layout) {
-      const T = S.topo, L = S.layout, v = S.view;
-      let best = -1, bestD = 14 * 14;
-      for (let i = 0; i < T.count; i++) {
-        const dx = v.x + L.xs[i] * v.k - p.x;
-        const dy = v.y - L.ys[i] * v.k - p.y;
-        const d = dx * dx + dy * dy;
-        if (d < bestD) { bestD = d; best = i; }
-      }
-      if (best >= 0) setSelected(BigInt(T.vals[best]));
-    } else if (S.mode === 'steps' && S.stepsMap) {
-      const m = S.stepsMap, st = S.steps;
-      const toN = (px) => (px - m.padL) / m.pw * (m.N - 1) + 1;
-      const n0 = Math.max(1, Math.floor(toN(p.x - 8)));
-      const n1 = Math.min(m.N, Math.ceil(toN(p.x + 8)));
-      let best = -1, bestD = 18 * 18;
-      for (let n = n0; n <= n1; n++) {
-        const x = m.padL + (n - 1) / Math.max(1, m.N - 1) * m.pw;
-        const y = m.padT + m.ph - st.arr[n] / m.ymax * m.ph;
-        const d = (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y);
-        if (d < bestD) { bestD = d; best = n; }
-      }
-      if (best > 0) setSelected(BigInt(best));
-    }
+  const P = plotRect(), r = ranges[S.mode];
+  if (px < P.x - 6 || px > P.x + P.w + 6 || py < P.y - 10 || py > P.y + P.h + 6) return null;
+  const at = x => r.a + (x - P.x) / P.w * (r.b - r.a);
+  if (S.mode === 'path') {
+    const i = clamp(Math.round(at(px)), 0, S.seq.length - 1);
+    return i <= S.pos ? { n: S.seq[i], step: i } : null;
   }
-
-  // ------------------------------------------------------------------
-  // UI wiring
-  // ------------------------------------------------------------------
-  const HINTS = {
-    path: 'The height of the line is the number at each step. Try 27 or 97: they climb high before falling.',
-    tree: 'Drag to pan, scroll or pinch to zoom, click a node to select it. Every path ends at the root, 1.',
-    steps: 'Each dot is a starting number. Click one to select it. Amber dots set a new record for the longest path.'
-  };
-
-  function setMode(m) {
-    S.mode = m;
-    document.querySelectorAll('.tab').forEach((t) => {
-      t.classList.toggle('active', t.dataset.mode === m);
-    });
-    document.querySelectorAll('.only-path').forEach((el) => el.classList.toggle('hidden', m !== 'path'));
-    document.querySelectorAll('.only-tree').forEach((el) => el.classList.toggle('hidden', m !== 'tree'));
-    document.querySelectorAll('.only-steps').forEach((el) => el.classList.toggle('hidden', m !== 'steps'));
-    $('hint').textContent = HINTS[m];
-    cv.style.cursor = m === 'tree' ? 'grab' : 'crosshair';
-    if (m === 'path') S.progress = 0;
-    if (m === 'tree' && !S.layout) rebuildTree(false);
-    if (m === 'steps') { ensureSteps(); updateInfoPanels(); }
-    requestDraw();
+  const st = S.steps, ymax = Math.max(10, st.max * 1.06);
+  let best = -1, bestD = 18 * 18;
+  for (let n = Math.max(1, Math.floor(at(px - 8))), end = Math.min(st.N, Math.ceil(at(px + 8))); n <= end; n++) {
+    const dx = P.x + (n - r.a) / (r.b - r.a) * P.w - px, dy = P.y + P.h - st.arr[n] / ymax * P.h - py, d = dx * dx + dy * dy;
+    if (d < bestD) { bestD = d; best = n; }
   }
+  return best > 0 ? { n: best, steps: st.arr[best] } : null;
+}
+function hover(px, py) {
+  const p = pick(px, py);
+  $('cursor-info').textContent = !p ? '' : p.step !== undefined ? 'STEP ' + p.step + ' · ' + fmtBig(p.n) : fmtBig(p.n) + ' · ' + p.steps + ' STEPS TO 1';
+}
+function handleClick(px, py) {
+  const p = pick(px, py);
+  if (p) setSelected(BigInt(p.n));
+}
 
-  document.querySelectorAll('.tab').forEach((t) => {
-    t.addEventListener('click', () => setMode(t.dataset.mode));
-  });
+// ------------------------------------------------------------------
+// Controls
+// ------------------------------------------------------------------
+const HINTS = {
+  path: 'SCROLL OR PINCH TO ZOOM · DRAG TO MOVE · CLICK A POINT TO START FROM IT',
+  tree: 'SCROLL OR PINCH TO ZOOM · DRAG TO MOVE · CLICK A BRANCH TO SELECT IT',
+  steps: 'SCROLL OR PINCH TO ZOOM · DRAG TO MOVE · CLICK A DOT TO SELECT IT'
+};
 
-  function goFromInput() {
-    const n = parseInput();
-    if (n === null) {
-      $('nInput').style.borderColor = COL.magenta;
-      setTimeout(() => { $('nInput').style.borderColor = ''; }, 700);
-      return;
-    }
-    setSelected(n);
+function setMode(m) {
+  S.mode = m;
+  stopMotion();
+  document.body.classList.remove('m-path', 'm-tree', 'm-steps');
+  document.body.classList.add('m-' + m);
+  document.querySelectorAll('#tabs .btn').forEach(t => t.classList.toggle('active', t.dataset.mode === m));
+  $('hint').textContent = HINTS[m];
+  $('cursor-info').textContent = '';
+  if (m !== 'tree') S.grow = null;
+  $('btn-grow').classList.toggle('active', S.grow !== null);
+  if (m === 'tree') { if (!S.layout) rebuildTree(false, true); updateInfo(); Object.assign(view, homeView()); S.pos = 0; }
+  if (m === 'steps') { ensureSteps(); setFollow(false, true); }
+  $('btn-replay').disabled = m === 'steps';
+  $('btn-follow').disabled = m === 'steps';
+  followFresh = true;
+  if (m === 'path') { ranges.path = fullRange('path'); S.pos = 0; }
+  updateInfo(); dirty = true; writeHash();
+}
+
+function setFollow(on, stay) {
+  if (on && S.mode === 'steps') return;
+  const was = S.follow;
+  S.follow = on; followFresh = true;
+  $('btn-follow').textContent = 'FOLLOW THE DOT: ' + (on ? 'ON' : 'OFF');
+  $('btn-follow').classList.toggle('on', on);
+  if (on) { stopMotion(); if (S.pos >= S.seq.length - 1) S.pos = 0; }
+  else if (was && !stay) goal = S.mode === 'tree' ? homeView() : fullRange(S.mode);
+  if (was && stay && S.mode === 'path') { const r = ranges.path; ranges.path = clampRange(r.a, r.b - r.a, 'path'); }
+  dirty = true;
+}
+
+function replay() { S.pos = 0; followFresh = true; setPaused(false); dirty = true; }
+function setPaused(p) {
+  S.paused = p; dirty = true;
+  $('btn-pause').textContent = p ? 'PLAY' : 'PAUSE';
+  $('btn-pause').classList.toggle('active', p);
+}
+function toggleGrow() {
+  if (S.grow !== null) { S.grow = null; $('btn-grow').classList.remove('active'); dirty = true; return; }
+  if (S.mode !== 'tree') setMode('tree');
+  S.grow = 0; setPaused(false); setCtl(false);
+  $('btn-grow').classList.add('active');
+  goal = homeView(); dirty = true;
+}
+
+function goFromInput() {
+  const raw = $('nInput').value.replace(/[,\s_]/g, '');
+  const n = /^\d+$/.test(raw) && raw.length <= 60 ? BigInt(raw) : 0n;
+  if (n < 1n) {
+    $('nInput').classList.add('bad');
+    setTimeout(() => $('nInput').classList.remove('bad'), 700);
+    showToast('TYPE A WHOLE NUMBER FROM 1, UP TO 60 DIGITS');
+    return;
   }
+  setSelected(n);
+}
+
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); relayout(); }
+function relayout() { if (S.mode === 'tree' && S.layout && !S.follow) goal = homeView(); dirty = true; }
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3500); }
+function toggleHud() {
+  hudHidden = document.body.classList.toggle('hud-hidden');
+  if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK');
+  relayout();
+}
+
+function saveImage() {
+  dirty = true; draw();
+  cv.toBlob(b => {
+    if (!b) { showToast('COULD NOT SAVE THE IMAGE'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'collatz-' + S.mode + '-' + S.sel.toString().slice(0, 20) + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast('SAVED ' + cv.width + ' × ' + cv.height);
+  }, 'image/png');
+}
+
+// ---------- share links ----------
+function writeHash() {
+  if (!ready) return;
+  const p = new URLSearchParams({ m: S.mode, n: S.sel.toString(), c: S.col });
+  if (S.mode === 'tree') { p.set('tn', S.treeN); p.set('ae', S.angE); p.set('ao', S.angO); }
+  if (S.mode === 'steps') p.set('sn', S.stepsN);
+  try { history.replaceState(null, '', '#' + p.toString()); } catch (e) {}
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const num = (k, d, lo, hi) => p.get(k) !== null && isFinite(+p.get(k)) ? clamp(+p.get(k), lo, hi) : d;
+  S.col = Math.round(num('c', 0, 0, THEMES.length - 1));
+  S.treeN = Math.round(num('tn', S.treeN, 50, 50000) / 50) * 50;
+  S.angE = num('ae', S.angE, 0, 30);
+  S.angO = num('ao', S.angO, 0, 40);
+  S.stepsN = Math.round(num('sn', S.stepsN, 100, 100000) / 100) * 100;
+  const n = p.get('n') || '';
+  return { n: /^[1-9]\d{0,59}$/.test(n) ? BigInt(n) : 27n, mode: ['path', 'tree', 'steps'].includes(p.get('m')) ? p.get('m') : 'path' };
+}
+
+// ---------- tour ----------
+const TOUR = [
+  ['WELCOME', 'Take any number. If it is even, halve it. If it is odd, triple it and add 1. Keep going. Try 27: it needs 111 steps and climbs to 9,232 before it falls to 1.'],
+  ['YOUR NUMBER', 'Open CONTROLS to type a number of up to 60 digits, or pick one of the ready-made ones. REPLAY draws the path again.'],
+  ['THE TREE', 'TREE joins thousands of paths into one shape, rooted at 1. Press GROW TREE to watch it spread outward one step at a time.'],
+  ['LOOK CLOSER', 'Scroll or pinch to zoom and drag to move, in every view. FOLLOW THE DOT rides along with the moving point.'],
+  ['EVERY NUMBER', 'STEPS plots how long each starting number takes. Amber dots are the record holders. Click any dot to select it.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i];
+  const end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i;
+  $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour;
+  $('tour-prev').onclick = () => openTour(i - 1);
+  $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1);
+  $('tour-next').focus();
+}
+function closeTour(){ $('tour').classList.remove('show'); if(document.activeElement) document.activeElement.blur(); }
+// while the tour is open, keys drive the tour and nothing behind it
+function tourKey(e){
+  if(!$('tour').classList.contains('show')) return false;
+  if(e.key === 'Escape') closeTour();
+  else if(e.key === 'ArrowRight') $('tour-next').click();
+  else if(e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+  return true;                                   // Space, Enter and Tab keep working on the tour buttons
+}
+
+function buildUI() {
+  const chip = (box, text, fn) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = text; b.addEventListener('click', fn); $(box).appendChild(b); return b; };
+  [['27', 27n], ['97', 97n], ['871', 871n], ['6171', 6171n], ['77031', 77031n], ['837799', 837799n], ['BIG', 123456789012345678901234567890n]]
+    .forEach(([t, n]) => chip('nums', t, () => setSelected(n)));
+  chip('nums', 'RANDOM', () => setSelected(BigInt(1 + Math.floor(Math.random() * 999999))));
+  THEMES.forEach((t, i) => chip('cols', t[0], () => {
+    S.col = i; dirty = true; writeHash();
+    [...$('cols').children].forEach((c, k) => c.classList.toggle('on', k === i));
+  }));
+  [...$('cols').children][S.col].classList.add('on');
+
+  document.querySelectorAll('#tabs .btn').forEach(t => t.addEventListener('click', () => setMode(t.dataset.mode)));
   $('goBtn').addEventListener('click', goFromInput);
-  $('nInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') goFromInput(); });
-
-  // quick-pick chips
-  const CHIPS = [
-    ['27', '27'], ['97', '97'], ['871', '871'], ['6171', '6171'],
-    ['77031', '77031'], ['837799', '837799'],
-    ['BIG', '123456789012345678901234567890'],
-    ['RANDOM', null]
-  ];
-  CHIPS.forEach((c) => {
-    const b = document.createElement('button');
-    b.className = 'chip';
-    b.textContent = c[0];
-    b.addEventListener('click', () => {
-      if (c[1] === null) setSelected(BigInt(1 + Math.floor(Math.random() * 999999)));
-      else setSelected(BigInt(c[1]));
-    });
-    $('chips').appendChild(b);
+  $('nInput').addEventListener('keydown', e => { if (e.key === 'Enter') goFromInput(); });
+  $('btn-log').addEventListener('click', () => {
+    S.logScale = !S.logScale; dirty = true;
+    $('btn-log').textContent = 'LOG SCALE: ' + (S.logScale ? 'ON' : 'OFF');
+    $('btn-log').classList.toggle('on', S.logScale);
+  });
+  $('btn-hl').addEventListener('click', () => {
+    S.highlight = !S.highlight; dirty = true;
+    $('btn-hl').textContent = 'SELECTED PATH: ' + (S.highlight ? 'ON' : 'OFF');
+    $('btn-hl').classList.toggle('on', S.highlight);
   });
 
-  // path options
-  $('logChk').addEventListener('change', (e) => { S.logScale = e.target.checked; requestDraw(); });
-  $('speed').addEventListener('input', (e) => {
-    S.speed = Number(e.target.value);
-    $('speedV').textContent = e.target.value;
+  let treeTimer, stepsTimer;
+  $('treeN').value = S.treeN; $('treeNv').textContent = comma(S.treeN);
+  $('angE').value = S.angE; $('angEv').textContent = S.angE + '°';
+  $('angO').value = S.angO; $('angOv').textContent = S.angO + '°';
+  $('stepsN').value = S.stepsN; $('stepsNv').textContent = comma(S.stepsN);
+  $('treeN').addEventListener('input', e => {
+    S.treeN = +e.target.value; $('treeNv').textContent = comma(S.treeN);
+    clearTimeout(treeTimer); treeTimer = setTimeout(() => { rebuildTree(false); writeHash(); }, 150);
   });
-  $('replayBtn').addEventListener('click', () => { S.progress = 0; requestDraw(); });
+  for (const id of ['angE', 'angO']) $(id).addEventListener('input', e => {
+    S[id] = +e.target.value; $(id + 'v').textContent = S[id] + '°';
+    rebuildTree(true); writeHash();
+  });
+  $('stepsN').addEventListener('input', e => {
+    S.stepsN = +e.target.value; $('stepsNv').textContent = comma(S.stepsN);
+    clearTimeout(stepsTimer); stepsTimer = setTimeout(() => { stopMotion(); ensureSteps(); updateInfo(); dirty = true; writeHash(); }, 150);
+  });
+  $('sp').addEventListener('input', e => { S.speed = +e.target.value; $('sp-val').textContent = S.speed; });
 
-  // tree options
-  let treeTimer = null;
-  $('treeN').addEventListener('input', (e) => {
-    S.treeN = Number(e.target.value);
-    $('treeNv').textContent = S.treeN.toLocaleString('en-US');
-    clearTimeout(treeTimer);
-    treeTimer = setTimeout(() => rebuildTree(false), 120);
+  $('btn-follow').addEventListener('click', () => setFollow(!S.follow));
+  $('btn-ctl').addEventListener('click', () => setCtl(!$('ctl').classList.contains('show')));
+  $('btn-replay').addEventListener('click', replay);
+  $('btn-grow').addEventListener('click', toggleGrow);
+  $('btn-pause').addEventListener('click', () => setPaused(!S.paused));
+  $('btn-zin').addEventListener('click', () => { const A = freeArea(); zoomBy((A.l + A.r) / 2, (A.t + A.b) / 2, 1.5); });
+  $('btn-zout').addEventListener('click', () => { const A = freeArea(); zoomBy((A.l + A.r) / 2, (A.t + A.b) / 2, 1 / 1.5); });
+  $('btn-home').addEventListener('click', goHome);
+  $('btn-save').addEventListener('click', saveImage);
+  $('btn-share').addEventListener('click', () => {
+    writeHash();
+    (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+      .then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
   });
-  $('angE').addEventListener('input', (e) => {
-    S.angE = Number(e.target.value);
-    $('angEv').innerHTML = S.angE + '&deg;';
-    rebuildTree(true);
-  });
-  $('angO').addEventListener('input', (e) => {
-    S.angO = Number(e.target.value);
-    $('angOv').innerHTML = S.angO + '&deg;';
-    rebuildTree(true);
-  });
-  $('hlChk').addEventListener('change', (e) => { S.highlight = e.target.checked; requestDraw(); });
-  $('fitBtn').addEventListener('click', () => { fitTree(); requestDraw(); });
+  $('btn-hud').addEventListener('click', toggleHud);
+  $('btn-showhud').addEventListener('click', toggleHud);
+  $('btn-tour').addEventListener('click', () => openTour(0));
+  $('btn-credits').addEventListener('click', () => $('credits').classList.add('show'));
+  $('credits-x').addEventListener('click', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
 
-  // steps options
-  let stepsTimer = null;
-  $('stepsN').addEventListener('input', (e) => {
-    S.stepsN = Number(e.target.value);
-    $('stepsNv').textContent = S.stepsN.toLocaleString('en-US');
-    clearTimeout(stepsTimer);
-    stepsTimer = setTimeout(() => { ensureSteps(); updateInfoPanels(); requestDraw(); }, 120);
+  window.addEventListener('keydown', e => {
+    if(tourKey(e)) return;
+    if (e.target && e.target.tagName === 'INPUT' && e.key !== 'Escape') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'escape') {
+      if ($('tour').classList.contains('show')) closeTour();
+      else if ($('credits').classList.contains('show')) $('credits').classList.remove('show');
+      else if (hudHidden) toggleHud();
+      else if ($('ctl').classList.contains('show')) setCtl(false);
+    }
+    else if (k === '1' || k === '2' || k === '3') setMode(['path', 'tree', 'steps'][k - 1]);
+    else if (k === ' ') { e.preventDefault(); setPaused(!S.paused); }
+    else if (k === 'c') $('btn-ctl').click();
+    else if (k === 'h') toggleHud();
+    else if (k === 'r') goHome();
+    else if (k === 'f') setFollow(!S.follow);
+    else if (k === 'g') toggleGrow();
+    else if (k === 'p') { if (S.mode !== 'steps') replay(); }
+    else if (k === '+' || k === '=') $('btn-zin').click();
+    else if (k === '-' || k === '_') $('btn-zout').click();
+    else if (k === 'arrowright') setSelected(S.sel + 1n);
+    else if (k === 'arrowleft' && S.sel > 1n) setSelected(S.sel - 1n);
   });
+}
 
-  // ------------------------------------------------------------------
-  // Resize
-  // ------------------------------------------------------------------
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width;
-    H = r.height;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    cv.style.width = W + 'px';
-    cv.style.height = H + 'px';
-    if (S.mode === 'tree') fitTree();
-    requestDraw();
+// ------------------------------------------------------------------
+// Resize and frame loop
+// ------------------------------------------------------------------
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  stopMotion();
+  if (S.mode === 'tree' && S.layout) Object.assign(view, homeView());
+  dirty = true;
+}
+let prevT = performance.now(), wasMoving = false, ready = false;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - prevT) / 1000, 0, 0.1); prevT = now;
+  const last = S.seq.length - 1;
+  if (!S.paused && S.mode !== 'steps' && S.pos < last && !dragging) {
+    S.pos = Math.min(last, S.pos + dt * S.speed * 8);
+    dirty = true;
   }
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  if (S.grow !== null && !S.paused) {
+    S.grow += dt * S.speed * 4;
+    if (S.grow >= S.topo.maxDepth) { S.grow = null; $('btn-grow').classList.remove('active'); }
+    dirty = true;
+  }
+  updateCamera(dt);
+  const moving = !!(dragging || goal || glide.x || glide.y);
+  if (wasMoving && !moving) dirty = true;                  // one sharp redraw once it settles
+  wasMoving = moving;
+  if (dirty) { dirty = false; draw(); }
+}
 
-  // ------------------------------------------------------------------
-  // Start
-  // ------------------------------------------------------------------
-  resize();
-  setMode('path');
-  setSelected(27n);
+// ------------------------------------------------------------------
+// Start
+// ------------------------------------------------------------------
+const start = readHash();
+buildUI();
+$('ctl').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+resize();
+window.addEventListener('resize', resize);
+setSelected(start.n, true);
+setMode(start.mode);
+ready = true; writeHash();
+$('loading').classList.add('done');
+if (document.fonts) document.fonts.ready.then(() => { dirty = true; });
+requestAnimationFrame(frame);
 })();
 </script>
 
 <script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
-<script src="/libraries/hud-home-button.js"></script>
-
 <script src="/tools-data.js"></script>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
-
 </body>
 </html>
