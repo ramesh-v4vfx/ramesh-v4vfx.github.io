@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<!--
+Schelling's City Simulator - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Watch people move house and a mixed city split into blocks, though nobody asked for that. Thomas Schelling's segregation model.">
+
+<title>Schelling's City Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/schellings-city">
+<meta property="og:title" content="Small choices, divided city">
+<meta property="og:description" content="Nobody wanted a split city. Watch it happen anyway.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/schellings-city">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/schellings-city.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
+  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* colony pieces */
+  #ctl{background:rgba(14,4,7,.95);}
+  #run{display:flex;gap:6px;} #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #cv{cursor:crosshair;}
+  .rangewrap>span{flex:0 0 84px;white-space:nowrap;} #cv.dragging{cursor:grabbing;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:8px;}
+  .keys{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;}
+  #result{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(700px,calc(100vw - 670px));z-index:56;text-align:center;pointer-events:none;}
+  #result .stats{grid-template-columns:repeat(6,1fr);gap:5px;}
+  #result .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:5px 4px;}
+  #result .stat b{font-size:15px;white-space:nowrap;}
+  #result .stat span{display:block;line-height:1.35;}
+  #status{display:inline-block;margin-top:7px;padding:5px 22px 6px;color:var(--dim);background:rgba(3,4,8,.9);border:2px solid #7a849488;}
+  #status b{display:block;font-size:22px;letter-spacing:6px;line-height:1.3;}
+  #status em{display:block;font-style:normal;font-size:13px;letter-spacing:1px;color:#fff;margin-top:2px;}
+  #status i{display:block;font-style:normal;font-size:10px;color:#c8d1df;margin-bottom:3px;}
+  #status span{display:block;font-size:9.5px;letter-spacing:.6px;color:#c8d1df;}
+  #status.learning{color:#ff2b2b;border-color:#ff2b2b;background:rgba(60,4,4,.92);box-shadow:0 0 22px rgba(255,43,43,.45);}
+  #status.settled{color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.92);box-shadow:0 0 22px rgba(61,255,138,.45);}
+  body.hud-hidden #result{opacity:0;}
+  @media (max-width:1400px){ #result{width:min(700px,calc(100vw - 670px));} #result .stat b{font-size:13px;} }
+  @media (max-width:1180px){ #result .stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:900px){
+    #result{top:40px;width:calc(100vw - 20px);}
+    #result .stats{grid-template-columns:repeat(3,1fr);gap:4px;}
+    #result .stat{padding:3px;}
+    #result .stat span{font-size:7.5px;letter-spacing:.5px;}
+    #status{margin-top:4px;padding:1px 14px 2px;}
+    #status b{font-size:15px;letter-spacing:4px;}
+    #status span,#status i{display:none;}
+    #status em{font-size:9.5px;letter-spacing:.3px;margin:0;}
+    #ctl{max-height:40vh;}
+    @supports (height:100dvh){ #ctl{max-height:40dvh;} }
+  }
+  #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+  .sample{font:inherit;font-size:9px;letter-spacing:1px;color:var(--dim);background:rgba(0,0,0,.4);border:1px solid #ffffff22;padding:4px;cursor:pointer;}
+  .sample canvas{display:block;width:100%;height:46px;margin-bottom:3px;}
+  .sample:hover{color:#fff;border-color:var(--red-dim);}
+  .sample.on{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,43,43,.35);}
+  #views{display:flex;justify-content:center;gap:5px;margin-top:6px;}
+  #views[hidden]{display:none;}
+  #views .btn{pointer-events:auto;background:rgba(3,4,8,.92);white-space:nowrap;}
+  #views .btn.active{color:var(--red);border-color:var(--red);}
+  body.hud-hidden #views .btn{pointer-events:none;}
+  @media (max-width:900px){ #views{margin-top:3px;} #views .btn{padding:3px 8px;} }
+  @media (max-width:900px){ body.comparing #ctl{visibility:hidden;} }
+  .rangewrap.off{opacity:.3;filter:grayscale(1);cursor:not-allowed;}
+  .rangewrap.off input{pointer-events:none;}
+  #toast{top:auto;bottom:118px;}   /* keeps messages off the LEARNING sign */
+  #btn-go{pointer-events:auto;margin-top:7px;padding:9px 34px;font-size:15px;letter-spacing:4px;color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.95);box-shadow:0 0 18px rgba(61,255,138,.4);}
+  #btn-go[hidden]{display:none;}
+  body.hud-hidden #btn-go{pointer-events:none;}
+  @media (max-width:900px){ #btn-go{margin-top:3px;padding:4px 22px;font-size:12px;} }
+  #btn-fresh{order:1;color:#3dff8a;border:1px dashed #3dff8a;background:rgba(3,44,20,.6);}
+  #btn-fresh:hover{background:rgba(6,80,36,.8);color:#fff;}
+  #btn-fresh.on{border-style:solid;background:#3dff8a;color:#03140a;box-shadow:0 0 14px rgba(61,255,138,.45);}
+  /* stats and scene pieces */
+  #result .stats{grid-template-columns:repeat(6,1fr);} @media (max-width:900px){ #result .stats{grid-template-columns:repeat(3,1fr) !important;} }
+  #status{padding:3px 20px 4px;margin-top:6px;}
+  #status b{font-size:19px;letter-spacing:5px;}
+  #status span{max-width:min(560px,82vw);}
+  .gone{display:none !important;}
+  #scenes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;}
+  #scenes .chip{font-size:9px;letter-spacing:0;padding:8px 2px;}
+  #sceneNote{border:1px solid #ffb00066;color:#ffd27a;background:#ffb0000d;padding:7px 8px;margin-top:7px;}
+  #btn-lesson{width:100%;margin-top:8px;padding:9px 4px;font-size:10px;color:#3dff8a;border-color:#3dff8a;}
+  #btn-lesson.on{background:#3dff8a;color:#03140a;}
+  #steps{margin:8px 0 0;padding-left:22px;font-size:9.5px;line-height:1.45;color:#8a8f98;}
+  #steps li{margin-bottom:5px;opacity:.55;} #steps li b{display:block;letter-spacing:1px;}
+  #steps li.on{opacity:1;color:#fff;border-left:2px solid var(--red);padding-left:6px;}
+  @media (max-width:900px){
+    #ctl{max-height:36vh !important;}      /* phones: panel is open from the start, so keep it short */
+    #status b{font-size:14px;letter-spacing:3px;} #result .stat b{font-size:11px;} #result .stat span{font-size:6.5px;letter-spacing:0;}
+  }
+  /* sandpile pieces */
+  #chart{height:74px;}
+  #heaps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;} #heaps .chip{padding:8px 2px;}
+  .swatches{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .swatches i{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:5px;border:1px solid #ffffff44;}
+  /* brain and wire pieces */
+  #run .btn{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:0;}
+  #worlds{display:grid;grid-template-columns:1fr 1fr;gap:5px;} #worlds .chip{padding:9px 2px;font-size:10px;}
+  #send{display:flex;gap:5px;} #send .btn{flex:1;padding:8px 2px;color:#3dff8a;border-color:#3dff8a;}
+  table.truth{width:100%;border-collapse:collapse;margin-top:8px;font-size:9.5px;letter-spacing:1px;color:var(--dim);text-align:center;}
+  .truth th,.truth td{border:1px solid #ffffff1c;padding:3px;font-weight:400;} .truth tr.now td{color:#fff;background:#ff2b2b22;}
+  .truth .yes{color:#3dff8a;} .truth .no{color:#ff6b6b;}
+  /* second panel on the right (wide screens) */
+  #ctl2{position:fixed;right:20px;top:52px;bottom:150px;width:280px;z-index:58;display:flex;flex-direction:column;background:rgba(14,4,7,.95);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl2.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl2-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl2 h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  body.hud-hidden #ctl2{opacity:0 !important;pointer-events:none !important;}
+  @media (min-width:901px){ #ctl{width:280px;} }
+  @media (max-width:900px){ #ctl2{display:none;} }
+  /* city pieces */
+  #scenes{display:grid;grid-template-columns:1fr 1fr;gap:3px;} #scenes .chip{padding:6px 2px;}
+  .two{display:flex;gap:4px;} .two .chip,.two .btn{flex:1;}
+  #btn-story{width:100%;margin-top:6px;}
+  #chart{width:100%;height:75px;display:block;border:1px solid #ffffff14;}
+  #groups,#sizes,#looks,#tools{display:flex;flex-wrap:wrap;gap:3px;} #groups .chip,#sizes .chip,#looks .chip,#tools .chip{flex:1 1 30%;padding:6px 1px;}
+  #newrow{display:flex;gap:5px;} #newrow .btn{flex:1;height:29px;padding:0 2px;color:#3dff8a;border-color:#3dff8a;}
+  #person{position:fixed;z-index:53;background:rgba(3,4,8,.9);border:1px solid #ffffff24;padding:6px 9px;font-size:10.5px;line-height:1.45;color:#cfd6e0;pointer-events:none;display:flex;gap:9px;align-items:center;}
+  #person canvas{width:66px;height:66px;flex:0 0 66px;} #person small{display:block;font-size:9px;letter-spacing:1px;color:#ffb000;} #person b{font-weight:normal;color:#fff;}
+  #person em{font-style:normal;} #person em.yes{color:#3dff8a;} #person em.no{color:#ff5a5a;}
+  #ctl-body #person,#ctl2-body #person{position:static;margin-top:6px;}
+  #person.gone,body.hud-hidden #person{display:none;}
+  #story{position:fixed;z-index:59;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));background:rgba(8,3,5,.96);border:1px solid var(--red);padding:9px 14px;font-size:12px;line-height:1.5;color:#fff;}
+  #story small{display:block;font-size:9px;letter-spacing:2px;color:var(--red);} #story .two{margin-top:7px;justify-content:flex-end;} #story .btn{flex:0 0 auto;}
+  #story.gone,body.hud-hidden #story{display:none;}
+  @media (min-width:901px){
+    #ctl h4,#ctl2 h4{margin:9px 0 4px;}
+    #ctl-body,#ctl2-body{padding:2px 9px 8px;}
+    #ctl .note,#ctl2 .note{margin-top:3px;line-height:1.35;}
+    #ctl2 .rangewrap{margin:3px 0;}
+  }
+  @media (max-width:900px){ #person{font-size:10px;} }
+  .stats.side{position:fixed;left:20px;width:280px;z-index:56;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;pointer-events:none;}
+  .stats.side .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:4px 2px;}
+  .stats.side .stat b{font-size:14px;white-space:nowrap;} .stats.side .stat span{display:block;line-height:1.35;font-size:8px;letter-spacing:1px;}
+  body.hud-hidden .stats.side{opacity:0;}
+  #ctl .rangewrap,#ctl2 .rangewrap{gap:6px;letter-spacing:.5px;}
+  .rangewrap>span{flex:0 0 108px;} .rangewrap input{min-width:0;flex:1;} .rangewrap b{min-width:30px;}
+  #btn-fill{width:100%;margin-top:6px;padding-left:2px;padding-right:2px;} #btn-fill.gone{display:none;}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">BUILDING THE CITY</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+
+<div id="result">
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><span>HAPPY</span></div>
+    <div class="stat"><b id="s2">0</b><span>LIKE ME</span></div>
+    <div class="stat"><b id="s3">0</b><span>UNHAPPY</span></div>
+    <div class="stat"><b id="s4">0</b><span>BLOCKS</span></div>
+    <div class="stat"><b id="s5">0</b><span>STEPS</span></div>
+    <div class="stat"><b id="s6">0</b><span>MOVES</span></div>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Start this scene again (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+
+    <h4>PICK A CITY</h4>
+    <div id="scenes"></div>
+    <div class="note" id="sceneNote"></div>
+    <button class="btn" id="btn-story" title="A short guided story (L)">▶ TELL ME THE STORY</button>
+
+    <h4>NOW TRY THIS ON THE SAME CITY</h4>
+    <div class="two"><button class="chip" id="btn-kind">BE MORE TOLERANT</button><button class="chip" id="btn-mix">WANT A MIX</button></div>
+    <div class="note">Can a divided city mix again? Press one and watch.</div>
+
+    <h4 id="split">THE RULE</h4>
+    <div class="rangewrap"><span>AT LEAST LIKE ME</span><input id="tol" type="range" min="0" max="90" step="5"><b id="tolV"></b></div>
+    <div class="rangewrap"><span>AT MOST LIKE ME</span><input id="max" type="range" min="40" max="100" step="5"><b id="maxV"></b></div>
+    <div class="rangewrap"><span>HOW FULL</span><input id="den" type="range" min="50" max="96" step="2"><b id="denV"></b></div>
+    <div class="rangewrap"><span>BIGGEST GROUP</span><input id="share" type="range" min="34" max="90" step="2"><b id="shareV"></b></div>
+    <div class="rangewrap"><span>SPEED</span><input id="speed" type="range" min="1" max="30" step="1"><b id="speedV"></b></div>
+    <h4>GROUPS</h4>
+    <div class="chips" id="groups"></div>
+    <h4>CITY SIZE</h4>
+    <div class="chips" id="sizes"></div>
+    <h4>SHOW AS</h4>
+    <div class="chips" id="looks"></div>
+    <div class="note" id="lookNote"></div>
+    <h4 id="tools-h">YOUR MOUSE OR FINGER</h4>
+    <div class="chips" id="tools"></div>
+    <h4>LIKE ME OVER TIME</h4>
+    <canvas id="chart" width="520" height="150"></canvas>
+    <div class="note">Dashed line: what a random mix would give.</div>
+    <h4 id="about-h">WHAT IS THIS?</h4>
+    <div class="note" id="about">In 1971 the economist Thomas Schelling showed that mild wishes about neighbours can add up to a sharply divided city. Each person looks at the 8 homes around them and moves if unhappy. Real segregation also has other causes, such as money, laws and discrimination.</div>
+  </div>
+</div>
+
+<div id="ctl2"><div id="ctl2-body"></div></div>
+
+<div id="dock">
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="person"></div>
+<div id="story" class="gone"></div>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THIS MODEL</h3>
+  <p><b>SEGREGATION MODEL</b> Thomas C. Schelling, "Dynamic Models of Segregation", Journal of Mathematical Sociology, 1971. Schelling shared the 2005 economics Nobel Prize for work on conflict and cooperation through game theory.</p>
+  <p>This is a toy city. It shows one mechanism, not the whole story of real segregation.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+(function () {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => Math.round(n).toLocaleString('en-US');
+const TAU = Math.PI * 2;
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
+
+const COLS = ['#00e5ff', '#ffb000', '#ff3d9a'];
+const NAMES = ['CYAN', 'AMBER', 'PINK'];
+const SIZES = [['small', 'SMALL', 700], ['mid', 'MEDIUM', 2600], ['large', 'LARGE', 8000]];
+const LOOKS = [['houses', 'HOUSES'], ['people', 'FACES'], ['blocks', 'BLOCKS'], ['heat', 'HEAT']];
+const TOOLS = [['look', 'ASK A PERSON'], ['paint0', 'PAINT CYAN'], ['paint1', 'PAINT AMBER'], ['paint2', 'PAINT PINK'], ['erase', 'ERASE'], ['pan', 'MOVE']];
+const SCENES = {
+  easy: { label: 'EASY-GOING', tol: 15, note: 'People are happy if just 15% of neighbours are like them. The city stays mixed.' },
+  mild: { label: 'MILD', tol: 35, note: 'People only want about a third of neighbours like them. That sounds fair. Watch what happens.' },
+  picky: { label: 'PICKY', tol: 55, note: 'People want more than half of their neighbours to be like them.' },
+  very: { label: 'VERY PICKY', tol: 75, note: 'So hard to please that many people keep moving for a long time.' },
+  minority: { label: 'SMALL GROUP', tol: 35, share: 80, note: '80% are cyan and 20% amber. Amber people gather into pockets, and some never find a place that suits them.' },
+  three: { label: 'THREE GROUPS', tol: 35, groups: 3, share: 34, note: 'Three kinds of people with the same mild wish.' },
+  mixers: { label: 'MIX LOVERS', tol: 25, max: 80, note: 'People want some like them AND some different. The city stays mixed.' },
+  mine: { label: 'MY CITY', tol: 35, note: 'An empty city. Paint people in, or fill it at random, then press PLAY.' }
+};
+
+const S = { scene: 'mild', tol: 35, max: 100, den: 90, share: 50, groups: 2, speed: 3, size: 'small', look: 'people', tool: 'look', borders: true, talk: true, playing: true, seed: 7 };
+
+// ------------------------------------------------------------------
+// The city
+// ------------------------------------------------------------------
+let C = 60, R = 40, grid, unhappy, like, empties = [], steps = 0, moves = 0, asked = false, ruleSince = 0;
+let happyPct = 100, likePct = 0, unhappyN = 0, blocks = 0, people = 0;
+let hist = [], flights = [], sel = -1, selMoves = 0;
+const rng = seed => { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
+let rand = rng(1);
+
+function newCity() {
+  rand = rng(S.seed);
+  // the grid takes the shape of the free screen, so the city fills it
+  const N = SIZES.find(s => s[0] === S.size)[2], aspect = clamp(area.w / area.h, 0.55, 2.4);
+  C = Math.max(12, Math.round(Math.sqrt(N * aspect))); R = Math.max(12, Math.round(N / C));
+  grid = new Uint8Array(C * R); unhappy = new Uint8Array(C * R); like = new Float32Array(C * R);
+  if (S.scene !== 'mine') {
+    // exact numbers of each group, shuffled
+    const total = Math.round(C * R * S.den / 100), big = Math.round(total * S.share / 100);
+    const cells = Array.from({ length: C * R }, (_, i) => i);
+    for (let k = cells.length - 1; k > 0; k--) { const j = (rand() * (k + 1)) | 0; [cells[k], cells[j]] = [cells[j], cells[k]]; }
+    for (let k = 0; k < total; k++) grid[cells[k]] = k < big ? 1 : 2 + (S.groups === 3 ? (k - big) % 2 : 0);
+  }
+  steps = 0; moves = 0; ruleSince = 0; hist = []; flights = []; selMoves = 0; asked = false; bubbles = [];
+  evaluate(); sample();
+  sel = -1; pickSomeone();
+  cam.auto = true; fitCam();
+}
+function neighbours(i, t, skip) {
+  const x = i % C, y = (i / C) | 0;
+  let same = 0, occ = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    const yy = y + dy; if (yy < 0 || yy >= R) continue;
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx; if ((!dx && !dy) || xx < 0 || xx >= C) continue;
+      const j = yy * C + xx; if (j === skip) continue;
+      const v = grid[j]; if (v) { occ++; if (v === t) same++; }
+    }
+  }
+  return [same, occ];
+}
+const content = (same, occ) => !occ || (same * 100 >= S.tol * occ && same * 100 <= S.max * occ);
+function evaluate() {
+  let happy = 0, sum = 0, n = 0; unhappyN = 0; people = 0; empties = [];
+  for (let i = 0; i < C * R; i++) {
+    const t = grid[i]; unhappy[i] = 0;
+    if (!t) { empties.push(i); like[i] = -1; continue; }
+    people++;
+    const [same, occ] = neighbours(i, t, -1);
+    like[i] = occ ? same / occ : 1;
+    if (content(same, occ)) happy++; else { unhappy[i] = 1; unhappyN++; }
+    if (occ) { sum += same / occ; n++; }
+  }
+  happyPct = people ? happy / people * 100 : 100;
+  likePct = n ? sum / n * 100 : 0;
+}
+function countBlocks() {                       // groups of touching homes of one colour
+  const seen = new Uint8Array(C * R), stack = []; let n = 0;
+  for (let i = 0; i < C * R; i++) {
+    if (seen[i] || !grid[i]) continue;
+    n++; seen[i] = 1; stack.push(i);
+    while (stack.length) {
+      const j = stack.pop(), x = j % C;
+      for (const k of [x > 0 ? j - 1 : -1, x < C - 1 ? j + 1 : -1, j - C, j + C]) if (k >= 0 && k < C * R && !seen[k] && grid[k] === grid[j]) { seen[k] = 1; stack.push(k); }
+    }
+  }
+  blocks = n;
+}
+// what a random mix would give: the chance that a random other person is in my group
+function randomLike() {
+  const n = [0, 0, 0]; for (let i = 0; i < C * R; i++) if (grid[i]) n[grid[i] - 1]++;
+  return people ? n.reduce((a, v) => a + v * v, 0) / (people * people) * 100 : 50;
+}
+function sample() { hist.push([likePct, happyPct]); if (hist.length > 600) hist = hist.filter((_, k) => k % 2 === 0); }
+
+function moveOne(i) {                          // try to find a free home where this person would be content
+  const t = grid[i];
+  if (!t || !empties.length) return false;
+  // look for a home where they would be content; if none turns up, they try their luck somewhere else
+  for (let tries = 0; tries <= 60; tries++) {
+    const e = (rand() * empties.length) | 0, to = empties[e];
+    if (tries < 60 && !content(...neighbours(to, t, i))) continue;
+    grid[to] = t; grid[i] = 0; empties[e] = i;
+    flights.push({ from: i, to, t, at: clock, dur: clamp(0.85 / S.speed, 0.12, 0.8), lift: 0.5 + rand() });
+    if (sel === i) { sel = to; selMoves++; }
+    return true;
+  }
+  return false;
+}
+function step() {
+  if (!unhappyN) return;
+  const movers = [];
+  for (let i = 0; i < C * R; i++) if (unhappy[i]) movers.push(i);
+  for (let k = movers.length - 1; k > 0; k--) { const j = (rand() * (k + 1)) | 0; [movers[k], movers[j]] = [movers[j], movers[k]]; }
+  // only some move each step, so the change can be followed
+  const take = Math.max(1, Math.ceil(movers.length * 0.12));
+  flights = [];
+  let went = 0;
+  for (let k = 0; k < movers.length && went < take && k < take * 4; k++) if (moveOne(movers[k])) went++;
+  moves += went;
+  steps++;
+  evaluate(); sample();
+}
+const settled = () => unhappyN === 0;
+const restless = () => unhappyN > 0 && steps - ruleSince > 250;
+
+function pickSomeone() {                       // show an unhappy person near the middle
+  let best = -1, score = 1e9;
+  for (let i = 0; i < C * R; i++) {
+    if (!grid[i]) continue;
+    const d = Math.hypot(i % C - C / 2, ((i / C) | 0) - R / 2) + (unhappy[i] ? 0 : 1000);
+    if (d < score) { score = d; best = i; }
+  }
+  sel = best; selMoves = 0;
+}
+
+// ------------------------------------------------------------------
+// Camera: world units are homes
+// ------------------------------------------------------------------
+let area = { x: 0, y: 0, w: 800, h: 600 };
+const cam = { x: 30, y: 20, k: 10, auto: true };
+const fitK = () => Math.min(area.w / C, area.h / R);
+function fitCam() { cam.x = C / 2; cam.y = R / 2; cam.k = fitK(); cam.auto = true; }
+const origin = () => ({ ox: area.x + area.w / 2 - cam.x * cam.k, oy: area.y + area.h / 2 - cam.y * cam.k });
+function zoomAt(px, py, f) {
+  const o = origin(), wx = (px - o.ox) / cam.k, wy = (py - o.oy) / cam.k;
+  cam.auto = false;
+  cam.k = clamp(cam.k * f, fitK() * 0.6, Math.max(70, fitK() * 8));
+  cam.x = wx - (px - area.x - area.w / 2) / cam.k; cam.y = wy - (py - area.y - area.h / 2) / cam.k;
+}
+function cellAt(px, py) {
+  const o = origin(), x = Math.floor((px - o.ox) / cam.k), y = Math.floor((py - o.oy) / cam.k);
+  return x >= 0 && y >= 0 && x < C && y < R ? y * C + x : -1;
+}
+
+// ------------------------------------------------------------------
+// Drawing
+// ------------------------------------------------------------------
+const sprites = {};
+function sprite(look, t, sad) {
+  const key = look + t + (sad ? 's' : '');
+  if (sprites[key]) return sprites[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), col = COLS[t - 1];
+  if (look === 'houses') {
+    g.fillStyle = col; g.globalAlpha = sad ? 0.55 : 1;
+    g.beginPath(); g.moveTo(6, 30); g.lineTo(32, 6); g.lineTo(58, 30); g.lineTo(52, 30); g.lineTo(52, 58); g.lineTo(12, 58); g.lineTo(12, 30); g.closePath(); g.fill();
+    g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.moveTo(6, 30); g.lineTo(32, 6); g.lineTo(58, 30); g.closePath(); g.fill();
+    g.fillStyle = sad ? '#1a0508' : '#fff3b0'; g.fillRect(19, 36, 10, 10); g.fillStyle = '#04070b'; g.fillRect(36, 40, 10, 18);
+    if (sad) { g.strokeStyle = '#ff2b2b'; g.lineWidth = 6; g.strokeRect(3, 3, 58, 58); }
+  } else if (look === 'people') {
+    g.lineCap = 'round';
+    if (sad) { g.fillStyle = '#ff2b2b'; g.beginPath(); g.arc(32, 32, 31.5, 0, TAU); g.fill(); }
+    g.fillStyle = col; g.beginPath(); g.arc(32, 32, sad ? 24 : 26, 0, TAU); g.fill();
+    g.fillStyle = '#04070b'; g.strokeStyle = '#04070b';
+    if (sad) {
+      g.beginPath(); g.arc(23, 29, 4.5, 0, TAU); g.arc(41, 29, 4.5, 0, TAU); g.fill();
+      g.lineWidth = 4.5; g.beginPath(); g.moveTo(16, 23); g.lineTo(28, 16); g.moveTo(48, 23); g.lineTo(36, 16); g.stroke();      // worried eyebrows
+      g.lineWidth = 5.5; g.beginPath(); g.arc(32, 54, 12, Math.PI * 1.22, Math.PI * 1.78); g.stroke();
+      g.fillStyle = '#fff'; g.strokeStyle = '#2a6bff'; g.lineWidth = 2; g.beginPath(); g.moveTo(45, 33); g.quadraticCurveTo(54, 46, 47, 48); g.quadraticCurveTo(39, 48, 45, 33); g.fill(); g.stroke();     // a tear
+    } else {
+      g.beginPath(); g.arc(23, 25, 4.5, 0, TAU); g.arc(41, 25, 4.5, 0, TAU); g.fill();
+      g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 15, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
+    }
+  } else {
+    g.fillStyle = col; g.fillRect(2, 2, 60, 60);
+    if (sad) { g.fillStyle = '#04070b'; g.beginPath(); g.arc(32, 32, 13, 0, TAU); g.fill(); }
+  }
+  return sprites[key] = c;
+}
+const HEAT = Array.from({ length: 21 }, (_, k) => { const u = k / 20, a = u < 0.5 ? [30, 60, 150] : [120, 90, 160], b = u < 0.5 ? [120, 90, 160] : [255, 90, 40], v = (u * 2) % 1 || (u === 1 ? 1 : 0); return 'rgb(' + a.map((x, i) => Math.round(x + (b[i] - x) * v)).join(',') + ')'; });
+
+let clock = 0;
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
+  const o = origin(), k = cam.k;
+  ctx.fillStyle = '#0b111c'; ctx.fillRect(o.ox, o.oy, C * k, R * k);
+  // streets
+  if (k >= 9) {
+    ctx.strokeStyle = 'rgba(150,170,200,.09)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 0; x <= C; x++) { ctx.moveTo(o.ox + x * k, o.oy); ctx.lineTo(o.ox + x * k, o.oy + R * k); }
+    for (let y = 0; y <= R; y++) { ctx.moveTo(o.ox, o.oy + y * k); ctx.lineTo(o.ox + C * k, o.oy + y * k); }
+    ctx.stroke();
+  }
+  flights = flights.filter(f => clock - f.at < f.dur);
+  const coming = new Set(flights.map(f => f.to));
+  const x0 = Math.max(0, Math.floor(-o.ox / k)), x1 = Math.min(C - 1, Math.floor((W - o.ox) / k)), y0 = Math.max(0, Math.floor(-o.oy / k)), y1 = Math.min(R - 1, Math.floor((H - o.oy) / k));
+  const look = k < 6 && S.look !== 'heat' ? 'blocks' : S.look, pad = k > 8 ? k * 0.05 : 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = y * C + x, t = grid[i];
+    if (!t || coming.has(i)) continue;
+    const px = o.ox + x * k + pad, py = o.oy + y * k + pad, s = k - pad * 2;
+    if (look === 'heat') { ctx.fillStyle = HEAT[Math.round(like[i] * 20)]; ctx.fillRect(px, py, s + 0.4, s + 0.4); }
+    else if (look === 'people' && unhappy[i]) {                 // bigger, and it fidgets
+      const big = s * 1.18, shake = Math.sin(clock * 11 + i) * s * 0.05;
+      ctx.drawImage(sprite(look, t, true), px + (s - big) / 2 + shake, py + (s - big) / 2, big, big);
+    } else ctx.drawImage(sprite(look, t, unhappy[i]), px, py, s + 0.3, s + 0.3);
+  }
+  // the borders between the colours
+  if (S.borders && k >= 4) {
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = clamp(k * 0.09, 1, 3); ctx.lineCap = 'round'; ctx.beginPath();
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * C + x, t = grid[i]; if (!t) continue;
+      if (x < C - 1 && grid[i + 1] && grid[i + 1] !== t) { ctx.moveTo(o.ox + (x + 1) * k, o.oy + y * k); ctx.lineTo(o.ox + (x + 1) * k, o.oy + (y + 1) * k); }
+      if (y < R - 1 && grid[i + C] && grid[i + C] !== t) { ctx.moveTo(o.ox + x * k, o.oy + (y + 1) * k); ctx.lineTo(o.ox + (x + 1) * k, o.oy + (y + 1) * k); }
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(0,229,255,.35)'; ctx.lineWidth = 1; ctx.strokeRect(o.ox - 1, o.oy - 1, C * k + 2, R * k + 2);
+  // people on their way to a new home
+  for (const f of flights) {
+    const u = clamp((clock - f.at) / f.dur, 0, 1), e = u * u * (3 - 2 * u);
+    const ax = f.from % C + 0.5, ay = ((f.from / C) | 0) + 0.5, bx = f.to % C + 0.5, by = ((f.to / C) | 0) + 0.5;
+    const hop = Math.sin(Math.PI * e) * Math.min(6, Math.hypot(bx - ax, by - ay) * 0.2) * f.lift;
+    const at = q => [o.ox + (ax + (bx - ax) * q) * k, o.oy + (ay + (by - ay) * q - Math.sin(Math.PI * q) * Math.min(6, Math.hypot(bx - ax, by - ay) * 0.2) * f.lift) * k];
+    ctx.strokeStyle = COLS[f.t - 1]; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(1, k * 0.12); ctx.beginPath();
+    for (let j = 0; j <= 6; j++) { const p = at(Math.max(0, e - 0.25 + 0.25 * j / 6)); j ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+    const mx = o.ox + (ax + (bx - ax) * e) * k, my = o.oy + (ay + (by - ay) * e - hop) * k;
+    if (S.look === 'people' && k >= 9) ctx.drawImage(sprite('people', f.t, false), mx - k / 2, my - k / 2, k, k);
+    else { ctx.fillStyle = COLS[f.t - 1]; ctx.beginPath(); ctx.arc(mx, my, Math.max(2, k * 0.32), 0, TAU); ctx.fill(); }
+  }
+  // the person being asked, and the 8 homes they look at
+  if (sel >= 0 && grid[sel]) {
+    const x = sel % C, y = (sel / C) | 0, lw = Math.max(2, k * 0.12);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = lw + 3; ctx.strokeRect(o.ox + (x - 1) * k, o.oy + (y - 1) * k, 3 * k, 3 * k);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = lw; ctx.strokeRect(o.ox + (x - 1) * k, o.oy + (y - 1) * k, 3 * k, 3 * k);
+    ctx.strokeStyle = unhappy[sel] ? '#ff2b2b' : '#3dff8a'; ctx.beginPath(); ctx.arc(o.ox + (x + 0.5) * k, o.oy + (y + 0.5) * k, Math.max(6, k * 0.75), 0, TAU); ctx.stroke();
+  }
+  if (S.talk) speech(o, k);
+  watermark();
+}
+// a few unhappy people say why they want to leave
+const FEW = ["I don't want to live here!", 'I feel out of place.', 'No one here is like me.', 'I want to move!', 'This street is not for me.'];
+const SAME = ['Everyone here is just like me!', 'I want a mixed street.', "I don't want to live here!"];
+let bubbles = [], spokeAt = 0;
+function speech(o, k) {
+  const most = W > 900 ? 5 : 2, life = 2.6;
+  bubbles = bubbles.filter(b => clock - b.born < life && grid[b.i] === b.t && unhappy[b.i]);
+  ctx.font = 'bold 11px "Space Mono", monospace';
+  const place = (i, w) => {                                     // box above the head, kept inside the free screen
+    const hx = o.ox + (i % C + 0.5) * k, hy = o.oy + ((i / C) | 0) * k;
+    return { hx, hy, x: clamp(hx - w / 2, area.x + 2, Math.max(area.x + 2, area.x + area.w - w - 2)), y: hy - 29, w, h: 21 };
+  };
+  const clash = (a, b) => a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && a.y < b.y + b.h + 8 && b.y < a.y + a.h + 8;
+  const boxes = bubbles.map(b => place(b.i, b.w));
+  const white = sel >= 0 ? { x: o.ox + (sel % C - 1) * k, y: o.oy + (((sel / C) | 0) - 1) * k, w: 3 * k, h: 3 * k } : null;
+  if (bubbles.length < most && clock - spokeAt > 0.3 && unhappyN) {
+    const can = []; for (let i = 0; i < C * R; i++) if (unhappy[i]) can.push(i);
+    for (let tries = 0; tries < 25; tries++) {
+      const i = can[(Math.random() * can.length) | 0], lines = like[i] * 100 > S.max ? SAME : FEW, text = lines[(Math.random() * lines.length) | 0];
+      const w = ctx.measureText(text).width + 14, box = place(i, w);
+      if (box.hy < area.y + 30 || box.hy > area.y + area.h || box.hx < area.x || box.hx > area.x + area.w) continue;
+      if (boxes.some(q => clash(box, q)) || (white && clash(box, white))) continue;
+      bubbles.push({ i, t: grid[i], text, w, born: clock }); boxes.push(box); spokeAt = clock; break;
+    }
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  bubbles.forEach((b, n) => {
+    const q = boxes[n], age = clock - b.born, tx = clamp(q.hx, q.x + 8, q.x + q.w - 8);
+    ctx.globalAlpha = clamp(Math.min(age * 6, (life - age) * 3), 0, 1);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ff2b2b'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + q.w, q.y); ctx.lineTo(q.x + q.w, q.y + q.h); ctx.lineTo(tx + 5, q.y + q.h); ctx.lineTo(q.hx, q.hy + 3); ctx.lineTo(tx - 5, q.y + q.h); ctx.lineTo(q.x, q.y + q.h); ctx.closePath();
+    ctx.stroke(); ctx.fill();
+    ctx.fillStyle = '#12060a'; ctx.fillText(b.text, q.x + q.w / 2, q.y + q.h / 2 + 1);
+  });
+  ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+// small rameshverse.com just above the navigation help line; on the canvas so it stays in saved images and with the HUD hidden
+function watermark() {
+  let r = $('hint').getBoundingClientRect(); if (!r.height) r = $('dock').getBoundingClientRect();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = 'bold 11px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.fillText('rameshverse.com', innerWidth / 2, r.top - 3);
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.textBaseline = 'alphabetic';
+}
+
+// ------------------------------------------------------------------
+// The close-up of one person, the chart and the readouts
+// ------------------------------------------------------------------
+function personCard() {
+  const el = $('person');
+  el.classList.toggle('gone', sel < 0 || !grid[sel] || (W <= 900 && (!asked || storyAt >= 0)));
+  if (sel < 0 || !grid[sel]) return;
+  if (!el.firstChild) el.innerHTML = '<canvas width="99" height="99"></canvas><div></div>';
+  const g = el.firstChild.getContext('2d'), x = sel % C, y = (sel / C) | 0, t = grid[sel];
+  g.fillStyle = '#0b111c'; g.fillRect(0, 0, 99, 99);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const xx = x + dx, yy = y + dy, px = (dx + 1) * 33, py = (dy + 1) * 33;
+    if (xx < 0 || yy < 0 || xx >= C || yy >= R) { g.fillStyle = '#000'; g.fillRect(px, py, 32, 32); continue; }
+    const v = grid[yy * C + xx];
+    if (v) g.drawImage(sprite('people', v, unhappy[yy * C + xx]), px + 1, py + 1, 31, 31);
+    if (!dx && !dy) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(px + 1, py + 1, 31, 31); }
+  }
+  const [same, occ] = neighbours(sel, t, -1), pc = occ ? Math.round(same / occ * 100) : 100, ok = !unhappy[sel];
+  const want = 'at least ' + S.tol + '%' + (S.max < 100 ? ', at most ' + S.max + '%' : '');
+  const html = '<small>ASK THIS ' + NAMES[t - 1] + ' PERSON</small>' +
+    (occ ? '<b>' + same + ' of my ' + occ + '</b> neighbours are like me<br><b>' + same + ' ÷ ' + occ + ' = ' + pc + '%</b>' : 'I have no neighbours') +
+    '<br>I want ' + want + '<br>' + (ok ? '<em class="yes">I am happy. I will stay.</em>' : '<em class="no">I am unhappy. I want to move.</em>') + (selMoves ? '<br>I have moved ' + selMoves + (selMoves === 1 ? ' time.' : ' times.') : '');
+  if (el.lastChild.dataset.html !== html) { el.lastChild.dataset.html = html; el.lastChild.innerHTML = html; }
+}
+function drawChart() {
+  const c = $('chart'), g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+  for (let q = 1; q < 4; q++) { g.beginPath(); g.moveTo(0, h * q / 4); g.lineTo(w, h * q / 4); g.stroke(); }
+  const y = v => h - 6 - v / 100 * (h - 12);
+  g.setLineDash([9, 7]); g.strokeStyle = '#ffb000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, y(randomLike())); g.lineTo(w, y(randomLike())); g.stroke(); g.setLineDash([]);
+  for (const [j, col] of [[1, '#3dff8a'], [0, '#ff3d3d']]) {
+    g.strokeStyle = col; g.lineWidth = 3; g.beginPath();
+    hist.forEach((v, q) => { const x = hist.length < 2 ? 0 : q / (hist.length - 1) * w; q ? g.lineTo(x, y(v[j])) : g.moveTo(x, y(v[j])); });
+    g.stroke();
+  }
+  g.font = '17px monospace'; g.fillStyle = '#ff3d3d'; g.fillText('LIKE ME ' + Math.round(likePct) + '%', 8, h - 10); g.fillStyle = '#3dff8a'; g.fillText('HAPPY ' + Math.round(happyPct) + '%', 170, h - 10);
+}
+function mood() {
+  const got = Math.round(likePct), asked = 'Asked for ' + S.tol + '% like me · got ' + got + '%';
+  if (!people) return ['EMPTY CITY', 'Pick PAINT CYAN or PAINT AMBER and draw people in.', ''];
+  if (settled() && randomLike() > 99.9) return ['SETTLED', 'Only one colour lives here, so everyone is happy.', 'settled'];
+  if (settled()) return ['SETTLED', likePct > randomLike() + 18 ? asked + '. A divided city nobody asked for.' : asked + '. Still nicely mixed.', 'settled'];
+  if (restless() && S.playing) return ['RESTLESS', comma(unhappyN) + ' people are still unhappy. This rule may never settle.', 'learning'];
+  if (!S.playing) return ['PAUSED', comma(unhappyN) + ' unhappy. Press PLAY.', ''];
+  return ['MOVING', asked, 'learning'];
+}
+function setText(id, t) { if ($(id).textContent !== String(t)) $(id).textContent = t; }
+function updateStats() {
+  countBlocks();
+  setText('s1', Math.floor(happyPct) + '%'); setText('s2', Math.round(likePct) + '%'); setText('s3', comma(unhappyN));
+  setText('s4', comma(blocks)); setText('s5', comma(steps)); setText('s6', comma(moves));
+  const [word, sub, cls] = mood();
+  const html = '<b>' + word + '</b><span>' + sub + '</span>';
+  if ($('status').dataset.html !== html) { $('status').dataset.html = html; $('status').innerHTML = html; }
+  $('status').className = cls;
+  const running = S.playing && !whyStill();
+  setText('btn-play', running ? 'PAUSE' : 'PLAY'); $('btn-play').classList.toggle('active', !S.playing);
+  personCard(); drawChart();
+}
+const minShare = () => S.groups === 3 ? 34 : 50;
+function syncUI() {
+  for (const b of $('scenes').children) b.classList.toggle('on', b.dataset.key === S.scene);
+  for (const b of $('groups').children) b.classList.toggle('on', +b.dataset.key === S.groups);
+  for (const b of $('sizes').children) b.classList.toggle('on', b.dataset.key === S.size);
+  for (const b of $('looks').children) b.classList.toggle('on', b.dataset.key === S.look || (b.dataset.key === 'borders' && S.borders) || (b.dataset.key === 'talk' && S.talk));
+  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.key === S.tool); b.classList.toggle('gone', b.dataset.key === 'paint2' && S.groups < 3); }
+  $('share').min = minShare();
+  for (const id of ['tol', 'max', 'den', 'share', 'speed']) $(id).value = S[id];
+  $('tolV').textContent = S.tol + '%'; $('maxV').textContent = S.max + '%'; $('denV').textContent = S.den + '%'; $('shareV').textContent = S.share + '%'; $('speedV').textContent = S.speed;
+  $('sceneNote').textContent = SCENES[S.scene].note;
+  $('btn-fill').classList.toggle('gone', S.scene !== 'mine');
+  $('lookNote').textContent = S.look === 'heat' ? 'Blue: few neighbours like me. Orange: almost all like me.' : S.look === 'houses' ? 'A red box marks an unhappy home.' : S.look === 'people' ? 'A sad face in a red ring wants to move.' : 'A black dot is an unhappy person.';
+  setText('stat', SCENES[S.scene].label);
+  $('hint').textContent = (S.tool === 'look' ? 'TAP A HOME TO ASK THE PERSON' : S.tool === 'pan' ? 'DRAG TO MOVE' : 'DRAG TO PAINT') + ' · SCROLL OR PINCH TO ZOOM · RIGHT-DRAG TO MOVE';
+}
+function chips(id, list, fn) { for (const [key, label] of list) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.key = key; b.textContent = label; b.addEventListener('click', () => fn(key)); $(id).appendChild(b); } }
+
+// ------------------------------------------------------------------
+// Scenes, buttons, the guided story
+// ------------------------------------------------------------------
+function loadScene(key) {
+  const sc = SCENES[key];
+  S.scene = key; S.tol = sc.tol; S.max = sc.max || 100; S.groups = sc.groups || 2; S.share = sc.share || (S.groups === 3 ? 34 : 50);
+  S.tool = key === 'mine' ? 'paint0' : 'look';
+}
+function setScene(key, keepStory) {
+  if (!keepStory) closeStory();
+  loadScene(key); S.playing = key !== 'mine';
+  syncUI(); layout(); newCity(); updateStats();
+}
+function changeRule() { ruleSince = steps; evaluate(); sample(); updateStats(); }
+function tryOnCity(kind) {
+  closeStory();
+  if (kind === 'kind') { S.tol = 15; S.max = 100; showToast('EVERYONE NOW ASKS FOR ONLY 15%. WATCH THE BLOCKS.'); }
+  else { S.tol = 25; S.max = 80; showToast('PEOPLE NOW WANT SOME DIFFERENT NEIGHBOURS TOO.'); }
+  S.playing = true; syncUI(); changeRule();
+}
+
+const STORY = [
+  { text: 'This city is well mixed. Each square is a home. Cyan and amber people live side by side.', go() { loadScene('mild'); S.seed = 7; S.playing = false; syncUI(); layout(); newCity(); } },
+  { text: 'Nobody here is very fussy. Each person only wants at least 35% of neighbours to be like them. Look at the white box: that person has too few, so they are unhappy.', go() { pickSomeone(); zoomSel(); } },
+  { text: 'Now let unhappy people move to a home where they are content. Each move also changes the neighbours of other people.', go() { fitCam(); S.speed = 2; S.playing = true; syncUI(); } },
+  { text: 'Watch the white lines. They are the borders between the two colours, and they are getting shorter as big blocks form.', go() { S.speed = 4; S.playing = true; syncUI(); } },
+  { text: 'People asked for 35%. Look at LIKE ME now: far more than that. Nobody wanted a divided city, yet here it is.', go() { let n = 0; while (!settled() && n++ < 400) step(); flights = []; } },
+  { text: 'Can kindness undo it? Now everyone asks for only 15%. Everybody is happy, so nobody moves, and the blocks stay.', go() { S.tol = 15; syncUI(); changeRule(); } },
+  { text: 'It takes a wish for mixing: people now also want some neighbours who are different. Watch the blocks break up.', go() { S.tol = 25; S.max = 80; S.speed = 4; S.playing = true; syncUI(); changeRule(); } }
+];
+let storyAt = -1;
+function zoomSel() { if (sel < 0) return; cam.auto = false; cam.k = Math.max(fitK() * 3, 34); cam.x = sel % C + 0.5; cam.y = ((sel / C) | 0) + 0.5; }
+function showStory(i) {
+  storyAt = i; const s = STORY[i];
+  if (W <= 900 && $('ctl').classList.contains('show')) setCtl(false);      // phones: give the story the screen
+  s.go(); updateStats();
+  $('story').classList.remove('gone');
+  $('story').innerHTML = '<small>THE STORY · ' + (i + 1) + ' OF ' + STORY.length + '</small>' + s.text + '<div class="two"><button class="btn" id="st-x">CLOSE</button><button class="btn" id="st-next">' + (i === STORY.length - 1 ? 'DONE' : 'NEXT ▸') + '</button></div>';
+  $('st-x').onclick = closeStory;
+  $('st-next').onclick = () => i === STORY.length - 1 ? closeStory() : showStory(i + 1);
+  layout();
+}
+function closeStory() { if (storyAt < 0) return; storyAt = -1; $('story').classList.add('gone'); S.speed = 3; syncUI(); if (grid) fitCam(); }
+
+// if nobody can move, say why instead of looking broken
+function whyStill() {
+  if (!people) return 'NOBODY LIVES HERE YET. PAINT PEOPLE IN, OR PRESS FILL AT RANDOM.';
+  if (settled()) return 'EVERYONE IS HAPPY, SO NOBODY MOVES. MIX THE COLOURS OR RAISE "AT LEAST LIKE ME".';
+  return '';
+}
+function togglePlay() { const why = whyStill(); if (why) showToast(why); else S.playing = !S.playing; updateStats(); }
+function fillRandom() {                        // fill empty homes around what has been painted
+  closeStory();
+  const homes = []; for (let i = 0; i < C * R; i++) if (!grid[i]) homes.push(i);
+  let need = Math.min(homes.length, Math.round(C * R * S.den / 100) - (C * R - homes.length));
+  if (need <= 0) { showToast('THE CITY IS ALREADY FULL ENOUGH'); return; }
+  while (need-- > 0) {
+    const at = (Math.random() * homes.length) | 0, i = homes[at]; homes[at] = homes[homes.length - 1]; homes.pop();
+    grid[i] = Math.random() * 100 < S.share ? 1 : 2 + (S.groups === 3 && Math.random() < 0.5 ? 1 : 0);
+  }
+  S.playing = false; S.tool = 'look'; flights = []; ruleSince = steps; evaluate(); sample(); pickSomeone(); syncUI(); updateStats();
+  showToast('FILLED. NOW PRESS PLAY.');
+}
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('ctl2').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); layout(); if (cam.auto) fitCam(); }
+function toggleHud() { hudHidden = document.body.classList.toggle('hud-hidden'); fitArea(); if (cam.auto) fitCam(); if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); }
+const SHARED = ['tol', 'max', 'den', 'share', 'speed', 'seed'];
+function share() {
+  const q = new URLSearchParams({ s: S.scene, g: S.groups, size: S.size, look: S.look });
+  for (const k of SHARED) q.set(k, S[k]);
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1)), s = q.get('s');
+  if (!SCENES[s]) return false;
+  loadScene(s);
+  if (q.get('g') === '3' || q.get('g') === '2') S.groups = +q.get('g');
+  if (SIZES.some(x => x[0] === q.get('size'))) S.size = q.get('size');
+  if (LOOKS.some(x => x[0] === q.get('look'))) S.look = q.get('look');
+  $('share').min = minShare();
+  for (const k of SHARED) { const v = parseFloat(q.get(k)); if (Number.isFinite(v)) S[k] = k === 'seed' ? v | 0 : clamp(v, +$(k).min, +$(k).max); }
+  S.playing = s !== 'mine'; syncUI(); layout(); newCity(); updateStats(); return true;
+}
+function saveImage() {
+  draw();
+  cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'schellings-city.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('IMAGE SAVED'); });
+}
+
+const TOUR = [
+  ['SMALL WISHES, BIG SPLIT', 'Each square is a home. People look at the 8 homes around them. If too few neighbours are like them, they move.'],
+  ['ASK A PERSON', 'Tap any home. The close-up shows their neighbours, the sum they do, and whether they are happy.'],
+  ['THE STORY', 'TELL ME THE STORY walks through the whole idea in a few short steps.'],
+  ['EXPERIMENT', 'Change the rule, add a third group, paint your own city, or see if a divided city can mix again.'],
+  ['KEEP IT', 'SAVE IMAGE keeps a picture, SHARE copies a link, and HIDE HUD gives a clean screen.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i; $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour; $('tour-prev').onclick = () => openTour(i - 1); $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1); $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+// ------------------------------------------------------------------
+// Mouse, finger and keys
+// ------------------------------------------------------------------
+const ptrs = new Map();
+let pinch = 0, drag = null;
+function paint(px, py) {
+  const i = cellAt(px, py); if (i < 0) return;
+  const v = S.tool === 'erase' ? 0 : +S.tool.slice(5) + 1;
+  const brush = cam.k < 9 ? 2 : 0, x = i % C, y = (i / C) | 0;
+  for (let dy = -brush; dy <= brush; dy++) for (let dx = -brush; dx <= brush; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx >= 0 && yy >= 0 && xx < C && yy < R) grid[yy * C + xx] = v;
+  }
+  flights = []; ruleSince = steps; evaluate();
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, pan: e.button > 0 || S.tool === 'pan', moved: 0 };
+  if (!drag.pan && S.tool !== 'look') paint(e.clientX, e.clientY);
+});
+cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch); pinch = d; return; }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  if (drag.pan || (S.tool === 'look' && drag.moved > 8)) { cam.auto = false; cam.x -= dx / cam.k; cam.y -= dy / cam.k; }
+  else if (S.tool !== 'look') {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(2, cam.k * 0.5)));
+    for (let j = 1; j <= n; j++) paint(e.clientX - dx + dx * j / n, e.clientY - dy + dy * j / n);
+  }
+});
+function endPointer(e) {
+  ptrs.delete(e.pointerId);
+  if (drag && !drag.pan && S.tool === 'look' && drag.moved <= 8 && e.type === 'pointerup') {
+    const i = cellAt(e.clientX, e.clientY);
+    if (i >= 0 && grid[i]) { sel = i; selMoves = 0; asked = true; updateStats(); layout(); }
+  }
+  if (drag && S.tool !== 'look' && S.tool !== 'pan') { sample(); updateStats(); }
+  drag = null;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaY * (e.deltaMode === 1 ? 30 : 1); zoomAt(e.clientX, e.clientY, Math.exp(-clamp(dy, -240, 240) * 0.0018)); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+function buildUI() {
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  chips('scenes', Object.keys(SCENES).map(k => [k, SCENES[k].label]), k => setScene(k));
+  chips('groups', [['2', '2 COLOURS'], ['3', '3 COLOURS']], k => { closeStory(); S.groups = +k; S.share = S.groups === 3 ? 34 : 50; if (S.tool === 'paint2' && S.groups < 3) S.tool = 'look'; syncUI(); newCity(); updateStats(); });
+  chips('sizes', SIZES.map(s => [s[0], s[1]]), k => { closeStory(); S.size = k; syncUI(); newCity(); updateStats(); });
+  chips('looks', [...LOOKS, ['borders', 'BORDERS'], ['talk', 'SPEECH']], k => { if (k === 'borders') S.borders = !S.borders; else if (k === 'talk') { S.talk = !S.talk; bubbles = []; } else S.look = k; syncUI(); });
+  chips('tools', TOOLS, k => { S.tool = k; syncUI(); });
+  for (const id of ['tol', 'max']) $(id).addEventListener('input', e => {
+    S[id] = +e.target.value;
+    if (S.max < S.tol + 10) { if (id === 'tol') S.max = Math.min(100, S.tol + 10); else S.tol = Math.max(0, S.max - 10); }
+    syncUI(); changeRule();
+  });
+  for (const id of ['den', 'share']) {
+    $(id).addEventListener('input', e => { S[id] = +e.target.value; syncUI(); });
+    $(id).addEventListener('change', () => { closeStory(); newCity(); updateStats(); });
+  }
+  $('speed').addEventListener('input', e => { S.speed = +e.target.value; syncUI(); });
+  click('btn-play', togglePlay);
+  click('btn-restart', () => { closeStory(); S.playing = true; newCity(); updateStats(); });
+  click('btn-new', () => { closeStory(); S.seed = (Math.random() * 1e6) | 0; S.playing = S.scene !== 'mine'; newCity(); updateStats(); });
+  click('btn-step', () => { const why = whyStill(); if (why) showToast(why); else { S.playing = false; step(); } updateStats(); });
+  click('btn-fill', fillRandom);
+  click('btn-reset', () => { S.seed = 7; S.speed = 3; S.den = 90; S.size = 'small'; S.look = 'people'; S.talk = true; S.borders = true; setScene('mild'); });
+  click('btn-story', () => showStory(0));
+  click('btn-kind', () => tryOnCity('kind')); click('btn-mix', () => tryOnCity('mix'));
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  const centre = () => [area.x + area.w / 2, area.y + area.h / 2];
+  click('btn-zin', () => zoomAt(...centre(), 1.5)); click('btn-zout', () => zoomAt(...centre(), 1 / 1.5));
+  click('btn-home', fitCam);
+  click('btn-save', saveImage); click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {
+      if (e.key === 'Escape') closeTour(); else if (e.key === 'ArrowRight') $('tour-next').click(); else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    const k = e.key.toLowerCase(), names = Object.keys(SCENES);
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') { if ($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if (storyAt >= 0) closeStory(); else if (hudHidden) toggleHud(); else if ($('ctl').classList.contains('show')) setCtl(false); }
+    else if (k >= '1' && k <= '8') setScene(names[+k - 1]);
+    else if (k === 'n') $('btn-new').click(); else if (k === 's') $('btn-step').click(); else if (k === 'x') $('btn-reset').click();
+    else if (k === 'l') showStory(0);
+    else if (k === 'c') $('btn-ctl').click(); else if (k === 'h') toggleHud(); else if (k === 'r') fitCam();
+    else if (k === '+' || k === '=') $('btn-zin').click(); else if (k === '-' || k === '_') $('btn-zout').click();
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
+
+// ------------------------------------------------------------------
+// Layout: two panels on wide screens, one on phones
+// ------------------------------------------------------------------
+const statsBox = document.querySelector('.stats');
+const lower = (() => { const all = [...$('ctl-body').children], at = all.findIndex(e => e.id === 'split'); return all.slice(at).filter(e => !/^(about|tools)/.test(e.id)); })();
+function arrange() {
+  const wide = W > 900;
+  const to = $(wide ? 'ctl2-body' : 'ctl-body');
+  if (lower[0].parentNode !== to) to.append(...lower);
+  const row = $('newrow');                                  // NEW CITY and STEP line up with the top row
+  if (wide) { if (row.parentNode !== $('ctl2-body')) $('ctl2-body').prepend(row); }
+  else if (row.parentNode !== $('ctl-body')) $('sceneNote').after(row);
+  if (wide !== (statsBox.parentNode === document.body)) {
+    if (wide) document.body.appendChild(statsBox); else $('result').prepend(statsBox);
+    statsBox.classList.toggle('side', wide);
+  }
+  if (row.nextElementSibling !== $('tools-h')) row.after($('tools-h'), $('tools'));      // paint tools sit right under NEW CITY
+  const about = [$('about-h'), $('about')];                  // on wide screens it lives on the left, where there is room
+  if (wide) { if (about[0].parentNode !== $('ctl-body')) $('ctl-body').append(...about); }
+  else if ($('ctl-body').lastElementChild !== about[1]) $('ctl-body').append(...about);
+  const card = $('person');                                 // under the right panel; on phones inside the panel
+  if (wide) { if (card.parentNode !== document.body) document.body.appendChild(card); }
+  else if (card.parentNode !== document.body) document.body.appendChild(card);
+}
+function fitArea() {
+  if (hudHidden) { area = { x: 8, y: 8, w: W - 16, h: H - 30 }; return; }
+  const open = $('ctl').classList.contains('show'), wide = W > 900;
+  let x = 10, y = $('result').offsetTop + $('result').offsetHeight + 8;
+  let bottom = $('dock').getBoundingClientRect().top - 18;
+  const right = wide ? 312 : 10;
+  if (wide) x = 312;
+  if (open && !wide) y = $('ctl').offsetTop + $('ctl').offsetHeight + 6;
+  if (storyAt >= 0) bottom -= $('story').offsetHeight + 4;
+  else if (!wide && $('person').offsetHeight) bottom -= $('person').offsetHeight + 4;
+  area = { x, y, w: Math.max(80, W - x - right), h: Math.max(80, bottom - y) };
+}
+function layout() {
+  arrange();
+  const wide = W > 900, open = $('ctl').classList.contains('show'), card = $('person');
+  $('ctl').style.top = wide ? '' : ($('result').offsetTop + $('result').offsetHeight + 6) + 'px';
+  const bars = [...$('dock').querySelectorAll('.dock-group')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  const low = bars.length && Math.min(...bars.map(r => r.left)) > 306 ? Math.round(H - Math.max(...bars.map(r => r.bottom))) : 150;
+  for (const id of ['ctl', 'ctl2']) {
+    const st = $(id).style;
+    st.bottom = wide ? 'auto' : '';
+    st.maxHeight = wide ? (H - 52 - low - (id === 'ctl' ? statsBox.offsetHeight + 8 : card.offsetHeight + 8)) + 'px' : '';
+  }
+  statsBox.style.top = wide ? (open ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : 52) + 'px' : '';
+  if (wide) { card.style.left = (W - 300) + 'px'; card.style.width = '280px'; card.style.top = (open ? $('ctl2').offsetTop + $('ctl2').offsetHeight + 8 : 52) + 'px'; }
+  else { card.style.left = '12px'; card.style.top = 'auto'; card.style.width = (W - 24) + 'px'; }
+  const above = Math.round(H - $('dock').getBoundingClientRect().top + 16) + 'px';
+  $('story').style.bottom = above; card.style.bottom = wide ? 'auto' : above;
+  const was = [area.x, area.y, area.w, area.h].join();
+  fitArea();
+  if (cam.auto && grid && was !== [area.x, area.y, area.w, area.h].join()) fitCam();
+}
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layout();
+}
+let prev = performance.now(), statsAt = 0, fitAt = 0, acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - prev) / 1000, 0, 0.1); prev = now;
+  if (now - fitAt > 400) { layout(); fitAt = now; }
+  if (S.playing && !document.hidden) {
+    clock += dt;
+    if (!settled()) { acc = Math.min(acc + dt * S.speed, 3); while (acc >= 1) { acc--; step(); } }
+  } else clock += dt;
+  draw();
+  if (now - statsAt > 150) { updateStats(); statsAt = now; }
+}
+
+const newrow = document.createElement('div'); newrow.id = 'newrow';
+newrow.innerHTML = '<button class="btn" id="btn-new" title="A different random city (N)">NEW CITY</button><button class="btn" id="btn-step" title="One step (S)">STEP</button>';
+$('sceneNote').after(newrow);
+const fill = document.createElement('button'); fill.id = 'btn-fill'; fill.className = 'btn gone'; fill.textContent = 'FILL EMPTY HOMES AT RANDOM';
+$('sceneNote').after(fill);
+$('ctl').classList.add('show'); $('ctl2').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default
+buildUI();
+W = innerWidth; H = innerHeight;
+grid = new Uint8Array(C * R); unhappy = new Uint8Array(C * R); like = new Float32Array(C * R);
+resize(); syncUI(); personCard(); updateStats(); layout();
+if (!readHash()) setScene('mild');
+layout(); fitCam();
+window.addEventListener('resize', resize);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
+})();
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>

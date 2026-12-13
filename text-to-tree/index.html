@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<!--
+Plant Growth Simulator (L-Systems) - RameshVerse (rameshverse.com)
+(c) 2026 Ramesh. All rights reserved. Copying, republishing or redistributing this code, in whole or in part, without written permission is not allowed.
+-->
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/png" href="/favicon.png">
+<meta name="description" content="Grow oak, cherry, pine, fern and more from a short line of text. Change the season, plant a garden, and watch the turtle draw.">
+
+<title>Plant Growth Simulator | rameshverse</title>
+
+<meta name="copyright" content="(c) 2026 Ramesh, RameshVerse. All rights reserved.">
+<link rel="canonical" href="https://rameshverse.com/plant-growth">
+<meta property="og:title" content="Grow a tree from one line of text">
+<meta property="og:description" content="Plant a garden from text rules and watch it sway through the seasons.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rameshverse.com/plant-growth">
+<meta property="og:image" content="https://rameshverse.com/images/card-images/plant-growth.webp">
+
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+
+  :root{
+    --red:#ff2b2b;
+    --red-dim:#ff2b2b55;
+    --bg:#050608;
+    --text:#d8dde3;
+    --dim:#7a8494;
+    --cyan:#4fd8ff;
+    --amber:#ffb000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;overflow:hidden;height:100%;width:100%;}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  button,input,select,textarea{font-family:inherit;}
+  #cv{position:fixed;inset:0;display:block;touch-action:none;cursor:crosshair;}
+  #cv.pan{cursor:grab;}
+  #cv.dragging{cursor:grabbing;}
+
+  /* scanlines, vignette, corner brackets */
+  #scanlines{position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(255,255,255,0.02) 0px,rgba(255,255,255,0.02) 1px,transparent 1px,transparent 3px);}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:49;box-shadow:inset 0 0 70px rgba(0,0,0,0.6);}
+  .corner{position:fixed;width:26px;height:26px;border:2px solid var(--red);z-index:60;pointer-events:none;opacity:.85;}
+  .corner.tl{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .corner.tr{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .corner.bl{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .corner.br{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  /* loading */
+  #loading{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .7s;}
+  #loading.done{opacity:0;pointer-events:none;}
+  #loading .txt{font-size:11px;letter-spacing:3px;color:var(--dim);}
+  #loading .bar{width:220px;height:2px;background:#ffffff14;overflow:hidden;position:relative;}
+  #loading .bar .fill{position:absolute;top:0;bottom:0;width:40%;background:var(--red);animation:load 1.2s linear infinite;}
+  @keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+  /* top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;justify-content:space-between;align-items:center;padding:12px 40px;pointer-events:none;}
+  #logo{pointer-events:auto;text-decoration:none;font-size:10px;letter-spacing:2px;color:var(--dim);padding:8px 0;transition:.15s;}
+  #logo:hover{color:var(--text);}
+  #stat{font-size:11px;color:var(--dim);letter-spacing:2px;}
+  #stat b{color:#fff;font-weight:400;}
+
+  .btn{background:rgba(5,6,8,.55);border:1px solid var(--dim);color:var(--text);font-size:11px;letter-spacing:1px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--red);color:var(--red);box-shadow:0 0 8px var(--red-dim);}
+  .btn.active{border-color:var(--red);color:var(--red);background:rgba(255,43,43,0.08);}
+  .btn:disabled{opacity:.35;pointer-events:none;}
+  #btn-tour{border-color:var(--cyan);color:var(--cyan);}
+
+  /* left drawer: controls */
+  #ctl{position:fixed;left:20px;top:52px;bottom:150px;width:300px;z-index:58;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(20,6,8,.86),rgba(7,8,11,.88) 38%);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(-340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;}
+  .chip{background:transparent;border:1px solid #ffffff2a;color:var(--dim);font-size:9px;letter-spacing:1px;padding:5px 8px;cursor:pointer;}
+  .chip:hover{color:var(--text);border-color:var(--dim);}
+  .chip.on{color:var(--red);border-color:var(--red);background:rgba(255,43,43,.08);}
+  .rangewrap{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:9px;letter-spacing:1.5px;color:var(--dim);}
+  .rangewrap span{white-space:nowrap;min-width:52px;}
+  .rangewrap b{color:var(--text);font-weight:400;min-width:40px;text-align:right;}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:3px;background:linear-gradient(90deg,var(--red-dim),var(--red));outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--red);cursor:pointer;box-shadow:0 0 8px var(--red);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
+  select,#ruleText,#rle{background:rgba(0,0,0,.4);border:1px solid var(--dim);color:var(--text);font-size:10.5px;padding:5px 7px;outline:none;color-scheme:dark;min-width:0;}
+  #ruleText,#rle{-webkit-user-select:text;user-select:text;color:var(--amber);}
+  select:focus,#ruleText:focus,#rle:focus{border-color:var(--red);}
+  #rulePreset{width:100%;}
+  #ruleText{width:110px;}
+  #ruleText.bad,#rle.bad{border-color:#ff3d9a;}
+  #rle{width:100%;height:56px;resize:vertical;}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:10px;color:var(--dim);letter-spacing:.8px;}
+  .note{font-size:9.5px;line-height:1.6;color:var(--dim);margin-top:7px;letter-spacing:.4px;}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .stat{border:1px solid #ffffff14;background:rgba(0,0,0,.35);padding:5px 8px;min-width:0;}
+  .stat b{display:block;font-size:15px;color:#fff;font-weight:400;}
+  .stat span{font-size:8.5px;color:var(--dim);letter-spacing:1.5px;}
+
+  /* bottom: hint, dock */
+  #dock{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);}
+  #credit{flex:0 0 100%;order:-2;text-align:center;font-size:10px;letter-spacing:6px;color:#ffffff30;pointer-events:none;}
+  #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;text-shadow:0 0 6px #000,0 0 3px #000;}
+  .dock-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(8,9,12,.9);border:1px solid #ffffff14;padding:6px 8px;}
+  #btn-play{min-width:76px;}
+
+  /* toast, tour, credits */
+  #toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:95;background:rgba(8,9,12,.92);border:1px solid var(--red-dim);font-size:11px;letter-spacing:1.5px;padding:9px 14px;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100vw - 24px);width:max-content;text-align:center;}
+  #toast.on{opacity:1;}
+  #tour,#credits{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);}
+  #tour.show,#credits.show{display:flex;}
+  .card{width:min(92vw,520px);max-height:84vh;overflow-y:auto;background:rgba(8,9,12,.97);border:1px solid var(--red-dim);box-shadow:0 0 30px rgba(255,43,43,.18);padding:18px 20px 16px;font-size:11.5px;line-height:1.75;color:#c8ced6;}
+  .card h3{font-size:12px;letter-spacing:4px;color:var(--red);margin-bottom:10px;}
+  .card .step{font-size:9px;letter-spacing:3px;color:var(--dim);margin-bottom:6px;}
+  .card .btns{display:flex;justify-content:space-between;gap:8px;margin-top:14px;}
+  .card p{margin-top:8px;} .card b{color:#fff;}
+  #tour-card p{min-height:7em;}
+  #tour-card .btn:disabled{opacity:.3;}
+
+  #btn-showhud{position:fixed;right:14px;bottom:14px;z-index:70;display:none;opacity:.25;}
+  body.hud-hidden #btn-showhud{display:block;}
+  body.hud-hidden #topbar,body.hud-hidden #dock,body.hud-hidden #ctl,body.hud-hidden .corner{opacity:0 !important;pointer-events:none !important;}
+
+  @media (max-width:900px){
+    #topbar{padding:8px;}
+    #logo{font-size:18px;padding:2px 12px;}
+    #logo .lt{display:none;}
+    #stat{font-size:10px;padding-right:6px;}
+    #ctl{left:10px;right:10px;width:auto;top:46px;bottom:auto;max-height:52vh;}
+    #credit,#hint{display:none;}
+    #dock{bottom:10px;gap:6px;}
+    #dock .btn{padding:6px 7px;font-size:9px;letter-spacing:0;} .dock-group{padding:4px;gap:4px;}
+    #btn-play{min-width:58px;}
+    .corner{display:none;}
+    @supports (height:100dvh){ #ctl{max-height:52dvh;} }
+  }
+  @media (max-width:600px){ #tour-card p{min-height:11em;} }
+  /* colony pieces */
+  #ctl{background:rgba(14,4,7,.95);}
+  #run{display:flex;gap:6px;} #run .btn{flex:1 1 auto;padding-left:4px;padding-right:4px;white-space:nowrap;}
+  #cv{cursor:crosshair;}
+  .rangewrap>span{flex:0 0 84px;white-space:nowrap;} #cv.dragging{cursor:grabbing;}
+  .chart{width:100%;display:block;border:1px solid #ffffff14;background:rgba(0,0,0,.35);margin-top:8px;}
+  .keys{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .keys i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px;}
+  #result{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(700px,calc(100vw - 670px));z-index:56;text-align:center;pointer-events:none;}
+  #result .stats{grid-template-columns:repeat(6,1fr);gap:5px;}
+  #result .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:5px 4px;}
+  #result .stat b{font-size:15px;white-space:nowrap;}
+  #result .stat span{display:block;line-height:1.35;}
+  #status{display:inline-block;margin-top:7px;padding:5px 22px 6px;color:var(--dim);background:rgba(3,4,8,.9);border:2px solid #7a849488;}
+  #status b{display:block;font-size:22px;letter-spacing:6px;line-height:1.3;}
+  #status em{display:block;font-style:normal;font-size:13px;letter-spacing:1px;color:#fff;margin-top:2px;}
+  #status i{display:block;font-style:normal;font-size:10px;color:#c8d1df;margin-bottom:3px;}
+  #status span{display:block;font-size:9.5px;letter-spacing:.6px;color:#c8d1df;}
+  #status.learning{color:#ff2b2b;border-color:#ff2b2b;background:rgba(60,4,4,.92);box-shadow:0 0 22px rgba(255,43,43,.45);}
+  #status.settled{color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.92);box-shadow:0 0 22px rgba(61,255,138,.45);}
+  body.hud-hidden #result{opacity:0;}
+  @media (max-width:1400px){ #result{width:min(700px,calc(100vw - 670px));} #result .stat b{font-size:13px;} }
+  @media (max-width:1180px){ #result .stats{grid-template-columns:repeat(3,1fr);} }
+  @media (max-width:900px){
+    #result{top:40px;width:calc(100vw - 20px);}
+    #result .stats{grid-template-columns:repeat(3,1fr);gap:4px;}
+    #result .stat{padding:3px;}
+    #result .stat span{font-size:7.5px;letter-spacing:.5px;}
+    #status{margin-top:4px;padding:1px 14px 2px;}
+    #status b{font-size:15px;letter-spacing:4px;}
+    #status span,#status i{display:none;}
+    #status em{font-size:9.5px;letter-spacing:.3px;margin:0;}
+    #ctl{max-height:40vh;}
+    @supports (height:100dvh){ #ctl{max-height:40dvh;} }
+  }
+  #samples{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+  .sample{font:inherit;font-size:9px;letter-spacing:1px;color:var(--dim);background:rgba(0,0,0,.4);border:1px solid #ffffff22;padding:4px;cursor:pointer;}
+  .sample canvas{display:block;width:100%;height:46px;margin-bottom:3px;}
+  .sample:hover{color:#fff;border-color:var(--red-dim);}
+  .sample.on{color:var(--red);border-color:var(--red);box-shadow:0 0 10px rgba(255,43,43,.35);}
+  #views{display:flex;justify-content:center;gap:5px;margin-top:6px;}
+  #views[hidden]{display:none;}
+  #views .btn{pointer-events:auto;background:rgba(3,4,8,.92);white-space:nowrap;}
+  #views .btn.active{color:var(--red);border-color:var(--red);}
+  body.hud-hidden #views .btn{pointer-events:none;}
+  @media (max-width:900px){ #views{margin-top:3px;} #views .btn{padding:3px 8px;} }
+  @media (max-width:900px){ body.comparing #ctl{visibility:hidden;} }
+  .rangewrap.off{opacity:.3;filter:grayscale(1);cursor:not-allowed;}
+  .rangewrap.off input{pointer-events:none;}
+  #toast{top:auto;bottom:118px;}   /* keeps messages off the LEARNING sign */
+  #btn-go{pointer-events:auto;margin-top:7px;padding:9px 34px;font-size:15px;letter-spacing:4px;color:#3dff8a;border-color:#3dff8a;background:rgba(3,44,20,.95);box-shadow:0 0 18px rgba(61,255,138,.4);}
+  #btn-go[hidden]{display:none;}
+  body.hud-hidden #btn-go{pointer-events:none;}
+  @media (max-width:900px){ #btn-go{margin-top:3px;padding:4px 22px;font-size:12px;} }
+  #btn-fresh{order:1;color:#3dff8a;border:1px dashed #3dff8a;background:rgba(3,44,20,.6);}
+  #btn-fresh:hover{background:rgba(6,80,36,.8);color:#fff;}
+  #btn-fresh.on{border-style:solid;background:#3dff8a;color:#03140a;box-shadow:0 0 14px rgba(61,255,138,.45);}
+  /* stats and scene pieces */
+  #result .stats{grid-template-columns:repeat(5,1fr);}
+  #status{padding:3px 20px 4px;margin-top:6px;}
+  #status b{font-size:19px;letter-spacing:5px;}
+  #status span{max-width:min(560px,82vw);}
+  .gone{display:none !important;}
+  #scenes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;}
+  #scenes .chip{font-size:9px;letter-spacing:0;padding:8px 2px;}
+  #sceneNote{border:1px solid #ffb00066;color:#ffd27a;background:#ffb0000d;padding:7px 8px;margin-top:7px;}
+  #btn-lesson{width:100%;margin-top:8px;padding:9px 4px;font-size:10px;color:#3dff8a;border-color:#3dff8a;}
+  #btn-lesson.on{background:#3dff8a;color:#03140a;}
+  #steps{margin:8px 0 0;padding-left:22px;font-size:9.5px;line-height:1.45;color:#8a8f98;}
+  #steps li{margin-bottom:5px;opacity:.55;} #steps li b{display:block;letter-spacing:1px;}
+  #steps li.on{opacity:1;color:#fff;border-left:2px solid var(--red);padding-left:6px;}
+  @media (max-width:900px){
+    #ctl{max-height:36vh !important;}      /* phones: panel is open from the start, so keep it short */
+    #status b{font-size:14px;letter-spacing:3px;} #result .stat b{font-size:11px;} #result .stat span{font-size:6.5px;letter-spacing:0;}
+  }
+  /* sandpile pieces */
+  #chart{height:74px;}
+  #heaps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;} #heaps .chip{padding:8px 2px;}
+  .swatches{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:9px;letter-spacing:1px;color:var(--dim);}
+  .swatches i{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:5px;border:1px solid #ffffff44;}
+  /* brain and wire pieces */
+  #run .btn{padding-left:2px;padding-right:2px;font-size:10px;letter-spacing:0;}
+  #worlds{display:grid;grid-template-columns:1fr 1fr;gap:5px;} #worlds .chip{padding:9px 2px;font-size:10px;}
+  #send{display:flex;gap:5px;} #send .btn{flex:1;padding:8px 2px;color:#3dff8a;border-color:#3dff8a;}
+  table.truth{width:100%;border-collapse:collapse;margin-top:8px;font-size:9.5px;letter-spacing:1px;color:var(--dim);text-align:center;}
+  .truth th,.truth td{border:1px solid #ffffff1c;padding:3px;font-weight:400;} .truth tr.now td{color:#fff;background:#ff2b2b22;}
+  .truth .yes{color:#3dff8a;} .truth .no{color:#ff6b6b;}
+  /* plant pieces */
+  #scenes{grid-template-columns:1fr 1fr;} #scenes .chip{padding:8px 2px;}
+  #seasons,#skies{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;} #skies{grid-template-columns:repeat(3,1fr);} #seasons .chip,#skies .chip{padding:6px 1px;letter-spacing:0;}
+  #grow{display:flex;gap:5px;margin-top:8px;} #grow .btn{flex:1;padding:8px 2px;color:#3dff8a;border-color:#3dff8a;}
+  #rules,#axiom{width:100%;background:rgba(0,0,0,.45);border:1px solid var(--dim);color:var(--amber);font-size:11px;padding:6px 7px;outline:none;-webkit-user-select:text;user-select:text;}
+  #rules{height:62px;resize:vertical;margin-top:5px;} #rules:focus,#axiom:focus{border-color:var(--red);}
+  #ruleShow{color:#ffd27a;white-space:pre-wrap;word-break:break-all;}
+  #tape{position:fixed;z-index:54;transform:translateX(-50%);pointer-events:none;background:rgba(3,4,8,.9);border:1px solid #ffffff2a;padding:8px 14px;font-size:17px;letter-spacing:3px;white-space:pre;max-width:96vw;overflow:hidden;text-align:center;}
+  #tape b{background:#ffb000;color:#000;padding:0 3px;} #tape i{font-style:normal;color:#6c7480;}
+  #tape small{display:block;font-size:10px;letter-spacing:2px;color:var(--dim);margin-bottom:3px;}
+  #tape.gone,body.hud-hidden #tape{display:none;}
+  @media (max-width:900px){ #tape{font-size:13px;letter-spacing:1px;padding:5px 8px;} }
+  /* live maths strip */
+  #math{position:fixed;z-index:53;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none;}
+  #math>div{background:rgba(3,4,8,.82);border:1px solid #ffffff24;padding:5px 7px;min-width:0;}
+  #math small{display:block;font-size:9px;letter-spacing:1px;color:#ffb000;margin-bottom:2px;}
+  #math p{margin:0;font-size:10.8px;line-height:1.5;color:#cfd6e0;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  #math b{color:#3dff8a;font-weight:normal;} #math sup{font-size:8px;line-height:0;}
+  #math.gone,body.hud-hidden #math{display:none;}
+  @media (max-width:900px){ #math{gap:3px;} #math>div{padding:2px 5px;} #math p{font-size:8.5px;line-height:1.35;} #math small{font-size:7px;letter-spacing:1px;margin:0;} }
+  @media (max-width:900px){ body.maths-on #ctl{max-height:27vh !important;} }
+  /* second panel on the right (wide screens) */
+  #ctl2{position:fixed;right:20px;top:52px;bottom:150px;width:280px;z-index:58;display:flex;flex-direction:column;background:rgba(14,4,7,.95);border:1px solid var(--red-dim);box-shadow:0 0 24px rgba(255,43,43,.10);transform:translateX(340px);opacity:0;pointer-events:none;transition:transform .25s ease,opacity .25s ease;}
+  #ctl2.show{transform:none;opacity:1;pointer-events:auto;}
+  #ctl2-body{overflow-y:auto;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;flex:1;}
+  #ctl2 h4{font-size:9px;letter-spacing:3px;color:var(--red);font-weight:400;margin:14px 0 7px;opacity:.9;}
+  body.hud-hidden #ctl2{opacity:0 !important;pointer-events:none !important;}
+  @media (min-width:901px){ #ctl{width:280px;} }
+  @media (max-width:900px){ #ctl2{display:none;} }
+  /* tight panels: less air, buttons fill the width */
+  @media (min-width:901px){
+    #ctl h4,#ctl2 h4{margin:9px 0 4px;}
+    #ctl-body,#ctl2-body{padding:2px 9px 8px;}
+    #ctl .note,#ctl2 .note{margin-top:3px;line-height:1.35;}
+    #scenes{grid-template-columns:repeat(3,1fr) !important;gap:3px !important;} #scenes .chip{padding:6px 0 !important;letter-spacing:0;}
+    #tools{display:flex;flex-wrap:wrap;gap:3px;} #tools .chip{flex:1 1 30%;}
+    #grow{margin-top:4px;} #grow2 .chip{flex:1;}
+    #rules{height:54px;margin-top:3px;}
+    #btn-lesson,#btn-maths,#btn-turtle{margin-top:4px;width:100%;}
+    #ctl2 .rangewrap{margin:3px 0;}
+  }
+  /* maths stacked in the right-hand column */
+  @media (min-width:901px){
+    #math{flex-direction:column;flex-wrap:nowrap;gap:4px;}
+    #math>div{padding:4px 8px;}
+    #math p{font-size:10.5px;line-height:1.4;white-space:normal;}
+  }
+  /* readouts under the left panel */
+  .stats.side{position:fixed;left:20px;width:280px;z-index:56;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;pointer-events:none;}
+  .stats.side .stat{background:rgba(14,4,7,.92);border-color:var(--red-dim);padding:4px 2px;}
+  .stats.side .stat b{font-size:14px;white-space:nowrap;} .stats.side .stat span{display:block;line-height:1.35;font-size:8px;letter-spacing:1px;}
+  body.hud-hidden .stats.side{opacity:0;}
+  #ctl2 #grow{margin:0;} #ctl2 #grow .btn{height:29px;padding-top:0;padding-bottom:0;}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="txt">PLANTING THE SEED</div><div class="bar"><div class="fill"></div></div></div>
+<canvas id="cv"></canvas>
+<div id="scanlines"></div><div id="vignette"></div>
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<div id="topbar">
+  <a id="logo" href="/" title="Back to RameshVerse">‹<span class="lt"> RAMESHVERSE</span></a>
+  <div id="stat">—</div>
+</div>
+
+<div id="result">
+  <div class="stats">
+    <div class="stat"><b id="s1">0</b><span>ROUNDS</span></div>
+    <div class="stat"><b id="s2">0</b><span>LETTERS</span></div>
+    <div class="stat"><b id="s3">0</b><span>BRANCH PIECES</span></div>
+    <div class="stat"><b id="s4">0</b><span>TIPS</span></div>
+    <div class="stat"><b id="s5">0</b><span>PLANTS</span></div>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div id="ctl">
+  <div id="ctl-body">
+    <div id="run">
+      <button class="btn" id="btn-play" title="Play or pause (Space)">PAUSE</button>
+      <button class="btn" id="btn-restart" title="Start this scene again (T)">RESTART</button>
+      <button class="btn" id="btn-reset" title="Every setting back to the start (X)">RESET ALL</button>
+    </div>
+
+    <h4>THE TEXT RULE · CHANGE IT</h4>
+    <div class="note gone" id="ruleShow"></div>
+    <div class="line"><span>START</span><input id="axiom" type="text" spellcheck="false" aria-label="Start text"></div>
+    <textarea id="rules" spellcheck="false" aria-label="Rules, one per line"></textarea>
+    <div id="grow2" style="display:flex;gap:5px;margin-top:6px"><button class="chip" id="btn-apply">GROW IT</button><button class="chip" id="btn-surprise">SURPRISE ME</button></div>
+    <div class="note">F draws · + − turn · [ ] side branch · | pick one</div>
+
+    <h4>PICK A PLANT</h4>
+    <div id="scenes"></div>
+    <div class="note" id="sceneNote"></div>
+    <div id="grow">
+      <button class="btn" id="btn-again" title="Grow the same plant again from the seed (T)">GROW AGAIN</button>
+      <button class="btn" id="btn-new" title="Same kind of plant, a different one (N)">NEW SEED</button>
+    </div>
+    <button class="btn" id="btn-lesson" title="Watch a turtle read the text and draw (L)">▶ SHOW HOW TEXT BECOMES A PLANT</button>
+
+    <button class="chip" id="btn-turtle" style="width:100%;margin-top:4px" title="The orange marker showing which branch the maths is about">HIDE THE TURTLE</button>
+    <button class="chip" id="btn-maths" style="width:100%;margin-top:6px">HIDE THE LIVE MATHS</button>
+
+    <h4>SEASON</h4>
+    <div id="seasons"></div>
+    <h4>SKY</h4>
+    <div id="skies"></div>
+
+    <h4>YOUR MOUSE OR FINGER</h4>
+    <div class="chips" id="tools"></div>
+    <div class="note" id="toolNote"></div>
+
+    <h4>SLIDERS</h4>
+    <div class="rangewrap"><span>GROW TIME</span><input id="dur" type="range" min="2" max="40" step="1"><b id="durV"></b></div>
+    <div class="rangewrap"><span>WIND</span><input id="wind" type="range" min="0" max="100" step="5"><b id="windV"></b></div>
+    <div class="rangewrap"><span>ROUNDS</span><input id="iter" type="range" min="1" max="9" step="1"><b id="iterV"></b></div>
+    <div class="rangewrap"><span>TURN ANGLE</span><input id="angle" type="range" min="5" max="90" step="0.5"><b id="angleV"></b></div>
+    <div class="rangewrap"><span>WOBBLE</span><input id="wobble" type="range" min="0" max="100" step="5"><b id="wobbleV"></b></div>
+    <div class="rangewrap"><span>LEAF SIZE</span><input id="leaf" type="range" min="0" max="220" step="10"><b id="leafV"></b></div>
+    <div class="rangewrap"><span>THICKNESS</span><input id="thick" type="range" min="30" max="220" step="10"><b id="thickV"></b></div>
+
+    <h4>WHAT IS THIS?</h4>
+    <div class="note">An L-system grows a plant from a short line of text. The biologist Aristid Lindenmayer invented it in 1968. Every round, each letter is swapped using the rule, so the text gets long very fast. Then a small "turtle" reads it and draws.</div>
+  </div>
+</div>
+
+<div id="ctl2"><div id="ctl2-body"></div></div>
+
+<div id="dock">
+  <div id="hint"></div>
+  <div class="dock-group">
+    <button class="btn" id="btn-ctl" title="Settings (C)">☰ CONTROLS</button>
+  </div>
+  <div class="dock-group">
+    <button class="btn" id="btn-zout" title="Zoom out (-)" aria-label="Zoom out">−</button>
+    <button class="btn" id="btn-zin" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button class="btn" id="btn-home" title="Fit the picture (R)">HOME</button>
+    <button class="btn" id="btn-save" title="Save what you see as a PNG">SAVE IMAGE</button>
+    <button class="btn" id="btn-share" title="Copy a link to these settings">SHARE</button>
+    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-tour" title="Guided tour">HELP</button>
+    <button class="btn" id="btn-credits">CREDITS</button>
+  </div>
+</div>
+
+<button class="btn" id="btn-showhud">SHOW HUD</button>
+<div id="math"></div>
+<div id="tape" class="gone"></div>
+<div id="toast"></div>
+<div id="tour"><div class="card" id="tour-card"></div></div>
+<div id="credits"><div class="card">
+  <h3>ABOUT THIS MODEL</h3>
+  <p><b>L-SYSTEMS</b> Aristid Lindenmayer, 1968. Some rules here follow examples in P. Prusinkiewicz and A. Lindenmayer, "The Algorithmic Beauty of Plants", 1990.</p>
+  <p>The plants are drawings that look like their names. They are not botanically exact, and leaves, seasons and wind are artistic.</p>
+  <div class="btns"><span></span><button class="btn" id="credits-x">CLOSE</button></div>
+</div></div>
+
+<script>
+(function () {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const comma = n => Math.round(n).toLocaleString('en-US');
+const TAU = Math.PI * 2;
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, hudHidden = false;
+
+// ------------------------------------------------------------------
+// Plants. shrink: side branches are this much shorter. droop: pull towards the ground.
+// ------------------------------------------------------------------
+const SPECIES = {
+  oak: { label: 'OAK', axiom: 'FX', iter: 6, angle: 27, shrink: 0.86, droop: 0, wobble: 40,
+    rules: 'X=F[+X][-X]FX | F[+X]F[-X]+X | F[-X]F[+X]-X\nF=F', foliage: 'broad', per: 5, bark: ['#4a2f1c', '#6b4a2a'], height: 700,
+    note: 'A broad oak. Each tip splits again and again, so the crown gets wide and full.' },
+  cherry: { label: 'CHERRY', axiom: 'FX', iter: 6, angle: 33, shrink: 0.83, droop: 0.03, wobble: 45,
+    rules: 'X=F[+X]F[-X][X] | F[-X]F[+X]X | F[++X][-X]FX\nF=F', foliage: 'blossom', per: 3, bark: ['#6e4048', '#a5727a'], height: 600, sky: 'day',
+    note: 'A cherry tree. In spring it is covered in blossom and the petals drift down.' },
+  pine: { label: 'PINE', axiom: 'A', iter: 9, angle: 38, shrink: 0.8, droop: 0.035, wobble: 12,
+    rules: 'A=FF[++B][--B][+B]A | FF[++B][--B][-B]A\nB=F[+F][-F]B\nF=F', foliage: 'needle', per: 3, bark: ['#3a271b', '#5a3f28'], height: 760, evergreen: true,
+    note: 'A pine. Lower branches are older, so they are longer. That one fact gives the cone shape.' },
+  willow: { label: 'WILLOW', axiom: 'FFX', iter: 6, angle: 30, shrink: 0.88, droop: 0.012, wobble: 35,
+    rules: 'X=F[+X][-X]FX | F[+X]F[-X]X\nF=F', foliage: 'strand', per: 1, bark: ['#4b3a24', '#77653e'], height: 620,
+    note: 'A weeping willow. Long thin strands hang from the tips and swing in the wind.' },
+  fern: { label: 'FERN', axiom: '[++++A][----C][++A][--C]A', iter: 9, angle: 11, shrink: 0.9, droop: 0.012, wobble: 8,
+    rules: 'A=FF[++++++B][------B]+A\nC=FF[++++++B][------B]-C\nB=F[+++++F][-----F]B\nF=F', foliage: 'leaflet', per: 1, bark: ['#2c5a1e', '#57a83a'], height: 520, evergreen: true, soft: true,
+    note: 'A fern. Each frond is a small copy of the whole plant, over and over.' },
+  flower: { label: 'WILDFLOWER', axiom: 'X', iter: 6, angle: 24, shrink: 0.94, droop: 0, wobble: 30,
+    rules: 'X=F[+X]F[-X]+X | F[-X]F[+X]-X\nF=FF', foliage: 'flower', per: 1, bark: ['#2f6b25', '#6fb83f'], height: 460, soft: true,
+    note: 'Wildflowers. A thin stem with side shoots, and a flower on every tip.' },
+  seaweed: { label: 'SEAWEED', axiom: '[--F][F][++F]', iter: 4, angle: 14, shrink: 0.9, droop: -0.01, wobble: 35,
+    rules: 'F=F[++F]F[--F]F | F[++F]F | F[--F]F', foliage: 'kelp', per: 1, bark: ['#1d5a3a', '#3fbf72'], height: 640, evergreen: true, soft: true, water: true,
+    note: 'Seaweed under water. One rule for one letter is enough to make it.' },
+  bush: { label: 'BUSH', axiom: 'F', iter: 4, angle: 22.5, shrink: 0.92, droop: 0, wobble: 30,
+    rules: 'F=FF-[-F+F+F]+[+F-F-F]', foliage: 'broad', per: 1, bark: ['#4a3420', '#6d7a2c'], height: 420,
+    note: 'A thick bush from one short rule. Read the rule below: that is all there is.' },
+  garden: { label: 'MY GARDEN', note: 'Tap the ground to plant a seed. Every plant is different. Pick which kind to plant below.' },
+  mine: { label: 'MY OWN RULE', note: 'Edit the text rule near the bottom of this panel, or press SURPRISE ME.' }
+};
+const KINDS = ['oak', 'cherry', 'pine', 'willow', 'fern', 'flower', 'bush'];
+const SEASONS = [['spring', 'SPRING'], ['summer', 'SUMMER'], ['autumn', 'AUTUMN'], ['winter', 'WINTER']];
+const SKIES = [['day', 'DAY'], ['sunset', 'SUNSET'], ['night', 'NIGHT']];
+const LEAF_COLOURS = {
+  spring: ['#8fd14f', '#a9e063', '#6fbf46'], summer: ['#3f8f32', '#57a63a', '#2e7628'],
+  autumn: ['#e8a21c', '#d6531d', '#b52f1e'], winter: ['#8a7a5e', '#9b8a6a', '#76674d']
+};
+
+const S = { turtle: true, maths: true, scene: 'oak', season: 'summer', sky: 'sunset', tool: 'shake', kind: 'oak', dur: 14, wind: 30, iter: 6, angle: 27, wobble: 40, leaf: 100, thick: 100, seed: 7, playing: true, lesson: false };
+let custom = { axiom: 'X', rules: 'X=F[+X][-X]F[+X]X\nF=FF' };
+const scene = () => SPECIES[S.scene];
+
+// ------------------------------------------------------------------
+// From text to a plant
+// ------------------------------------------------------------------
+function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function parseRules(text) {
+  const rules = {};
+  for (const line of text.split('\n')) {
+    const m = line.trim().match(/^(.)\s*(?:=|->|→)\s*(.*)$/);
+    if (m) rules[m[1]] = m[2].split('|').map(s => s.replace(/\s+/g, '').replace(/−/g, '-'));
+  }
+  return rules;
+}
+function expand(axiom, rules, iter, rand) {
+  let s = axiom.replace(/\s+/g, '') || 'F', done = 0, stopped = false;
+  const sizes = [s.length];
+  for (let i = 0; i < iter; i++) {
+    const out = []; let len = 0;
+    for (let k = 0; k < s.length; k++) {
+      const r = rules[s[k]], piece = r ? r[r.length === 1 ? 0 : (rand() * r.length) | 0] : s[k];
+      out.push(piece); len += piece.length;
+      if (len > 250000) break;
+    }
+    if (len > 250000) { stopped = true; break; }
+    s = out.join(''); done = i + 1; sizes.push(s.length);
+  }
+  return { text: s, done, stopped, sizes };
+}
+// read the text and lay out the branch pieces; each piece remembers the piece it grows from
+function build(spec, opts) {
+  const rand = rng(opts.seed), rules = parseRules(spec.rules);
+  const { text, done, stopped, sizes } = expand(spec.axiom, rules, opts.iter, rand);
+  const MAX = 26000;
+  const par = [], ang = [], len = [], dep = [], dist = [], stack = [];
+  let x = 0, y = 0, a = -Math.PI / 2, last = -1, depth = 0, d = 0, cut = false;
+  const turn = opts.angle * Math.PI / 180, wob = opts.wobble / 100;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === 'F' || c === 'G') {
+      if (par.length >= MAX) { cut = true; break; }
+      const L = Math.pow(spec.shrink, depth) * (1 - wob * 0.45 * rand());
+      let dir = a + (rand() - 0.5) * wob * 0.16;
+      // gravity bends thin side branches towards the ground (a negative value lifts them)
+      if (spec.droop) dir += Math.sin(Math.PI / 2 - dir) * clamp(spec.droop * depth * (1 + L), -0.3, 0.45);
+      a = dir;
+      par.push(last); ang.push(dir); len.push(L); dep.push(depth);
+      d = (last < 0 ? 0 : dist[last]) + L; dist.push(d);
+      last = par.length - 1;
+    } else if (c === '+') a += turn * (1 + wob * (rand() - 0.5) * 1.1);
+    else if (c === '-') a -= turn * (1 + wob * (rand() - 0.5) * 1.1);
+    else if (c === '[') { stack.push([a, last, depth]); depth++; }
+    else if (c === ']') { const s = stack.pop(); if (s) { a = s[0]; last = s[1]; depth = s[2]; } }
+  }
+  const n = par.length;
+  const P = { n, par: Int32Array.from(par), rel: new Float32Array(n), len: Float32Array.from(len), dist: Float32Array.from(dist), dep: Uint8Array.from(dep, v => Math.min(v, 255)),
+    x0: new Float32Array(n), y0: new Float32Array(n), x1: new Float32Array(n), y1: new Float32Array(n), a: new Float32Array(n), w: new Float32Array(n), phase: new Float32Array(n),
+    text, sizes, letters: text.length, done, stopped: stopped || cut, maxD: 1, tips: 0, leaves: null, spec, seed: opts.seed, x: 0, height: 1, scale: 1, born: 0, g: 0 };
+  // thickness: a branch is as thick as all the twigs it carries
+  const load = new Float32Array(n), kids = new Uint16Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    if (!kids[i]) load[i] = 1;
+    const p = par[i];
+    if (p >= 0) { load[p] += load[i]; kids[p]++; }
+  }
+  let minX = 0, maxX = 0, minY = 0, maxY = 0;
+  for (let i = 0; i < n; i++) {
+    const p = par[i];
+    P.rel[i] = p < 0 ? ang[i] : ang[i] - ang[p];
+    const sx = p < 0 ? 0 : P.x1[p], sy = p < 0 ? 0 : P.y1[p];
+    P.x0[i] = sx; P.y0[i] = sy; P.x1[i] = sx + Math.cos(ang[i]) * len[i]; P.y1[i] = sy + Math.sin(ang[i]) * len[i];
+    P.a[i] = ang[i]; P.phase[i] = rand() * TAU;
+    if (P.x1[i] < minX) minX = P.x1[i]; if (P.x1[i] > maxX) maxX = P.x1[i]; if (P.y1[i] < minY) minY = P.y1[i]; if (P.y1[i] > maxY) maxY = P.y1[i];
+    if (dist[i] > P.maxD) P.maxD = dist[i];
+    if (!kids[i]) P.tips++;
+  }
+  P.minX = minX; P.maxX = maxX; P.minY = minY; P.maxY = maxY;
+  P.height = Math.max(1, -minY);
+  const top = load.reduce((a, v) => Math.max(a, v), 1), trunk = spec.soft ? P.height * 0.012 : P.height * 0.052;
+  for (let i = 0; i < n; i++) P.w[i] = Math.max(trunk * 0.045, trunk * Math.pow(load[i] / top, spec.soft ? 0.34 : 0.48));
+  P.trunk = trunk; P.load = load; P.top = top; P.pow = spec.soft ? 0.34 : 0.48;
+  // for the maths strip: pieces in the order they start growing, and one high tip to follow afterwards
+  P.order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => (P.dist[a] - P.len[a]) - (P.dist[b] - P.len[b]));
+  P.sample = 0; let best = 0;
+  for (let i = 0; i < n; i++) if (!kids[i] && P.y1[i] < best) { best = P.y1[i]; P.sample = i; }
+  addLeaves(P, kids, rand);
+  return P;
+}
+function addLeaves(P, kids, rand) {
+  const f = P.spec.foliage, L = [];
+  const push = (i, t, turn, size, kind) => L.push({ i, t, turn, size, kind, tone: (rand() * 3) | 0, phase: rand() * TAU });
+  for (let i = 0; i < P.n; i++) {
+    const tip = !kids[i];
+    if (f === 'broad') { if (tip) for (let k = 0; k < P.spec.per; k++) push(i, 0.35 + rand() * 0.75, (rand() - 0.5) * 3.4, 0.8 + rand() * 0.5, 'leaf'); else if (P.dep[i] >= 3 && rand() < 0.2) push(i, rand(), (rand() < 0.5 ? -1 : 1) * 1.2, 0.8, 'leaf'); }
+    else if (f === 'blossom') { if (tip) for (let k = 0; k < P.spec.per; k++) push(i, 0.3 + rand() * 0.8, (rand() - 0.5) * 3, 0.7 + rand() * 0.6, 'blossom'); else if (P.dep[i] >= 2 && rand() < 0.3) push(i, rand(), (rand() - 0.5) * 3, 0.8, 'blossom'); }
+    else if (f === 'needle') { if (tip || P.dep[i] >= 1) for (let k = 0; k < (tip ? 3 : 2); k++) push(i, rand(), (k - 0.5) * 0.7, 0.9 + rand() * 0.3, 'needle'); }
+    else if (f === 'strand') { if (tip || (P.dep[i] >= 3 && rand() < 0.35)) push(i, 1, 0, 0.7 + rand() * 0.8, 'strand'); }
+    else if (f === 'leaflet') { if (P.dep[i] >= 1) push(i, 0.6 + rand() * 0.4, (rand() < 0.5 ? -1 : 1) * 0.7, 0.9 + rand() * 0.4, 'leaf'); if (tip) push(i, 1, 0, 1, 'leaf'); }
+    else if (f === 'flower') { if (tip) push(i, 1, 0, 0.8 + rand() * 0.6, 'flower'); else if (rand() < 0.05) push(i, rand(), (rand() < 0.5 ? -1 : 1) * 0.9, 0.8, 'leaf'); }
+    else if (f === 'kelp') { if (tip || rand() < 0.16) push(i, 0.8, (rand() < 0.5 ? -1 : 1) * 0.7, 0.9 + rand() * 0.6, 'leaf'); }
+  }
+  // very leafy plants are thinned so the movement stays smooth
+  const cap = P.cap || 3600;
+  P.leaves = L.length > cap ? L.filter(() => rand() < cap / L.length) : L;
+}
+
+// ------------------------------------------------------------------
+// Leaf pictures, drawn once and then stamped
+// ------------------------------------------------------------------
+const sprites = {};
+function sprite(key, draw) {
+  if (!sprites[key]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32); draw(g); sprites[key] = c; }
+  return sprites[key];
+}
+function leafSprite(kind, tone, season, spec) {
+  if (kind === 'leaf') {
+    const col = spec.water ? ['#3fbf72', '#2c9a5c', '#66d98f'][tone] : LEAF_COLOURS[season][tone];
+    return sprite('l' + col, g => {
+      g.fillStyle = col; g.beginPath(); g.moveTo(-28, 0); g.quadraticCurveTo(-6, -22, 30, 0); g.quadraticCurveTo(-6, 22, -28, 0); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-28, 0); g.lineTo(22, 0); g.stroke();
+    });
+  }
+  if (kind === 'blossom') {
+    if (season === 'summer' || season === 'autumn') return leafSprite('leaf', tone, season, spec);
+    const col = ['#ffc4dd', '#ff9cc6', '#ffe3ee'][tone];
+    return sprite('b' + tone, g => {
+      g.fillStyle = col; for (let k = 0; k < 5; k++) { g.rotate(TAU / 5); g.beginPath(); g.ellipse(14, 0, 14, 10, 0, 0, TAU); g.fill(); }
+      g.fillStyle = '#c9366f'; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill();
+    });
+  }
+  if (kind === 'flower') {
+    const col = ['#ff5d8f', '#ffd23f', '#b98bff'][tone];
+    return sprite('f' + tone, g => {
+      g.fillStyle = col; for (let k = 0; k < 7; k++) { g.rotate(TAU / 7); g.beginPath(); g.ellipse(17, 0, 13, 7, 0, 0, TAU); g.fill(); }
+      g.fillStyle = tone === 1 ? '#7a3d00' : '#ffe066'; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill();
+    });
+  }
+  const snow = season === 'winter';
+  return sprite('n' + tone + (snow ? 's' : ''), g => {
+    g.strokeStyle = ['#2f6f43', '#3f8a52', '#25603a'][tone]; g.lineWidth = 3.4; g.lineCap = 'round';
+    g.beginPath(); for (let k = -4; k <= 4; k++) { g.moveTo(-22, 0); g.lineTo(-22 + Math.cos(k * 0.24) * 50, Math.sin(k * 0.24) * 50); } g.stroke();
+    if (snow) { g.strokeStyle = 'rgba(240,248,255,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(-14, -6); g.lineTo(22, -12); g.stroke(); }
+  });
+}
+
+// ------------------------------------------------------------------
+// The plants on screen
+// ------------------------------------------------------------------
+let plants = [], worldW = 1000, note = '';
+const GH = 1000;                                   // height of the world, in its own units
+function specFor(key) {
+  if (key === 'mine') return { label: 'MY OWN RULE', axiom: custom.axiom, rules: custom.rules, shrink: 0.93, droop: 0, foliage: 'broad', per: 1, bark: ['#4a2f1c', '#7c8c34'], height: 650 };
+  return SPECIES[key];
+}
+function makePlant(spec, x, height, opts) {
+  const P = build(spec, opts);
+  if (S.scene === 'garden' && P.leaves.length > 700) { const keep = 700 / P.leaves.length, r = rng(opts.seed + 3); P.leaves = P.leaves.filter(() => r() < keep); P.leafScale = Math.min(1.5, Math.pow(keep, -0.4)); }
+  // fit the whole plant into its space, whatever the rule does
+  const half = Math.max(1, -P.minX, P.maxX);
+  P.scale = Math.min(height / Math.max(1, P.maxY - P.minY, P.height), height * 0.85 / half);
+  P.x = x;
+  return P;
+}
+function seedOpts(spec, seed) { return { seed, iter: spec.iter || S.iter, angle: spec.angle || S.angle, wobble: spec.wobble === undefined ? S.wobble : spec.wobble }; }
+function rebuild(keepGrowth) {
+  const old = plants;
+  if (S.scene === 'garden') {
+    if (!keepGrowth) {
+      worldW = GH * clamp(area.w / area.h, 0.6, 2.6);
+      plants = [];
+      const r = rng(S.seed), starter = [['oak', 0.2, 640], ['cherry', 0.55, 500], ['pine', 0.83, 680], ['flower', 0.4, 230], ['fern', 0.7, 210]];
+      starter.forEach(([k, fx, h], n) => { const P = makePlant(SPECIES[k], worldW * fx, h, seedOpts(SPECIES[k], S.seed + n * 17)); P.g = -n * 0.12 - r() * 0.05; P.kind = k; plants.push(P); });
+    } else plants = old.map(o => { const P = makePlant(SPECIES[o.kind], o.x, o.target, seedOpts(SPECIES[o.kind], o.seed)); P.g = o.g; P.kind = o.kind; return P; });
+    plants.forEach((P, i) => { P.target = P.target || (old[i] && keepGrowth ? old[i].target : P.scale * P.height); });
+  } else {
+    const spec = specFor(S.scene);
+    const P = makePlant(spec, 0, spec.height, { seed: S.seed, iter: S.iter, angle: S.angle, wobble: S.wobble });
+    P.g = keepGrowth && old[0] ? old[0].g : 0;
+    P.kind = S.scene;
+    plants = [P];
+  }
+  falling = [];
+}
+function plantAt(wx) {
+  if (plants.length >= 16) { showToast('THE GARDEN IS FULL · PRESS GROW AGAIN TO CLEAR IT'); return; }
+  const spec = SPECIES[S.kind], small = S.kind === 'fern' || S.kind === 'flower' || S.kind === 'bush';
+  const h = (small ? 190 : 420) + Math.random() * (small ? 120 : 260);
+  const P = makePlant(spec, wx, h, seedOpts(spec, (Math.random() * 1e6) | 0));
+  P.kind = S.kind; P.target = h; P.g = 0; plants.push(P); plants.sort((a, b) => b.target - a.target);
+  S.playing = true; updateStats();
+}
+
+// ------------------------------------------------------------------
+// Camera: the ground is y = 0 in the world
+// ------------------------------------------------------------------
+let area = { x: 0, y: 0, w: 800, h: 600 };
+const cam = { x: 0, y: -400, k: 1, auto: true };
+function target() {
+  let x0, x1, y0;
+  if (S.scene === 'garden') { x0 = 0; x1 = worldW; y0 = -GH * 0.82; }
+  else {
+    const P = plants[0];
+    x0 = P.minX * P.scale; x1 = P.maxX * P.scale; y0 = P.minY * P.scale;
+    const half = Math.max(-x0, x1, 150); x0 = -half; x1 = half;
+  }
+  const y1 = 40, k = Math.min(area.w / ((x1 - x0) * 1.08), area.h / ((y1 - y0) * 1.04));
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k };
+}
+function fitCam() { if (plants.length) Object.assign(cam, target(), { auto: true }); }
+const origin = () => ({ ox: area.x + area.w / 2 - cam.x * cam.k, oy: area.y + area.h / 2 - cam.y * cam.k });
+function zoomAt(px, py, f) {
+  if (S.lesson) return;
+  const o = origin(), wx = (px - o.ox) / cam.k, wy = (py - o.oy) / cam.k;
+  cam.auto = false;
+  cam.k = clamp(cam.k * f, target().k * 0.5, target().k * 14);
+  cam.x = wx - (px - area.x - area.w / 2) / cam.k; cam.y = wy - (py - area.y - area.h / 2) / cam.k;
+}
+
+// ------------------------------------------------------------------
+// Sky, ground, weather
+// ------------------------------------------------------------------
+const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
+let bgKey = '';
+const SKY_STOPS = {
+  day: ['#3d7fc4', '#8cc4ea', '#dff1f7'], sunset: ['#1d1a44', '#8a3d6b', '#ffad66'], night: ['#02030c', '#0b1230', '#1c2b4a']
+};
+// the three skies: sky colours, snowy mountain, two ridges, pine trees (w = the same ridges under snow)
+const SCENERY = {
+  day:    { sky: ['#3d7fc4', '#8cc4ea', '#dff1f7'], peak: '#6c8fb8', snow: '#ffffff', ridge: ['#7aa896', '#5f9178'], w: ['#c3d5e6', '#a5bace'], pine: '#2f5f49', orb: '255,248,210', stars: 0 },
+  sunset: { sky: ['#1b1c4d', '#5b2f73', '#c24e6e', '#ff8a4c', '#ffc46b'], peak: '#4b3570', snow: '#e9d6ec', ridge: ['#3a2a5c', '#2a2148'], w: ['#8a7aa8', '#6b5d8a'], pine: '#17162f', orb: '255,180,80', stars: 30 },
+  night:  { sky: ['#02030c', '#0b1230', '#1c2b4a'], peak: '#1b2747', snow: '#9fb0d4', ridge: ['#141f38', '#0f1a2c'], w: ['#35415e', '#2b3550'], pine: '#081018', orb: '236,240,255', stars: 170 }
+};
+function paintBackground(groundY) {
+  const water = !S.lesson && scene().water, gy = Math.round(clamp(groundY, 0, H));
+  const key = [S.sky, S.season, water, gy, cv.width, cv.height, S.lesson, area.x, area.w].join();
+  if (key === bgKey) return;
+  bgKey = key; bg.width = cv.width; bg.height = cv.height;
+  const g = bgx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.lesson) { g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); return; }
+  const C = SCENERY[S.sky], night = S.sky === 'night', snowy = S.season === 'winter';
+  const fill = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fill(); };
+  const stops = water ? (night ? ['#04182c', '#03101e', '#020a14'] : ['#2fa7c4', '#12688c', '#06304a']) : C.sky;
+  const sk = g.createLinearGradient(0, 0, 0, Math.max(gy, 200));
+  stops.forEach((c, i) => sk.addColorStop(i / (stops.length - 1), c)); g.fillStyle = sk; g.fillRect(0, 0, W, H);
+  const r = rng(91);
+  if (water) {
+    g.fillStyle = 'rgba(255,255,255,.05)';
+    for (let k = 0; k < 6; k++) { const x = r() * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 50, 0); g.lineTo(x + 210, gy); g.lineTo(x + 100, gy); g.fill(); }
+  } else {
+    g.fillStyle = '#fff';
+    for (let k = 0; k < C.stars; k++) { g.globalAlpha = 0.15 + r() * 0.7; const z = r() < 0.08 ? 2 : 1; g.fillRect(r() * W, r() * gy * 0.6, z, z); }
+    g.globalAlpha = 1;
+    // sun or moon, and the mountain, sit in the clear space between the panels
+    // at sunset the sun is big, orange and low, half way down behind the hills; otherwise it rides high
+    const low = S.sky === 'sunset';
+    const mx = area.x + area.w * (low ? 0.64 : 0.82), orb = Math.min(low ? 58 : 40, area.w * (low ? 0.1 : 0.07)), my = low ? gy - 45 - orb * 0.45 : Math.max(110, gy * 0.3);
+    const gl = g.createRadialGradient(mx, my, orb * 0.5, mx, my, orb * 3.6); gl.addColorStop(0, 'rgba(' + C.orb + ',.55)'); gl.addColorStop(1, 'rgba(' + C.orb + ',0)');
+    g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    if (low) {
+      const face = g.createLinearGradient(0, my - orb, 0, my + orb); face.addColorStop(0, '#fff0a8'); face.addColorStop(0.55, '#ffae3c'); face.addColorStop(1, '#ff5a2c');
+      g.fillStyle = face;
+    } else g.fillStyle = 'rgb(' + C.orb + ')';
+    g.beginPath(); g.arc(mx, my, orb, 0, TAU); g.fill();
+    if (low) {                                         // thin evening clouds, lit from below
+      for (const [cx, cy0, cw] of [[0.66, -0.35, 2.6], [0.84, -1.6, 1.9], [0.7, -2.7, 1.5]]) {
+        const x = area.x + area.w * cx, y = my + cy0 * orb;
+        g.fillStyle = 'rgba(120,45,100,.55)'; g.beginPath(); g.ellipse(x, y, orb * cw, orb * 0.11, 0, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,160,90,.6)'; g.beginPath(); g.ellipse(x + orb * 0.2, y + orb * 0.09, orb * cw * 0.72, orb * 0.05, 0, 0, TAU); g.fill();
+      }
+    }
+    const h = Math.min(gy * 0.42, area.w * 0.34), px = area.x + area.w * 0.19, X = v => px + v * h, Y = v => gy - v * h;
+    fill(C.peak, [[X(-1.2), gy], [X(-0.95), Y(0.16)], [X(-0.07), Y(1)], [X(0.07), Y(1)], [X(0.95), Y(0.16)], [X(1.3), gy]]);
+    // the snow line moves with the season: deep in winter, melting in spring, a small cap in summer
+    const line = { winter: 0.24, spring: 0.66, summer: 0.89, autumn: 0.77 }[S.season];
+    const half = 0.07 + (1 - line) / 0.84 * 0.88, ragged = Math.min(0.09, (1 - line) * 0.3), teeth = 10;
+    const snow = [[X(-half), Y(line)], [X(-0.07), Y(1)], [X(0.07), Y(1)], [X(half), Y(line)]];
+    for (let k = 1; k < teeth; k++) { const u = 1 - 2 * k / teeth; snow.push([X(u * half), Y(line + (k % 2 ? ragged : -ragged * 0.4))]); }
+    fill(C.snow, snow);
+    const ridge = (c, base, a, b, ph) => { const pts = [[0, H]]; for (let x = 0; x <= W + 6; x += 6) pts.push([x, base - a * Math.sin(x / 190 + ph) - b * Math.sin(x / 71 + ph * 2)]); pts.push([W, H]); fill(c, pts); };
+    const ridges = snowy ? C.w : C.ridge;
+    ridge(ridges[0], gy - 45, 24, 10, 1.2);
+    ridge(ridges[1], gy - 14, 20, 7, 3.6);
+    const rp = rng(7), mid = area.x + area.w / 2;
+    for (let k = 0; k < W / 16; k++) {
+      const x = rp() * W, ph = 18 + rp() * 34, y = gy - 4 + rp() * 14;
+      if (Math.abs(x - mid) < area.w * 0.27) continue;              // keep the space behind the plant open
+      fill(C.pine, [[x - ph * 0.28, y], [x, y - ph], [x + ph * 0.28, y]]);
+      if (snowy) fill(C.snow, [[x - ph * 0.1, y - ph * 0.64], [x, y - ph], [x + ph * 0.1, y - ph * 0.64]]);
+    }
+  }
+  // ground
+  let top, low;
+  if (water) { top = '#c2a86a'; low = '#5c4a2a'; }
+  else if (snowy) { top = night ? '#8fa3c4' : S.sky === 'sunset' ? '#cbb8d8' : '#eef5fb'; low = night ? '#35415e' : S.sky === 'sunset' ? '#5a4e78' : '#a9bdd2'; }
+  else if (S.season === 'autumn') { top = night ? '#4a3417' : S.sky === 'sunset' ? '#6b4a22' : '#a8792f'; low = night ? '#120c04' : '#2a1c0a'; }
+  else { top = night ? '#153017' : S.sky === 'sunset' ? '#2f3f2c' : '#5f9c38'; low = night ? '#05100a' : S.sky === 'sunset' ? '#0a120c' : '#27401a'; }
+  const gr = g.createLinearGradient(0, gy, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, low);
+  g.fillStyle = gr; g.fillRect(0, gy, W, Math.max(0, H - gy));
+  if (!snowy) {                                        // grass, taller towards the front
+    const blades = water ? ['#d9c58c', '#8f7840'] : S.season === 'autumn' ? ['#b98a34', '#6e5020'] : night ? ['#24512a', '#14301a'] : S.sky === 'sunset' ? ['#4a6b40', '#2a4229'] : ['#86c552', '#47772c'];
+    const rg = rng(5), depth = Math.max(1, H - gy);
+    g.lineWidth = 1.4; g.lineCap = 'round';
+    for (let k = 0; k < W * 0.75; k++) {
+      const x = rg() * W, y = gy + 2 + rg() * depth, tall = 3 + (y - gy) * 0.14 * rg() + rg() * 7;
+      g.strokeStyle = blades[rg() < 0.5 ? 0 : 1]; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 1, y - tall * 0.6, x + (rg() - 0.5) * 9, y - tall); g.stroke();
+    }
+  }
+}
+let falling = [], fireflies = null;
+function weather(dt, t, groundY) {
+  const water = scene().water, o = origin();
+  // leaves and petals coming off the plants
+  const petals = S.season === 'spring' && plants.some(P => P.spec.foliage === 'blossom');
+  if (S.playing && (S.season === 'autumn' || petals) && falling.length < 110 && Math.random() < dt * (6 + S.wind / 6)) dropLeaf();
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const f = falling[i];
+    if (S.playing) {
+      if (f.y < groundY - 2) { f.x += (S.wind * 0.6 + Math.sin(t * 2 + f.ph) * 26) * dt; f.y += f.vy * dt; f.r += f.vr * dt; }
+      else f.life -= dt * 0.25;
+    }
+    if (f.life <= 0 || f.x > W + 40) { falling.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, f.life); ctx.setTransform(dpr, 0, 0, dpr, f.x * dpr, Math.min(f.y, groundY - 2) * dpr); ctx.rotate(f.r); ctx.drawImage(f.img, -f.s / 2, -f.s / 2, f.s, f.s);
+  }
+  ctx.globalAlpha = 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.season === 'winter' && !water) {
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let k = 0; k < 130; k++) { const x = ((k * 97.3 + t * (12 + S.wind * 0.8) + Math.sin(t + k) * 14) % (W + 20)) - 10, y = (k * 53.9 + t * (26 + k % 7 * 6)) % Math.max(groundY, 100); ctx.beginPath(); ctx.arc(x, y, 1 + k % 3 * 0.6, 0, TAU); ctx.fill(); }
+  }
+  if (water) {
+    ctx.strokeStyle = 'rgba(220,250,255,.5)'; ctx.lineWidth = 1;
+    for (let k = 0; k < 40; k++) { const y = groundY - ((k * 71 + t * (20 + k % 5 * 9)) % Math.max(groundY, 100)), x = (k * 137.7) % W + Math.sin(t * 1.5 + k) * 6; ctx.beginPath(); ctx.arc(x, y, 1.5 + k % 4, 0, TAU); ctx.stroke(); }
+  }
+  if (S.sky === 'night' && !water && S.season !== 'winter') {
+    for (let k = 0; k < 26; k++) {
+      const x = (k * 211) % W + Math.sin(t * 0.5 + k * 2) * 46, y = groundY - 30 - (k * 97) % Math.max(groundY * 0.5, 60) + Math.cos(t * 0.7 + k) * 24, a = 0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.7);
+      ctx.fillStyle = 'rgba(210,255,120,' + a * 0.25 + ')'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(240,255,190,' + a + ')'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill();
+    }
+  }
+}
+function dropLeaf(px, py) {
+  const P = plants[(Math.random() * plants.length) | 0];
+  if (!P || P.g < 1 || !P.leaves.length) return;
+  const l = P.leaves[(Math.random() * P.leaves.length) | 0];
+  if (l.kind === 'needle' || l.kind === 'flower' || l.kind === 'strand' || P.spec.evergreen) return;
+  const o = origin(), x = o.ox + (P.x + P.x1[l.i] * P.scale) * cam.k, y = o.oy + P.y1[l.i] * P.scale * cam.k;
+  const size = clamp(P.height * P.scale * 0.024 * cam.k * S.leaf / 100, 6, 18);
+  falling.push({ x: px === undefined ? x : px + (Math.random() - 0.5) * 60, y: py === undefined ? y : py + (Math.random() - 0.5) * 60, vy: 28 + Math.random() * 30, r: Math.random() * TAU, vr: (Math.random() - 0.5) * 3, ph: Math.random() * 9, life: 1.6, s: size, img: leafSprite(l.kind, l.tone, S.season, P.spec) });
+}
+
+// ------------------------------------------------------------------
+// Drawing a plant
+// ------------------------------------------------------------------
+const shake = { x: 0, v: 0 };
+const mix = (a, b, t) => { const p = i => parseInt(a.slice(i, i + 2), 16), q = i => parseInt(b.slice(i, i + 2), 16); return 'rgb(' + [1, 3, 5].map(i => Math.round(p(i) + (q(i) - p(i)) * t)).join(',') + ')'; };
+function drawPlant(P, t) {
+  if (P.g <= 0) { seedMark(P); return; }
+  const o = origin(), k = cam.k, sc = P.scale * k, bx = o.ox + P.x * k, by = o.oy;
+  const n = P.n, spec = P.spec, g = P.g, wind = S.wind / 100 + Math.abs(shake.x) * 0.6, H0 = P.height;
+  const reach = g * P.maxD, thick = S.thick / 100;
+  const water = spec.water ? 2.2 : 1;
+  // move: each piece bends a little, and the bend adds up towards the tips
+  const gust = Math.sin(t * 0.7 + P.x * 0.002) * 0.5 + 0.5;
+  for (let i = 0; i < n; i++) {
+    const p = P.par[i];
+    const flex = 0.55 * water * P.len[i] / H0 * (1 - 0.85 * Math.min(1, P.w[i] / P.trunk));
+    const sway = flex * (wind * (Math.sin(t * 1.5 - P.dist[i] * 1.6 / H0 + P.phase[i] * 0.15) * 0.7 + gust * 0.8) + wind * wind * 0.25 * Math.sin(t * 5 + P.phase[i]) + shake.x * 1.4);
+    const a = (p < 0 ? 0 : P.a[p]) + P.rel[i] + sway;
+    P.a[i] = a;
+    const x = p < 0 ? 0 : P.x1[p], y = p < 0 ? 0 : P.y1[p];
+    const f = clamp((reach - (P.dist[i] - P.len[i])) / P.len[i], 0, 1);
+    P.x0[i] = x; P.y0[i] = y; P.x1[i] = x + Math.cos(a) * P.len[i] * f; P.y1[i] = y + Math.sin(a) * P.len[i] * f;
+  }
+  // branches, gathered into a few thicknesses so they draw quickly
+  const B = 14, paths = Array.from({ length: B }, () => new Path2D()), used = new Array(B).fill(false);
+  const older = Math.min(1, 0.3 + g * 0.7), wmax = P.w[0] || 1;
+  for (let i = 0; i < n; i++) {
+    const start = P.dist[i] - P.len[i];
+    if (start >= reach) continue;
+    const b = Math.min(B - 1, Math.floor(Math.sqrt(P.w[i] / wmax) * B));
+    paths[b].moveTo(bx + P.x0[i] * sc, by + P.y0[i] * sc); paths[b].lineTo(bx + P.x1[i] * sc, by + P.y1[i] * sc); used[b] = true;
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let b = B - 1; b >= 0; b--) if (used[b]) {
+    const tw = ((b + 0.5) / B) ** 2;
+    ctx.strokeStyle = mix(spec.bark[1], spec.bark[0], Math.min(1, tw * 2.5));
+    ctx.lineWidth = Math.max(0.7, tw * wmax * sc * thick * older);
+    ctx.stroke(paths[b]);
+  }
+  // leaves open behind the growing front
+  const bare = S.season === 'winter' && !spec.evergreen;
+  if (!bare && S.leaf > 0) {
+    const base = H0 * sc * (spec.foliage === 'needle' ? 0.036 : spec.foliage === 'flower' ? 0.05 : spec.water ? 0.036 : spec.foliage === 'blossom' ? 0.03 : spec.foliage === 'leaflet' ? 0.032 : 0.036) * (P.leafScale || 1) * S.leaf / 100;
+    for (const l of P.leaves) {
+      const i = l.i, open = clamp((reach - P.dist[i]) / (P.maxD * 0.14) + 0.15, 0, 1);
+      if (reach < P.dist[i] - P.len[i] * (1 - l.t)) continue;
+      const x = bx + (P.x0[i] + (P.x1[i] - P.x0[i]) * l.t) * sc, y = by + (P.y0[i] + (P.y1[i] - P.y0[i]) * l.t) * sc;
+      if (x < -60 || x > W + 60 || y < -60 || y > H + 60) continue;
+      const flutter = Math.sin(t * 4 + l.phase) * wind * 0.35;
+      if (l.kind === 'strand') { strand(x, y, base * 8 * l.size * open, l, t, wind); continue; }
+      const s = base * l.size * open, a = P.a[i] + l.turn + flutter;
+      const c = Math.cos(a) * dpr, si = Math.sin(a) * dpr;
+      ctx.setTransform(c, si, -si, c, x * dpr, y * dpr);
+      const img = leafSprite(l.kind, l.tone, S.season, spec);
+      const centred = l.kind === 'flower' || l.kind === 'blossom';
+      ctx.drawImage(img, centred ? -s / 2 : -s * 0.1, -s / 2, s, s);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (S.season === 'winter' && !spec.water && !spec.evergreen) {      // snow lying on the branches
+    ctx.strokeStyle = 'rgba(240,248,255,.9)'; ctx.lineWidth = Math.max(0.8, wmax * sc * 0.06);
+    ctx.beginPath();
+    for (let i = 0; i < n; i += 2) { if (P.dist[i] > reach || Math.abs(Math.cos(P.a[i])) < 0.6) continue; const up = P.w[i] * sc * thick * 0.45 + 1; ctx.moveTo(bx + P.x0[i] * sc, by + P.y0[i] * sc - up); ctx.lineTo(bx + P.x1[i] * sc, by + P.y1[i] * sc - up); }
+    ctx.stroke();
+  }
+}
+function strand(x, y, L, l, t, wind) {             // a hanging willow twig with small leaves
+  const bend = Math.sin(t * 1.4 + l.phase) * wind * L * 0.35 + wind * L * 0.25 + shake.x * L * 0.4;
+  const col = LEAF_COLOURS[S.season === 'winter' ? 'winter' : S.season][l.tone];
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.6, L * 0.012);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + bend * 0.2, y + L * 0.55, x + bend, y + L); ctx.stroke();
+  const img = leafSprite('leaf', l.tone, S.season, scene());
+  const s = L * 0.14;
+  for (let k = 1; k <= 7; k++) {
+    const u = k / 7.5, px = x + 2 * (1 - u) * u * bend * 0.2 + u * u * bend, py = y + 2 * (1 - u) * u * L * 0.55 + u * u * L;
+    const a = Math.PI / 2 + (k % 2 ? 0.6 : -0.6);
+    ctx.setTransform(Math.cos(a) * dpr, Math.sin(a) * dpr, -Math.sin(a) * dpr, Math.cos(a) * dpr, px * dpr, py * dpr);
+    ctx.drawImage(img, 0, -s / 2, s, s);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function seedMark(P) {
+  const o = origin(), x = o.ox + P.x * cam.k, y = o.oy - 4;
+  ctx.fillStyle = '#c98a3c'; ctx.beginPath(); ctx.ellipse(x, y, 7, 5, -0.4, 0, TAU); ctx.fill(); ctx.strokeStyle = '#3a2208'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+// ------------------------------------------------------------------
+// The lesson: a turtle reads the text one letter at a time
+// ------------------------------------------------------------------
+const LRULE = 'F[+F]F[-F]F', LANG = 26;
+let les = null;
+const MEANING = { F: ['F', 'Go forward and draw one branch piece.'], '+': ['+', 'Turn right. Nothing is drawn.'], '-': ['−', 'Turn left. Nothing is drawn.'], '[': ['[', 'Remember this spot: a side branch starts here.'], ']': [']', 'Side branch done. Jump back to the remembered spot.'] };
+function lessonRound(r) {
+  let text = 'F';
+  for (let i = 0; i < r; i++) text = text.replace(/F/g, LRULE);
+  // walk the whole text once to know how big the drawing will be
+  const segs = [], st = []; let x = 0, y = 0, a = -Math.PI / 2, x0 = 0, x1 = 0, y0 = 0; const poses = [];
+  for (const c of text) {
+    if (c === 'F') { const nx = x + Math.cos(a), ny = y + Math.sin(a); segs.push([x, y, nx, ny]); x = nx; y = ny; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); }
+    else if (c === '+') a += LANG * Math.PI / 180; else if (c === '-') a -= LANG * Math.PI / 180;
+    else if (c === '[') st.push([x, y, a]); else if (c === ']') [x, y, a] = st.pop();
+    poses.push([x, y, a, segs.length]);
+  }
+  les = { r, text, segs, poses, at: -1, t: 0, x0, x1, y0, rate: [1, 1.7, 12, 90, 500][r], wait: 1.6, hold: 0 };
+}
+function lessonTick(dt) {
+  if (les.wait > 0) { les.wait -= dt; return; }
+  if (les.at < les.text.length - 1) { les.t += dt * les.rate; while (les.t >= 1 && les.at < les.text.length - 1) { les.t--; les.at++; } return; }
+  les.hold += dt;
+  if (les.hold > (les.r === 4 ? 5 : 2.4)) lessonRound(les.r >= 4 ? 1 : les.r + 1);
+}
+function drawLesson() {
+  const w = Math.max(les.x1 - les.x0, 2), h = -les.y0 || 1;
+  const top = area.y + 76, bottom = area.y + area.h - 20;
+  const s = Math.min((area.w - 60) / w, (bottom - top) / h);
+  const ox = area.x + area.w / 2 - (les.x0 + les.x1) / 2 * s, oy = bottom;
+  const P = i => [ox + i[0] * s, oy + i[1] * s];
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = Math.max(1, s * 0.1); ctx.beginPath();
+  for (const g of les.segs) { ctx.moveTo(...P([g[0], g[1]])); ctx.lineTo(...P([g[2], g[3]])); } ctx.stroke();
+  const pose = les.at >= 0 ? les.poses[les.at] : [0, 0, -Math.PI / 2, 0];
+  ctx.strokeStyle = '#7ee05a'; ctx.lineWidth = Math.max(2, Math.min(10, s * 0.12)); ctx.beginPath();
+  for (let i = 0; i < pose[3]; i++) { const g = les.segs[i]; ctx.moveTo(...P([g[0], g[1]])); ctx.lineTo(...P([g[2], g[3]])); } ctx.stroke();
+  const [tx, ty] = P(pose);
+  if (S.turtle) { ctx.save(); ctx.translate(tx, ty); ctx.rotate(pose[2]);
+  ctx.fillStyle = '#ffb000'; ctx.shadowColor = '#ffb000'; ctx.shadowBlur = 16; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -11); ctx.lineTo(-4, 0); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  tape();
+}
+function tape() {
+  const el = $('tape'), span = W > 900 ? 17 : 9, i = Math.max(les.at, 0);
+  const from = Math.max(0, i - span), part = les.text.slice(from, from + span * 2 + 1).replace(/-/g, '−');
+  const mark = i - from;
+  const html = '<small>ROUND ' + les.r + ' · ' + comma(les.text.length) + (les.text.length === 1 ? ' LETTER' : ' LETTERS') + '</small>' + (from ? '<i>…</i>' : '') +
+    (les.at < 0 ? part : part.slice(0, mark) + '<b>' + part[mark] + '</b><i>' + part.slice(mark + 1) + '</i>') + (from + span * 2 + 1 < les.text.length ? '<i>…</i>' : '');
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  el.style.left = (area.x + area.w / 2) + 'px'; el.style.top = area.y + 'px';
+}
+function toggleLesson() {
+  if (S.lesson) { S.lesson = false; $('tape').classList.add('gone'); bgKey = ''; syncUI(); return; }
+  S.lesson = true; S.playing = true; lessonRound(1); $('tape').classList.remove('gone'); $('tape').dataset.html = ''; bgKey = ''; syncUI();
+}
+
+// ------------------------------------------------------------------
+// Live maths: the real formulas, with the numbers of one highlighted branch
+// ------------------------------------------------------------------
+function followed() {                          // the piece growing right now, or a high tip once grown
+  const P = plants[0];
+  if (!P || !P.n || P.g <= 0) return null;
+  if (P.g >= 1) return { P, i: P.sample };
+  const reach = P.g * P.maxD;
+  let lo = 0, hi = P.n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1, j = P.order[m]; if (P.dist[j] - P.len[j] <= reach) lo = m; else hi = m - 1; }
+  return { P, i: P.order[lo] };
+}
+function markFollowed() {
+  if (!S.turtle || !S.maths || hudHidden) return;
+  const f = followed(); if (!f) return;
+  const { P, i } = f, o = origin(), sc = P.scale * cam.k, bx = o.ox + P.x * cam.k;
+  const x = bx + P.x1[i] * sc, y = o.oy + P.y1[i] * sc;
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 3; ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
+  ctx.beginPath(); ctx.moveTo(bx + P.x0[i] * sc, o.oy + P.y0[i] * sc); ctx.lineTo(x, y); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+}
+const n2 = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('-', '−');
+const deg = r => (r * 180 / Math.PI).toFixed(1).replace('-', '−') + '°';
+const cell = (title, lines) => '<div><small>' + title + '</small>' + lines.map(l => '<p>' + l + '</p>').join('') + '</div>';
+function lessonMaths() {
+  const at = les.at, now = at >= 0 ? les.poses[at] : [0, 0, -Math.PI / 2, 0], was = at > 0 ? les.poses[at - 1] : [0, 0, -Math.PI / 2, 0];
+  const c = at >= 0 ? les.text[at] : '';
+  let step = ['waiting at the start', 'x = 0 · y = 0 · θ = 90°'];
+  if (c === 'F') step = ['x = ' + n2(was[0]) + ' + cos ' + deg(-was[2]) + ' = <b>' + n2(now[0]) + '</b>', 'y = ' + n2(-was[1]) + ' + sin ' + deg(-was[2]) + ' = <b>' + n2(-now[1]) + '</b>'];
+  else if (c === '+' || c === '-') step = ['θ = ' + deg(-was[2]) + (c === '+' ? ' − ' : ' + ') + LANG + '° = <b>' + deg(-now[2]) + '</b>', 'x and y stay the same'];
+  else if (c === '[') step = ['save (x, y, θ)', '= (' + n2(now[0]) + ', ' + n2(-now[1]) + ', ' + deg(-now[2]) + ')'];
+  else if (c === ']') step = ['go back to the saved', '(x, y, θ) = (<b>' + n2(now[0]) + ', ' + n2(-now[1]) + ', ' + deg(-now[2]) + '</b>)'];
+  return cell('THE RULE', ['F → ' + LRULE.replace(/-/g, '−'), 'round ' + les.r + ': <b>' + comma(les.text.length) + '</b> letters']) +
+    cell('TURTLE STEP ' + (at >= 0 ? '· letter ' + c.replace('-', '−') : ''), step);
+}
+function plantMaths() {
+  const f = followed();
+  if (!f) return cell('THE RULE', ['waiting for the seed']);
+  const { P, i } = f, sp = P.spec, p = P.par[i];
+  const sizes = P.sizes.length > 4 ? [P.sizes[0], '…', ...P.sizes.slice(-3)] : P.sizes;
+  const name = Object.keys(parseRules(sp.rules))[0] || 'F';
+  let first = (parseRules(sp.rules)[name] || [''])[0]; if (first.length > 18) first = first.slice(0, 17) + '…';
+  // screen y points down, so the angle and height are shown the usual school way, upwards
+  const th = -P.a[i], L = P.len[i], x0 = P.x0[i], y0 = -P.y0[i];
+  const grown = clamp((P.g * P.maxD - (P.dist[i] - L)) / L, 0, 1), l = L * grown;
+  const base = Math.pow(sp.shrink, P.dep[i]);
+  const wind = S.wind / 100 + Math.abs(shake.x) * 0.6;
+  const wave = Math.sin(clock * 1.5 - P.dist[i] * 1.6 / P.height + P.phase[i] * 0.15);
+  const bend = P.a[i] - (p < 0 ? 0 : P.a[p]) - P.rel[i];
+  return cell('1 · TEXT RULE', [name + ' → ' + first.replace(/-/g, '−'), 'letters: <b>' + sizes.map(v => v === '…' ? v : comma(v)).join(' → ') + '</b>']) +
+    cell(S.turtle ? '2 · TURTLE (the orange piece)' : '2 · TURTLE (one branch)', ['x = ' + n2(x0) + ' + ' + n2(l) + '·cos ' + deg(th) + ' = <b>' + n2(P.x1[i]) + '</b>', 'y = ' + n2(y0) + ' + ' + n2(l) + '·sin ' + deg(th) + ' = <b>' + n2(-P.y1[i]) + '</b>']) +
+    cell('3 · LENGTH AND THICKNESS', ['L = ' + sp.shrink + '<sup>' + P.dep[i] + '</sup> × ' + n2(L / base) + ' = <b>' + n2(L) + '</b>',
+      'w = W × (' + comma(P.load[i]) + ' ÷ ' + comma(P.top) + ')<sup>' + P.pow + '</sup> = <b>' + n2(Math.pow(P.load[i] / P.top, P.pow)) + ' W</b>']) +
+    cell('4 · WIND ON THIS PIECE', ['wave = sin(1.5t − φ) = <b>' + n2(wave) + '</b> · t = ' + clock.toFixed(1) + ' s', 'bend Δθ = k × ' + n2(wind) + ' wind × wave… = <b>' + deg(bend) + '</b>']);
+}
+function updateMaths() {
+  const el = $('math');
+  el.classList.toggle('gone', !S.maths);
+  document.body.classList.toggle('maths-on', S.maths);
+  if (!S.maths) return;
+  const html = S.lesson ? lessonMaths() : plantMaths();
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+}
+function placeMaths() {                        // wide screens: under the right panel; phones: under the status sign
+  const el = $('math');
+  if (W > 900) {
+    el.style.left = (W - 300) + 'px'; el.style.width = '280px';
+    el.style.top = ($('ctl2').classList.contains('show') ? $('ctl2').offsetTop + $('ctl2').offsetHeight + 8 : 52) + 'px';
+  } else {
+    el.style.left = '8px'; el.style.width = (W - 16) + 'px';
+    el.style.top = ($('result').offsetTop + $('result').offsetHeight + 6) + 'px';
+  }
+}
+
+// ------------------------------------------------------------------
+// Frame drawing
+// ------------------------------------------------------------------
+let clock = 0;
+function draw(dt) {
+  const o = origin();
+  const groundY = clamp(o.oy, 0, H);
+  paintBackground(groundY);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.lesson) { drawLesson(); watermark(); return; }
+  for (const P of plants) drawPlant(P, clock);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  weather(dt, clock, groundY);
+  markFollowed();
+  if (S.sky === 'night') { ctx.fillStyle = 'rgba(5,10,40,.22)'; ctx.fillRect(0, 0, W, H); }
+  watermark();
+}
+// small rameshverse.com just above the navigation help line; on the canvas so it stays in saved images and with the HUD hidden
+function watermark() {
+  let r = $('hint').getBoundingClientRect(); if (!r.height) r = $('dock').getBoundingClientRect();   // phones have no help line
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = 'bold 11px "Space Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ctx.fillText('rameshverse.com', innerWidth / 2, r.top - 3);
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.textBaseline = 'alphabetic';
+}
+
+// ------------------------------------------------------------------
+// Readouts and the status sign
+// ------------------------------------------------------------------
+function mood() {
+  if (S.lesson) {
+    if (les.at < 0) return ['ROUND ' + les.r, les.r === 1 ? 'Start with one F. The rule swaps every F for F[+F]F[−F]F.' : 'Every F was swapped again. The text is much longer now.', 'learning'];
+    if (les.at >= les.text.length - 1) return ['DRAWN', les.r === 4 ? 'Four rounds of one rule made this plant.' : 'Next: swap every F once more.', 'settled'];
+    if (les.r > 2) return ['DRAWING', 'The turtle reads the text letter by letter.', 'learning'];
+    const m = MEANING[les.text[les.at]];
+    return ['TURTLE READS  ' + m[0], m[1], 'learning'];
+  }
+  if (!plants.length) return ['EMPTY GARDEN', 'Tap the ground to plant a seed.', 'learning'];
+  const g = plants.reduce((a, P) => a + clamp(P.g, 0, 1), 0) / plants.length;
+  if (g < 0.02) return ['SEED', 'Watch the ground.', 'learning'];
+  if (g < 1) return ['GROWING ' + Math.floor(g * 100) + '%', g < 0.35 ? 'The trunk comes first.' : g < 0.75 ? 'Now the side branches spread out.' : 'Leaves are opening at the tips.', 'learning'];
+  return ['FULLY GROWN', S.season === 'winter' && !scene().evergreen && S.scene !== 'garden' ? 'Bare for winter: you can see every branch the rule made.' : S.season === 'autumn' ? 'The leaves are turning and falling.' : 'All of it came from a few letters of text.', 'settled'];
+}
+function setText(id, t) { if ($(id).textContent !== String(t)) $(id).textContent = t; }
+function updateStats() {
+  updateMaths();
+  const sum = f => plants.reduce((a, P) => a + f(P), 0);
+  setText('s1', S.lesson ? les.r : plants.length === 1 ? plants[0].done : '–');
+  setText('s2', comma(S.lesson ? les.text.length : sum(P => P.letters)));
+  setText('s3', comma(S.lesson ? les.segs.length : sum(P => P.n)));
+  setText('s4', S.lesson ? '–' : comma(sum(P => P.tips)));
+  setText('s5', S.lesson ? 1 : plants.length);
+  let [word, sub, state] = mood();
+  if (!S.playing) { sub = word + ' · ' + sub; word = 'PAUSED'; state = ''; }
+  const html = '<b>' + word + '</b><span>' + sub + '</span>';
+  if ($('status').dataset.html !== html) { $('status').dataset.html = html; $('status').innerHTML = html; }
+  $('status').className = state;
+  setText('btn-play', S.playing ? 'PAUSE' : 'PLAY');
+  $('btn-play').classList.toggle('active', !S.playing);
+}
+function syncUI() {
+  const sc = scene(), garden = S.scene === 'garden';
+  for (const b of $('scenes').children) b.classList.toggle('on', !S.lesson && b.dataset.key === S.scene);
+  for (const b of $('seasons').children) b.classList.toggle('on', b.dataset.key === S.season);
+  for (const b of $('skies').children) b.classList.toggle('on', b.dataset.key === S.sky);
+  $('tools').innerHTML = '';
+  if (garden) chips('tools', KINDS.map(k => [k, SPECIES[k].label]), k => { S.kind = k; S.tool = 'plant'; syncUI(); });
+  chips('tools', [['shake', 'SHAKE'], ['pan', 'MOVE']], k => { S.tool = k; syncUI(); });
+  for (const b of $('tools').children) b.classList.toggle('on', b.dataset.key === (S.tool === 'plant' ? S.kind : S.tool));
+  $('toolNote').textContent = S.tool === 'plant' ? 'Tap the ground to plant a ' + SPECIES[S.kind].label.toLowerCase() + ' seed.' : S.tool === 'shake' ? 'Swipe across the plant to shake it. Leaves may fall.' : 'Drag to move the picture.';
+  $('sceneNote').textContent = sc.note; $('sceneNote').classList.toggle('gone', S.lesson);
+  for (const id of ['dur', 'wind', 'iter', 'angle', 'wobble', 'leaf', 'thick']) $(id).value = S[id];
+  $('durV').textContent = S.dur + ' s'; $('windV').textContent = S.wind ? S.wind : 'CALM'; $('iterV').textContent = S.iter; $('angleV').textContent = S.angle + '°';
+  $('wobbleV').textContent = S.wobble + '%'; $('leafV').textContent = S.leaf + '%'; $('thickV').textContent = S.thick + '%';
+  for (const id of ['iter', 'angle', 'wobble']) { $(id).disabled = garden || S.lesson; $(id).parentNode.classList.toggle('off', garden || S.lesson); }
+  const spec = garden ? SPECIES[S.kind] : specFor(S.scene);
+  $('ruleShow').textContent = S.lesson ? 'START  F\nF=' + LRULE : 'START  ' + spec.axiom + '\n' + spec.rules.replace(/-/g, '−');
+  if (document.activeElement !== $('rules')) $('rules').value = S.lesson ? 'F=' + LRULE : spec.rules;
+  if (document.activeElement !== $('axiom')) $('axiom').value = S.lesson ? 'F' : spec.axiom;
+  for (const id of ['rules', 'axiom', 'btn-apply']) $(id).disabled = S.lesson;
+  $('btn-lesson').classList.toggle('on', S.lesson); $('btn-lesson').textContent = S.lesson ? '■ LEAVE THE LESSON' : '▶ SHOW HOW TEXT BECOMES A PLANT';
+  setText('stat', S.lesson ? 'LESSON' : sc.label);
+  $('btn-turtle').classList.toggle('on', !S.turtle); $('btn-turtle').textContent = S.turtle ? 'HIDE THE TURTLE' : 'SHOW THE TURTLE';
+  $('btn-maths').classList.toggle('on', S.maths); $('btn-maths').textContent = S.maths ? 'HIDE THE LIVE MATHS' : 'SHOW THE LIVE MATHS';
+  $('hint').textContent = (S.lesson ? 'THE TURTLE IS DRAWING' : S.tool === 'plant' ? 'TAP THE GROUND TO PLANT' : S.tool === 'shake' ? 'SWIPE TO SHAKE' : 'DRAG TO MOVE') + ' · SCROLL OR PINCH TO ZOOM · RIGHT-DRAG TO MOVE';
+}
+function chips(id, list, fn) { for (const [key, label] of list) { const b = document.createElement('button'); b.className = 'chip'; b.dataset.key = key; b.textContent = label; b.addEventListener('click', () => fn(key)); $(id).appendChild(b); } }
+
+// ------------------------------------------------------------------
+// Scene changes, buttons
+// ------------------------------------------------------------------
+function loadSliders(sp) { S.iter = sp.iter || S.iter; S.angle = sp.angle || S.angle; S.wobble = sp.wobble === undefined ? S.wobble : sp.wobble; }
+function setScene(key) {
+  const was = S.scene;
+  S.scene = key; S.playing = true;
+  if (S.lesson) toggleLesson();
+  if (SPECIES[key].rules) loadSliders(SPECIES[key]);
+  if (key === 'mine' && was !== 'mine') { S.iter = 5; S.angle = 25; S.wobble = 25; }
+  if (key === 'cherry') S.season = 'spring'; else if (was === 'cherry') S.season = 'summer';
+  S.tool = key === 'garden' ? 'plant' : 'shake';
+  if (S.tool === 'plant') S.kind = 'oak';
+  S.leaf = 100; S.thick = 100;
+  restart();
+}
+function restart() { fitArea(); rebuild(false); bgKey = ''; syncUI(); updateStats(); layout(); fitCam(); }
+function newSeed() { S.seed = (Math.random() * 1e6) | 0; S.playing = true; restart(); }
+function applyRule() {
+  const rules = $('rules').value, axiom = $('axiom').value;
+  const probe = expand(axiom, parseRules(rules), 6, rng(1)).text;
+  if (!/[FG]/.test(probe)) { showToast('THIS RULE NEVER DRAWS · USE THE LETTER F'); return; }
+  custom = { axiom, rules };
+  const keep = [S.iter, S.angle];
+  setScene('mine');
+  [S.iter, S.angle] = keep;
+  restart();
+}
+function surprise() {
+  const pick = a => a[(Math.random() * a.length) | 0];
+  const side = () => pick(['+', '-', '++', '--']) + pick(['X', 'FX', 'F', 'XF']);
+  let body = 'F';
+  const n = 2 + ((Math.random() * 2) | 0);
+  for (let i = 0; i < n; i++) body += '[' + side() + ']' + (Math.random() < 0.6 ? 'F' : '');
+  body += pick(['X', '+X', '-X']);
+  custom = { axiom: 'X', rules: 'X=' + body + '\nF=FF' };
+  setScene('mine'); S.iter = 5; S.angle = pick([18, 20, 22.5, 25, 28, 32, 36]); restart();
+}
+function togglePlay() { S.playing = !S.playing; updateStats(); }
+function showToast(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(showToast.h); showToast.h = setTimeout(() => t.classList.remove('on'), 3200); }
+function setCtl(on) { $('ctl').classList.toggle('show', on); $('ctl2').classList.toggle('show', on); $('btn-ctl').classList.toggle('active', on); layout(); if (cam.auto) fitCam(); }
+function toggleHud() { hudHidden = document.body.classList.toggle('hud-hidden'); fitArea(); if (cam.auto) fitCam(); if (hudHidden) showToast('HUD HIDDEN · PRESS H OR ESC TO BRING IT BACK'); }
+const SHARED = ['wind', 'dur', 'seed', 'iter', 'angle', 'wobble', 'leaf', 'thick'];
+function share() {
+  const q = new URLSearchParams({ s: S.scene, season: S.season, sky: S.sky });
+  for (const k of SHARED) q.set(k, S[k]);
+  if (S.scene === 'mine') { q.set('a', custom.axiom); q.set('r', custom.rules); }
+  try { history.replaceState(null, '', '#' + q.toString()); } catch (e) {}
+  (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR'));
+}
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1)), s = q.get('s');
+  if (!SPECIES[s]) return false;
+  if (s === 'mine' && q.get('r')) custom = { axiom: (q.get('a') || 'X').slice(0, 60), rules: q.get('r').slice(0, 300) };
+  setScene(s);
+  if (SEASONS.some(x => x[0] === q.get('season'))) S.season = q.get('season');
+  if (SKIES.some(x => x[0] === q.get('sky'))) S.sky = q.get('sky');
+  for (const k of SHARED) { const v = parseFloat(q.get(k)); if (Number.isFinite(v)) S[k] = k === 'seed' ? v | 0 : clamp(v, +$(k).min, +$(k).max); }
+  restart(); return true;
+}
+function saveImage() {
+  draw(0);
+  cv.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'plant-' + S.scene + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); showToast('IMAGE SAVED'); });
+}
+
+// ------------------------------------------------------------------
+// Tour, pointer, controls
+// ------------------------------------------------------------------
+const TOUR = [
+  ['TEXT THAT GROWS', 'Every plant here comes from a short rule made of letters. The computer swaps letters again and again, then draws the result.'],
+  ['PICK A PLANT', 'Oak, cherry, pine, willow, fern, wildflowers, seaweed and more. GROW AGAIN replays it and NEW SEED makes a different one.'],
+  ['SEE HOW IT WORKS', 'SHOW HOW TEXT BECOMES A PLANT: a turtle reads the letters one at a time and draws.'],
+  ['PLAY', 'Change the season and the sky, turn up the wind, swipe to shake, or plant your own garden.'],
+  ['KEEP IT', 'SAVE IMAGE keeps a picture, SHARE copies a link to your plant, and HIDE HUD gives a clean screen.']
+];
+let tourAt = 0;
+function openTour(i) {
+  const s = TOUR[i], end = i === TOUR.length - 1;
+  $('tour-card').innerHTML = '<div class="step">' + (i + 1) + ' / ' + TOUR.length + '</div><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="btns"><button class="btn" id="tour-skip"' + (end ? ' style="visibility:hidden"' : '') + '>SKIP</button><span style="display:flex;gap:8px"><button class="btn" id="tour-prev"' + (i ? '' : ' disabled') + '>BACK</button><button class="btn" id="tour-next">' + (end ? 'DONE' : 'NEXT') + '</button></span></div>';
+  tourAt = i; $('tour').classList.add('show');
+  $('tour-skip').onclick = closeTour; $('tour-prev').onclick = () => openTour(i - 1); $('tour-next').onclick = () => end ? closeTour() : openTour(i + 1); $('tour-next').focus();
+}
+function closeTour() { $('tour').classList.remove('show'); if (document.activeElement) document.activeElement.blur(); }
+
+const ptrs = new Map();
+let pinch = 0, drag = null;
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (document.activeElement) document.activeElement.blur();
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (S.lesson) return;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan: e.button > 0 || S.tool === 'pan', moved: 0 };
+});
+cv.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch); pinch = d; return; }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  if (drag.pan) { cam.auto = false; cam.x -= dx / cam.k; cam.y -= dy / cam.k; return; }
+  if (S.tool === 'shake') {
+    shake.v += clamp(dx * 0.02, -0.5, 0.5);
+    if (S.season !== 'winter' && Math.abs(dx) > 4 && Math.random() < 0.5 && falling.length < 140) dropLeaf(e.clientX, e.clientY);
+  }
+});
+function endPointer(e) {
+  ptrs.delete(e.pointerId);
+  if (drag && S.tool === 'plant' && !drag.pan && drag.moved < 12 && !S.lesson && e.type === 'pointerup') { const o = origin(); plantAt((drag.sx - o.ox) / cam.k); }
+  drag = null;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaY * (e.deltaMode === 1 ? 30 : 1); zoomAt(e.clientX, e.clientY, Math.exp(-clamp(dy, -240, 240) * 0.0018)); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+function buildUI() {
+  const click = (id, fn) => $(id).addEventListener('click', fn);
+  chips('scenes', Object.keys(SPECIES).map(k => [k, SPECIES[k].label]), setScene);
+  chips('seasons', SEASONS, k => { S.season = k; falling = []; syncUI(); updateStats(); });
+  chips('skies', SKIES, k => { S.sky = k; syncUI(); });
+  for (const id of ['dur', 'wind', 'leaf', 'thick']) $(id).addEventListener('input', e => { S[id] = +e.target.value; syncUI(); });
+  let wait = 0;
+  for (const id of ['iter', 'angle', 'wobble']) $(id).addEventListener('input', e => {
+    S[id] = +e.target.value; syncUI();
+    clearTimeout(wait); wait = setTimeout(() => { if (id === 'iter') { rebuild(false); } else rebuild(true); if (cam.auto) fitCam(); updateStats(); }, 90);
+  });
+  click('btn-play', togglePlay);
+  click('btn-restart', () => { S.playing = true; if (S.lesson) lessonRound(1); else restart(); });
+  click('btn-again', () => { S.playing = true; if (S.lesson) toggleLesson(); restart(); });
+  click('btn-new', () => { if (S.lesson) toggleLesson(); newSeed(); });
+  click('btn-reset', () => { S.season = 'summer'; S.sky = 'sunset'; S.dur = 14; S.wind = 30; S.seed = 7; setScene('cherry'); });
+  click('btn-lesson', toggleLesson);
+  click('btn-turtle', () => { S.turtle = !S.turtle; syncUI(); });
+  click('btn-maths', () => { S.maths = !S.maths; syncUI(); updateStats(); layout(); if (cam.auto) fitCam(); });
+  click('btn-apply', applyRule); click('btn-surprise', surprise);
+  click('btn-ctl', () => setCtl(!$('ctl').classList.contains('show')));
+  const centre = () => [area.x + area.w / 2, area.y + area.h / 2];
+  click('btn-zin', () => zoomAt(...centre(), 1.5)); click('btn-zout', () => zoomAt(...centre(), 1 / 1.5));
+  click('btn-home', fitCam);
+  click('btn-save', saveImage); click('btn-share', share);
+  click('btn-hud', toggleHud); click('btn-showhud', toggleHud);
+  click('btn-tour', () => openTour(0));
+  click('btn-credits', () => $('credits').classList.add('show'));
+  click('credits-x', () => $('credits').classList.remove('show'));
+  $('credits').addEventListener('click', e => { if (e.target === $('credits')) $('credits').classList.remove('show'); });
+  window.addEventListener('keydown', e => {
+    if ($('tour').classList.contains('show')) {          // keys drive the tour and nothing behind it
+      if (e.key === 'Escape') closeTour(); else if (e.key === 'ArrowRight') $('tour-next').click(); else if (e.key === 'ArrowLeft' && tourAt > 0) openTour(tourAt - 1);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return;
+    const k = e.key.toLowerCase(), names = Object.keys(SPECIES);
+    if (k === ' ') { e.preventDefault(); if (!e.repeat) togglePlay(); }
+    else if (k === 'escape') { if ($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if (hudHidden) toggleHud(); else if ($('ctl').classList.contains('show')) setCtl(false); }
+    else if (k >= '1' && k <= '9') setScene(names[+k - 1]);
+    else if (k === 't') $('btn-again').click(); else if (k === 'n') $('btn-new').click(); else if (k === 'x') $('btn-reset').click();
+    else if (k === 'l') toggleLesson();
+    else if (k === 'c') $('btn-ctl').click(); else if (k === 'h') toggleHud(); else if (k === 'r') $('btn-home').click();
+    else if (k === '+' || k === '=') $('btn-zin').click(); else if (k === '-' || k === '_') $('btn-zout').click();
+  });
+  window.addEventListener('keyup', e => { if (e.key === ' ' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !$('tour').classList.contains('show')) e.preventDefault(); });
+}
+
+// ------------------------------------------------------------------
+// Layout and the frame loop
+// ------------------------------------------------------------------
+// the part of the screen not covered by the panel, the readouts or the buttons
+function fitArea() {
+  if (hudHidden) { area = { x: 8, y: 8, w: W - 16, h: H - 30 }; return; }
+  const open = $('ctl').classList.contains('show');
+  const below = S.maths && W <= 900 ? $('math') : $('result');
+  let x = 14, y = below.offsetTop + below.offsetHeight + 8;
+  const bottom = $('dock').getBoundingClientRect().top - 18;
+  if (open && W > 900) x = 312;
+  const right = (open || S.maths) && W > 900 ? 312 : 14;
+  if (open && W <= 900) y = $('ctl').offsetTop + $('ctl').offsetHeight + 6;
+  area = { x, y, w: Math.max(80, W - x - right), h: Math.max(80, bottom - y) };
+}
+const lower = (() => {
+  const all = [...$('ctl-body').children], at = all.findIndex(e => e.tagName === 'H4' && e.textContent === 'SEASON');
+  return all.slice(at);
+})();
+function splitPanel() {
+  const grow = $('grow');                     // GROW AGAIN and NEW SEED line up with the top row on wide screens
+  if (W > 900) { if (grow.parentNode !== $('ctl2-body')) $('ctl2-body').prepend(grow); }
+  else if (grow.parentNode !== $('ctl-body')) $('sceneNote').after(grow);
+  const to = $(W > 900 ? 'ctl2-body' : 'ctl-body');
+  if (lower[0].parentNode !== to) to.append(...lower);
+}
+const statsBox = document.querySelector('.stats');
+function placeStats() {                        // wide screens: under the left panel; phones: at the top
+  const side = W > 900;
+  if (side !== (statsBox.parentNode === document.body)) {
+    if (side) document.body.appendChild(statsBox); else $('result').prepend(statsBox);
+    statsBox.classList.toggle('side', side);
+  }
+  statsBox.style.top = side ? ($('ctl').classList.contains('show') ? $('ctl').offsetTop + $('ctl').offsetHeight + 8 : 52) + 'px' : '';
+}
+function layout() {
+  placeStats();
+  splitPanel();
+  placeStats();
+  placeMaths();
+  const above = S.maths ? $('math') : $('result');
+  $('ctl').style.top = W > 900 ? '' : (above.offsetTop + above.offsetHeight + 6) + 'px';
+  // wide screens: the panels reach down to the same line as the bottom buttons
+  const bars = [...$('dock').querySelectorAll('.dock-group')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  // each panel ends right after its last button; it only scrolls when the screen is too short
+  const low = bars.length && Math.min(...bars.map(r => r.left)) > 306 ? Math.round(H - Math.max(...bars.map(r => r.bottom))) : 150;
+  for (const id of ['ctl', 'ctl2']) { const st = $(id).style; st.bottom = W > 900 ? 'auto' : ''; st.maxHeight = W > 900 ? (H - 52 - low - (id === 'ctl2' ? (S.maths ? $('math').offsetHeight + 8 : 0) : statsBox.offsetHeight + 8)) + 'px' : ''; }
+  placeMaths();
+  placeStats();
+  const was = [area.x, area.y, area.w, area.h].join();
+  fitArea();
+  if (cam.auto && plants.length && was !== [area.x, area.y, area.w, area.h].join()) fitCam();
+}
+function resize() {
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  bgKey = ''; layout();
+}
+let prev = performance.now(), statsAt = 0, fitAt = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = clamp((now - prev) / 1000, 0, 1 / 10); prev = now;
+  if (now - fitAt > 400) { layout(); fitAt = now; }
+  if (S.playing && !document.hidden) {
+    clock += dt;
+    if (S.lesson) lessonTick(dt);
+    else for (const P of plants) if (P.g < 1.2) P.g = Math.min(1.2, P.g + dt / S.dur);
+    // the shaken plant swings back like a spring
+    shake.v += (-shake.x * 26 - shake.v * 2.6) * dt; shake.x = clamp(shake.x + shake.v * dt, -0.7, 0.7);
+  }
+  draw(S.playing ? dt : 0);
+  if (now - statsAt > 120) { updateStats(); statsAt = now; }
+}
+
+$('ctl').classList.add('show'); $('ctl2').classList.add('show'); $('btn-ctl').classList.add('active');      // controls are open by default, on every screen
+buildUI();
+resize();
+plants = [makePlant(SPECIES.oak, 0, 700, { seed: 7, iter: 2, angle: 27, wobble: 40 })];
+updateStats(); layout();
+if (!readHash()) setScene('cherry');
+window.addEventListener('resize', resize);
+$('loading').classList.add('done');
+requestAnimationFrame(frame);
+})();
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+
+</body>
+</html>
