@@ -451,10 +451,6 @@ Didymos Moon Simulator - RameshVerse (rameshverse.com)
   body.hud-hidden #dock, body.hud-hidden #reticle, body.hud-hidden .corner,
   body.hud-hidden #scanlines, body.hud-hidden #vignette, body.hud-hidden #flight-hud,
   body.hud-hidden #surfnav, body.hud-hidden #surfcap, body.hud-hidden #btn-exit-surf{opacity:0 !important;pointer-events:none !important;}       /* surface view too: the LOOK AT / latitude bar, the caption and the exit button */
-  #btn-showhud{display:none;position:fixed;right:18px;top:18px;z-index:80;opacity:.28;}
-  body.hud-hidden.surf #btn-showhud{opacity:0;}
-  #btn-showhud:hover{opacity:1;}
-  body.hud-hidden #btn-showhud{display:block;}
 
   input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:pointer;}
 
@@ -636,7 +632,7 @@ Didymos Moon Simulator - RameshVerse (rameshverse.com)
 <div id="toast"></div>
 
 <div id="hint">DRAG TO ROTATE · SCROLL / PINCH TO ZOOM · CLICK A WORLD TO FLY TO IT
-  <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH WORLDS &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>O</kbd>ORBITS &nbsp; <kbd>L</kbd>LABELS &nbsp; <kbd>H</kbd>HIDE HUD &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
+  <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH WORLDS &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>O</kbd>ORBITS &nbsp; <kbd>L</kbd>LABELS &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
 <div id="scale-note">TO SCALE — TRUE DISTANCES &amp; SIZES</div>
 <div id="scalebar"><div class="txt"></div><div class="bar"></div></div>
 <div id="watermark">rameshverse.com</div>
@@ -666,13 +662,12 @@ Didymos Moon Simulator - RameshVerse (rameshverse.com)
     <button class="btn" id="btn-labels" title="Names: smart / major moons only / off (L)">LABELS: SMART</button>
 
     <button class="btn" id="btn-share" title="Copy a link to this exact view and date">SHARE</button>
-    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-spin" title="Turn the view slowly by itself">AUTO SPIN: OFF</button>
     <button class="btn" id="btn-reset">RESET</button>
     <button class="btn" id="btn-tour" title="Guided tour: how to use the simulator">HELP</button>
     <button class="btn" id="btn-credits" title="Data and image credits">CREDITS</button>
   </div>
 </div>
-<button class="btn" id="btn-showhud">SHOW HUD</button>
 
 <datalist id="moon-list"></datalist>
 
@@ -1758,7 +1753,11 @@ let clickStartX=0, clickStartY=0;
 renderer.domElement.addEventListener('pointerdown', e=>{clickStartX=e.clientX;clickStartY=e.clientY;});
 renderer.domElement.addEventListener('click', e=>{
   if(Math.abs(e.clientX-clickStartX)>=4 || Math.abs(e.clientY-clickStartY)>=4) return;
-  if(surf) return;
+  if(surf){       // in the surface view, a click on empty sky or ground lets go of the LOOK AT choice and its red ring
+    const t = find && find.t;
+    if(t && !(t.inFront && Math.hypot(t.sx-e.clientX, t.sy-e.clientY) < Math.max(15, (t.px||0)+9))){ find = null; surfFind.value = ''; findRing.style.display = 'none'; }
+    return;
+  }
   const b = pickAt(e.clientX, e.clientY);
   if(b) selectBody(b); else if(locked) deselect();
 });
@@ -2019,10 +2018,13 @@ $('btn-orbits').addEventListener('click', ()=>{ orbitMode = (orbitMode+1)%3; set
 $('btn-labels').addEventListener('click', ()=>{ labelMode = (labelMode+1)%3; $('btn-labels').textContent = 'LABELS: ' + ['SMART','MAJOR','OFF'][labelMode]; });
 
 function toggleHud(){
-  const on = document.body.classList.toggle('hud-hidden');
-  if(on) showToast('HUD HIDDEN — PRESS H TO BRING IT BACK');
+  document.body.classList.toggle('hud-hidden');
 }
-$('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+let autoSpin = false;
+function setSpin(on){
+  autoSpin = on; const b = $('btn-spin'); b.classList.toggle('active', on); b.textContent = on ? 'AUTO SPIN: ON' : 'AUTO SPIN: OFF';
+}
+$('btn-spin').addEventListener('click', ()=>setSpin(!autoSpin));
 const dockToggle = $('dock-toggle');
 function setDock(on){
   dockEl.classList.toggle('open', on); dockToggle.classList.toggle('active', on);
@@ -2042,7 +2044,7 @@ function resetView(){
   $('btn-labels').textContent = 'LABELS: SMART';
   camFocus.set(0,0,0); lockOffset.set(0,0,0);
   targetRadius = DEFAULT_RADIUS; targetTheta = sunAz() + 0.75; targetPhi = DEFAULT_PHI;
-  if(paused) togglePause(); if(timeDir < 0) setReverse(false);
+  if(paused) togglePause(); if(timeDir < 0) setReverse(false); setSpin(false);
   speedEl.value = DEFAULT_SPEED; setSpeedFromSlider(DEFAULT_SPEED);
   setSimJD(jdNow()); setHighlight(null);
 }
@@ -2147,52 +2149,230 @@ const landGeo = new THREE.BufferGeometry();
   landGeo.setAttribute('position', new THREE.BufferAttribute(landPos,3)); landGeo.setAttribute('aCol', new THREE.BufferAttribute(landCol,3));
   landGeo.setIndex(idx);
 })();
-const landMat = new THREE.ShaderMaterial({
-  extensions:{derivatives:true},
-  uniforms:{ uObs:{value:new THREE.Vector3()}, uSun:{value:new THREE.Vector3(0,1,0)}, uNep:{value:new THREE.Vector3(0,1,0)}, uNepK:{value:0}, uRise:{value:1}, uShine:{value:new THREE.Vector3(1,0.93,0.85)} },
-  vertexShader:`
-    #include <common>
-#include <logdepthbuf_pars_vertex>
-
-    attribute vec3 aCol;
-    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
-    void main(){
-      vP = position; vNrm = normal; vCol = aCol;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
-#include <logdepthbuf_vertex>
-
-    }`,
-  fragmentShader:`
-    #include <common>
-#include <logdepthbuf_pars_fragment>
-
-    uniform vec3 uObs, uSun, uNep, uShine; uniform float uNepK, uRise;
-    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
-    float h31(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-    float vn3(vec3 x){
-      vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
-      return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
-                 mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z);
-    }
-    void main(){
-#include <logdepthbuf_fragment>
-
-      vec3 n = normalize(vNrm);
-      float d = length(vP - uObs);
-      // fine bumps from screen-space derivatives: pebbles and grit that the mesh is too coarse to carry (they are fixed to the body, so they hold still as you walk)
-      float hb = vn3(vP*4.0)*0.6 + vn3(vP*13.0)*0.35 + vn3(vP*41.0)*0.15*(1.0 - smoothstep(1.5, 12.0, d));
-      vec3 dx = dFdx(vP), dy = dFdy(vP); float hx = dFdx(hb), hy = dFdy(hb);
-      vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
-      n = normalize(abs(det)*n - sign(det)*(hx*r1 + hy*r2)*0.028*(1.0 - smoothstep(6.0, 90.0, d)));
-      vec3 col = vCol*(0.90 + 0.20*vn3(vP*1.7))*(0.82 + 0.36*vn3(vP*9.0))*(0.9 + 0.2*hb);
-      float sunL = max(dot(n, uSun), 0.0)*uRise*1.3;       // the Sun is the only real light; uRise eases the daylight in and out (see landFrame)
-      vec3 light = sunL*vec3(1.0, 0.953, 0.878) + uShine*max(dot(n, uNep), 0.0)*uNepK + vec3(0.006, 0.006, 0.007);
-      gl_FragColor = vec4(col*light, 1.0);
-    }`
-});
+// ---- the ground's look: a dusty, gritty surface lit only by the Sun (and a little by the other body), with real cast shadows ----
+const SH_N = isMobile() ? 1024 : 2048;
+const mkShadow = () => { const t = new THREE.WebGLRenderTarget(SH_N, SH_N, {minFilter:THREE.NearestFilter, magFilter:THREE.NearestFilter}); t.texture.generateMipmaps = false; return t; };
+const shNear = mkShadow(), shFar = mkShadow();
+const landU = { uObs:{value:new THREE.Vector3()}, uSun:{value:new THREE.Vector3(0,1,0)}, uNep:{value:new THREE.Vector3(0,1,0)}, uNepK:{value:0}, uRise:{value:1}, uShine:{value:new THREE.Vector3(1,0.93,0.85)},
+  uShN:{value:shNear.texture}, uShF:{value:shFar.texture}, uMatN:{value:new THREE.Matrix4()}, uMatF:{value:new THREE.Matrix4()}, uTexel:{value:1/SH_N} };
+const BODY_VERT = `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  attribute vec3 aCol;
+  varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
+  void main(){
+    #ifdef USE_INSTANCING
+      vec4 p = instanceMatrix*vec4(position,1.0);
+      vNrm = normalize(mat3(instanceMatrix)*normal);
+    #else
+      vec4 p = vec4(position,1.0);
+      vNrm = normal;
+    #endif
+    vP = p.xyz; vCol = aCol;
+    gl_Position = projectionMatrix * modelViewMatrix * p;
+    #include <logdepthbuf_vertex>
+  }`;
+const BODY_FRAG = `
+  #include <common>
+  #include <packing>
+  #include <logdepthbuf_pars_fragment>
+  uniform vec3 uObs, uSun, uNep, uShine; uniform float uNepK, uRise, uTexel;
+  uniform sampler2D uShN, uShF; uniform mat4 uMatN, uMatF;
+  varying vec3 vP; varying vec3 vNrm; varying vec3 vCol;
+  float h31(vec3 p){ p = fract(mod(p, 289.0)*vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y)*p.z); }
+  float vn3(vec3 x){
+    vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
+    return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
+               mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z);
+  }
+  float bumps(vec3 p, float fa, float fb1){ return vn3(p*3.0)*0.5 + vn3(p*11.0)*0.35*fa + vn3(p*31.0)*0.18*fb1; }
+  // 1 = in sunlight, 0 = in shadow; "inside" says whether this point is covered by this shadow map
+  float shadowAt(sampler2D map, mat4 m, vec3 p, float bias, out float inside){
+    vec4 q = m*vec4(p,1.0); vec3 c = q.xyz/q.w*0.5 + 0.5;
+    vec2 e = abs(c.xy - 0.5)*2.0; inside = 1.0 - smoothstep(0.85, 0.98, max(e.x, e.y));
+    if(inside <= 0.0) return 1.0;
+    vec2 t = c.xy/uTexel - 0.5, f = fract(t), b = (floor(t) + 0.5)*uTexel;
+    float s00 = step(c.z - bias, unpackRGBAToDepth(texture2D(map, b))), s10 = step(c.z - bias, unpackRGBAToDepth(texture2D(map, b + vec2(uTexel, 0.0))));
+    float s01 = step(c.z - bias, unpackRGBAToDepth(texture2D(map, b + vec2(0.0, uTexel)))), s11 = step(c.z - bias, unpackRGBAToDepth(texture2D(map, b + vec2(uTexel))));
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+  }
+  void main(){
+    #include <logdepthbuf_fragment>
+    vec3 V = uObs - vP; float d = length(V); V /= max(d, 1e-4);
+    vec3 flatN = normalize(cross(dFdx(vP), dFdy(vP)));
+    if(dot(flatN, V) < 0.0) flatN = -flatN;
+    vec3 n = normalize(vNrm);
+    #ifdef ROCK
+      n = normalize(mix(flatN, n, 0.15));           // hard, broken faces
+    #endif
+    // grit and pebbles that the mesh is too coarse to carry (fixed to the body, so they hold still as you walk)
+    float fa = 1.0 - smoothstep(4.0, 30.0, d), fb1 = 1.0 - smoothstep(1.5, 10.0, d);
+    float hb = bumps(vP, fa, fb1), e = 0.015;
+    vec3 gr = vec3(bumps(vP + vec3(e,0,0), fa, fb1), bumps(vP + vec3(0,e,0), fa, fb1), bumps(vP + vec3(0,0,e), fa, fb1)) - hb;
+    gr /= e; gr -= n*dot(gr, n);
+    n = normalize(n - gr*0.028*(1.0 - smoothstep(8.0, 70.0, d)));
+    float peb = smoothstep(0.62, 0.80, vn3(vP*7.0))*fa;       // lighter and darker stones in the dust
+    float dark = smoothstep(0.64, 0.82, vn3(vP*5.0 + 31.0))*fa;
+    vec3 col = vCol*(0.80 + 0.40*vn3(vP*0.35))*(0.88 + 0.24*vn3(vP*1.7))*(0.86 + 0.28*mix(0.5, vn3(vP*23.0), fb1))*(1.0 + 0.24*peb - 0.22*dark);
+    // cast shadows
+    vec3 sp = vP + flatN*(0.07 + d*0.0015) + uSun*0.06;
+    float inN, inF, sn = shadowAt(uShN, uMatN, sp, 0.00013, inN), sf = shadowAt(uShF, uMatF, sp + flatN*0.35, 0.0006, inF);
+    float lit = mix(mix(1.0, sf, inF), sn, inN);
+    #ifdef ROCK
+      lit *= smoothstep(-0.02, 0.12, dot(flatN, uSun));      // faces turned away from the Sun
+    #endif
+    lit *= smoothstep(-0.12, 0.02, dot(normalize(vP), uSun));      // the far side of the body is in its own shadow
+    // dusty airless rock: brighter than plain matt paint at a slant (Lommel-Seeliger)
+    float mu0 = max(dot(n, uSun), 0.0), mu = max(dot(n, V), 0.05);
+    float refl = mu0 > 0.0 ? mix(mu0, 2.0*mu0/(mu0 + mu)*0.6, 0.45) : 0.0;
+    vec3 light = refl*lit*uRise*1.75*vec3(1.0, 0.953, 0.878) + uShine*max(dot(n, uNep), 0.0)*uNepK + vec3(0.008, 0.008, 0.010);
+    #ifdef ROCK
+      light += vec3(0.055, 0.050, 0.044)*uRise*(0.6 - 0.4*dot(n, normalize(vP)));      // sunlight thrown back up by the ground
+    #endif
+    gl_FragColor = vec4(col*light, 1.0);
+  }`;
+const bodyMat = rock => new THREE.ShaderMaterial({ extensions:{derivatives:true}, uniforms:landU, defines:rock ? {ROCK:1} : {}, vertexShader:BODY_VERT, fragmentShader:BODY_FRAG, side:rock ? THREE.FrontSide : THREE.DoubleSide });
+const landMat = bodyMat(false);
 const landMesh = new THREE.Mesh(landGeo, landMat); landMesh.frustumCulled = false; landMesh.visible = false; landMesh.scale.setScalar(1e-6);       // the mesh is in metres, in the body's own axes; one metre = 1e-6 scene units
 scene.add(landMesh);
 
+// ---- the height of the ground ----
+const NO_ROCKS = 1;                       // a "point spacing" so wide that the painter leaves all its boulders out
+function relief(x, y, z, R, spacing){     // gentle humps and hollows, metres; (x,y,z) a direction, R the radius there in metres
+  const X = x*R, Y = y*R, Z = z*R;
+  let h = (vn(X/11+3.1, Y/11+7.7, Z/11+1.3) - 0.5)*1.6;
+  if(spacing < 3) h += (vn(X/3+9.2, Y/3+2.4, Z/3+5.1) - 0.5)*0.5*(1 - spacing/3);
+  if(spacing < 0.8) h += (vn(X/0.9+1.7, Y/0.9+4.2, Z/0.9+8.8) - 0.5)*0.14*(1 - spacing/0.8);
+  return h;
+}
+const _gP = [0,0,0,0];
+function terrainH(b, x, y, z){
+  (b === haumea ? PL.didymosFn : PL.dimorphosFn)(x, y, z, Math.asin(clampN(y)), 0, _gP, NO_ROCKS);
+  return _gP[3]*1000 + relief(x, y, z, b.shapeFn(x, y, z)*1000, 0);
+}
+
+// ---- the boulders: angular 3D rocks, each in a fixed place on the body ----
+function rockShape(seed){
+  const R = rng(seed), g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  const cuts = []; for(let i=0;i<9;i++) cuts.push({n:new THREE.Vector3(R()*2-1, R()*2-1, R()*2-1).normalize(), d:0.55+0.3*R()});
+  const o = [R()*9, R()*9, R()*9];
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p, i).normalize();
+    v.multiplyScalar(0.8 + 0.45*vn(v.x*1.6+o[0], v.y*1.6+o[1], v.z*1.6+o[2]) + 0.16*(vn(v.x*5+o[0], v.y*5+o[1], v.z*5+o[2]) - 0.5));
+    for(const c of cuts){ const e = v.dot(c.n) - c.d; if(e > 0) v.addScaledVector(c.n, -e); }      // flat broken faces
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const SHAPES = [11, 23, 37, 51].map(rockShape);
+// each size of rock has its own grid: cell = spacing (m), range = how far out it is drawn (m), a..b = radius (m)
+const ROCK_LAYERS = {
+  DIDYMOS:[{cell:0.75, range:14, prob:0.75, a:0.05, b:0.24, pw:2.2, max:1400}, {cell:2.6, range:48, prob:0.55, a:0.2, b:0.9, pw:2.4, max:1200}, {cell:9, range:170, prob:0.42, a:0.7, b:2.8, pw:2.4, max:1100}, {cell:32, range:520, prob:0.35, a:2.5, b:7.0, pw:2.2, max:600}],
+  DIMORPHOS:[{cell:0.7, range:14, prob:0.85, a:0.05, b:0.24, pw:2.0, max:1400}, {cell:2.2, range:45, prob:0.72, a:0.2, b:0.8, pw:2.2, max:1200}, {cell:7, range:200, prob:0.55, a:0.7, b:3.0, pw:2.4, max:1100}]
+};
+const rockMat = bodyMat(true);
+const rockSets = [];          // one for each layer: an instanced mesh per shape, and the rocks big enough to stand on
+const shadowScene = new THREE.Scene();
+const depthMat = new THREE.ShaderMaterial({ side:THREE.DoubleSide,
+  vertexShader:`void main(){ vec4 p = vec4(position,1.0);
+    #ifdef USE_INSTANCING
+      p = instanceMatrix*p;
+    #endif
+    gl_Position = projectionMatrix*modelViewMatrix*p; }`,
+  fragmentShader:`#include <packing>
+    void main(){ gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }` });
+const shadowGround = new THREE.Mesh(landGeo, depthMat); shadowGround.frustumCulled = false; shadowScene.add(shadowGround);
+for(let li=0; li<4; li++){
+  const set = {key:'', at:new THREE.Vector3(), solid:[], meshes:[]};
+  const cap = [1400, 1200, 1100, 600][li];
+  SHAPES.forEach(sh => {
+    const g = sh.clone(), per = Math.ceil(cap/SHAPES.length*1.5);
+    const tint = new THREE.InstancedBufferAttribute(new Float32Array(per*3), 3); g.setAttribute('aCol', tint);
+    const m = new THREE.InstancedMesh(g, rockMat, per); m.frustumCulled = false; m.count = 0; landMesh.add(m);
+    const sm = new THREE.InstancedMesh(g, depthMat, per); sm.instanceMatrix = m.instanceMatrix; sm.frustumCulled = false; sm.count = 0; shadowScene.add(sm);
+    set.meshes.push({m, sm, tint, per});
+  });
+  rockSets.push(set);
+}
+const _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _rp = new THREE.Vector3(), _rs = new THREE.Vector3(), _ru = new THREE.Vector3();
+function rockHash(x, y, z, k){ let h = Math.imul(x,0x27d4eb2d) ^ Math.imul(y,0x165667b1) ^ Math.imul(z,0x9e3779b1) ^ Math.imul(k,0x2545f491); h = Math.imul(h^(h>>>15),0x85ebca6b); h = Math.imul(h^(h>>>13),0xc2b2ae35); return ((h^(h>>>16))>>>0)/4294967296; }
+function fillLayer(b, li, L, eye){
+  const set = rockSets[li], c = L.cell, R = L.range, n0 = sfNl.clone(), Rm = b.shapeFn(n0.x, n0.y, n0.z)*1000, s0 = n0.clone().multiplyScalar(Rm + terrainH(b, n0.x, n0.y, n0.z));
+  set.solid.length = 0; const count = [0,0,0,0]; let total = 0;
+  const lo = [Math.floor((s0.x-R)/c), Math.floor((s0.y-R)/c), Math.floor((s0.z-R)/c)], hi = [Math.floor((s0.x+R)/c), Math.floor((s0.y+R)/c), Math.floor((s0.z+R)/c)];
+  for(let ix=lo[0]; ix<=hi[0]; ix++) for(let iy=lo[1]; iy<=hi[1]; iy++) for(let iz=lo[2]; iz<=hi[2]; iz++){
+    const px = (ix+0.5)*c, py = (iy+0.5)*c, pz = (iz+0.5)*c, dx = px-s0.x, dy = py-s0.y, dz = pz-s0.z, d2 = dx*dx+dy*dy+dz*dz;
+    if(d2 > (R+c)*(R+c)) continue;
+    if(Math.abs(dx*n0.x+dy*n0.y+dz*n0.z + d2/(2*Rm)) > c + 4 + 0.2*Math.sqrt(d2)) continue;       // nowhere near the surface
+    if(rockHash(ix,iy,iz,li+1) > L.prob) continue;
+    const jx = (ix+rockHash(ix,iy,iz,11))*c, jy = (iy+rockHash(ix,iy,iz,12))*c, jz = (iz+rockHash(ix,iy,iz,13))*c, len = Math.hypot(jx,jy,jz) || 1;
+    const x = jx/len, y = jy/len, z = jz/len, sm = b.shapeFn(x, y, z)*1000;
+    if(len - sm < -c*0.5 || len - sm >= c*0.5) continue;       // each patch of ground takes its rock from one cell only
+    const h = terrainH(b, x, y, z), dist = Math.hypot(x*(sm+h)-s0.x, y*(sm+h)-s0.y, z*(sm+h)-s0.z);
+    if(dist > R) continue;
+    let r = L.a + (L.b-L.a)*Math.pow(rockHash(ix,iy,iz,14), L.pw);
+    r *= smooth(R, R*0.78, dist);       // rocks grow in gently at the edge of their range
+    if(r < 0.02 || total >= L.max) continue;
+    if(li > 0 && surf.spot && Math.hypot(x-surf.spot.x, y-surf.spot.y, z-surf.spot.z)*sm < r*5 + 3) continue;
+    const k = Math.min(3, Math.floor(rockHash(ix,iy,iz,15)*4)), set_k = set.meshes[k];
+    if(count[k] >= set_k.per) continue;
+    const ay = 0.55 + 0.4*rockHash(ix,iy,iz,16), sx = r*(0.8+0.6*rockHash(ix,iy,iz,17)), sz = r*(0.75+0.5*rockHash(ix,iy,iz,18));
+    _ru.set(x, y, z);
+    _rq.setFromUnitVectors(Y_AXIS, _ru);
+    _rq.multiply(_rq2.setFromAxisAngle(Y_AXIS, rockHash(ix,iy,iz,19)*TWO_PI)).multiply(_rq2.setFromAxisAngle(X_AXIS, (rockHash(ix,iy,iz,20)-0.5)*0.6));
+    _rp.copy(_ru).multiplyScalar(sm + h + r*ay*0.25);       // part buried
+    set_k.m.setMatrixAt(count[k], _rm.compose(_rp, _rq, _rs.set(sx, r*ay, sz)));
+    const t = 0.75 + 0.5*rockHash(ix,iy,iz,21), warm = (rockHash(ix,iy,iz,22)-0.5)*0.06, base = b === haumea ? [0.40,0.365,0.325] : [0.43,0.395,0.35];
+    set_k.tint.array.set([base[0]*t*(1+warm), base[1]*t, base[2]*t*(1-warm)], count[k]*3);
+    if(r > 0.3) set.solid.push(x, y, z, Math.max(sx, sz)*0.9, r*ay*1.0);
+    count[k]++; total++;
+  }
+  set.meshes.forEach((s, k) => { s.m.count = s.sm.count = count[k]; s.m.instanceMatrix.needsUpdate = true; s.tint.needsUpdate = true; });
+}
+let shadowDirty = true;
+function rocksUpdate(b){
+  const layers = ROCK_LAYERS[b.name] || [];
+  _rp.copy(sfNl).multiplyScalar(b.shapeFn(sfNl.x, sfNl.y, sfNl.z)*1000);
+  const eye = _rp.clone();
+  for(let li=0; li<4; li++){
+    const set = rockSets[li], L = layers[li], key = b.name + b.reg;
+    if(!L){ set.meshes.forEach(s=>{ s.m.count = s.sm.count = 0; }); set.solid.length = 0; set.key = ''; continue; }
+    if(set.key !== key || set.at.distanceTo(eye) > L.range*0.1){ set.key = key; set.at.copy(eye); fillLayer(b, li, L, eye); shadowDirty = true; }
+  }
+}
+// how high the rock under your feet stands above the ground (metres), so you ride over boulders
+function rockTop(b, n){
+  let top = 0; const Rm = b.shapeFn(n.x, n.y, n.z)*1000;
+  for(const set of rockSets){
+    if(set.key !== b.name + b.reg) continue;
+    const a = set.solid;
+    for(let i=0;i<a.length;i+=5){
+      const dx = a[i]-n.x, dy = a[i+1]-n.y, dz = a[i+2]-n.z, q = (dx*dx+dy*dy+dz*dz)*Rm*Rm/(a[i+3]*a[i+3]);
+      if(q < 1) top = Math.max(top, a[i+4]*Math.sqrt(1-q));
+    }
+  }
+  return top;
+}
+
+// ---- shadows: the ground and rocks seen from the Sun, once close round you (fine) and once far out (coarse) ----
+const shCamN = new THREE.OrthographicCamera(-28, 28, 28, -28, 1, 1200), shCamF = new THREE.OrthographicCamera(-260, 260, 260, -260, 1, 1200);
+const lastSun = new THREE.Vector3(), lastAt = new THREE.Vector3();
+let lastGround = null;
+function shadowPass(b){
+  const sun = landU.uSun.value, at = _rp.copy(sfNl).multiplyScalar(b.shapeFn(sfNl.x, sfNl.y, sfNl.z)*1000);
+  const ground = b.name + b.reg + landC0.x.toFixed(7) + landC0.y.toFixed(7);
+  if(!shadowDirty && ground === lastGround && sun.angleTo(lastSun) < 0.002 && at.distanceTo(lastAt) < 4) return;
+  shadowDirty = false; lastGround = ground; lastSun.copy(sun); lastAt.copy(at);
+  [[shCamN, shNear, landU.uMatN], [shCamF, shFar, landU.uMatF]].forEach(([cam, rt, mat])=>{
+    cam.position.copy(at).addScaledVector(sun, 600);
+    cam.up.copy(Math.abs(sun.y) > 0.9 ? X_AXIS : Y_AXIS);
+    cam.lookAt(at); cam.updateMatrixWorld();
+    mat.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(shadowScene, cam);
+  });
+  renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
+}
 const L_TMP = [0,0,0,0];
 let landC0 = new THREE.Vector3(), landReady = false, landJob = null;
 const landHor = new Float32Array(L_NS); let landHorOn = false;       // (kept for the name-hiding test in updateScreenSpace; the ground curves away right below the horizon, so it is not needed here)
@@ -2210,8 +2390,8 @@ function landJobRun(job, budgetMs){      // does as many rings as fit in the tim
     for(let j=0;j<L_NS;j++){
       const cs = landCs[j], sn = landSn[j], k = (i*L_NS+j)*3;
       const x = c0[0]*ct + (e0[0]*cs + tg[0]*sn)*st, y = c0[1]*ct + (e0[1]*cs + tg[1]*sn)*st, z = c0[2]*ct + (e0[2]*cs + tg[2]*sn)*st;
-      paint(x, y, z, Math.asin(y > 1 ? 1 : y < -1 ? -1 : y), 0, L_TMP, lod);
-      const rr = (fn(x, y, z) + L_TMP[3])*1000;
+      paint(x, y, z, Math.asin(y > 1 ? 1 : y < -1 ? -1 : y), 0, L_TMP, NO_ROCKS);        // the boulders are real 3D rocks now, so the ground mesh carries only craters and gentle relief
+      const sm = fn(x, y, z)*1000, rr = sm + L_TMP[3]*1000 + relief(x, y, z, sm, lod*1000);
       jobPos[k] = x*rr; jobPos[k+1] = y*rr; jobPos[k+2] = z*rr;
       jobCol[k] = L_TMP[0]; jobCol[k+1] = L_TMP[1]; jobCol[k+2] = L_TMP[2];
     }
@@ -2233,8 +2413,7 @@ function updateSky(){ renderer.setClearColor(0x000000, 1); skyScene.visible = tr
 const ZERO3 = new THREE.Vector3();
 const clampN = v => v < -1 ? -1 : v > 1 ? 1 : v;
 const partnerOf = b => b === haumea ? dimorphos : haumea;
-const _gP = [0,0,0,0];
-function groundH(b, n){ (b === haumea ? PL.didymosFn : PL.dimorphosFn)(n.x, n.y, n.z, Math.asin(clampN(n.y)), 0, _gP, 0); return _gP[3]*1000; }      // the height of the ground (metres) above the smooth shape, at a direction in the body's own axes
+function groundH(b, n){ return terrainH(b, n.x, n.y, n.z) + rockTop(b, n); }      // the height of what is under your feet (metres) above the smooth shape, at a direction in the body's own axes
 const wN0 = new THREE.Vector3(), wNl = new THREE.Vector3(), wEl = new THREE.Vector3(), wTl = new THREE.Vector3(), wTmp = new THREE.Vector3();
 function landFrame(b){       // place the ground under the camera and light it
   if(landBody !== b || !landReady){ buildLand(b, surf.lat, surf.lon); }
@@ -2263,6 +2442,8 @@ function landFrame(b){       // place the ground under the camera and light it
   const T = solarLight(b);
   surf.rise = surf.rise == null ? T : surf.rise + (T - surf.rise)*(1 - Math.exp(-frameDt/0.6));
   u.uRise.value = surf.rise;
+  rocksUpdate(b);
+  shadowPass(b);
 }
 
 // The share of sunlight that reaches the spot where you stand. On Didymos, Dimorphos can cross the Sun's disc: it is worked out for your own spot, not for the middle of the world, so a partial eclipse only dims the
@@ -2354,7 +2535,7 @@ function surfaceCamera(){
   // the ground under your feet: the eye rides over the boulders (smoothly, so stepping on a rock does not jolt the picture)
   const gH = groundH(b, sfNl);
   surf.eyeG = surf.eyeG == null ? gH : surf.eyeG + (gH - surf.eyeG)*(1 - Math.exp(-frameDt*14));
-  const alt = Math.max(0.3, surf.eyeG + EYE_H + Math.max(0, surf.jy));      // metres above the smooth shape
+  const alt = surf.eyeG + EYE_H + Math.max(0, surf.jy);      // metres above the smooth shape
   if(!surf.eyeL) surf.eyeL = new THREE.Vector3();
   surf.eyeL.copy(sfNl).multiplyScalar(b.shapeFn(sfNl.x, sfNl.y, sfNl.z)*1000).addScaledVector(wNl, alt);        // the eye in the body's own axes, metres (for the ground's shader)
   camFocus.copy(b === haumea ? ZERO3 : b.wp).add(sfP).addScaledVector(sfN, alt*1e-6);
@@ -2380,7 +2561,7 @@ function aimAt(out){       // yaw and pitch that point at the target now
 function facePartner(){
   surfFrame(); const pt = partnerOf(surf.b); sfD.copy(pt.wp).sub(surf.b.wp).sub(sfP).normalize();
   surf.yaw = Math.atan2(sfD.dot(sfRight), sfD.dot(sfFwd)); surf.pitch = Math.max(-0.2, Math.min(1.5, Math.asin(clampN(sfD.dot(sfN)))));
-  surf.pitch = Math.min(surf.pitch, 0.30);       // keep the horizon and some ground in view
+  surf.pitch = Math.min(surf.pitch, surf.b === haumea ? 0.30 : 0.12);       // keep the horizon and some ground in view
 }
 function updateSurfCap(){
   const b = surf.b, la = Math.round(surf.lat), lo = Math.round(surf.lon), pt = partnerOf(b), PN = pt.name;
@@ -2407,9 +2588,13 @@ function enterSurface(b){
   const upAt = (la, lo) => new THREE.Vector3(Math.cos(la*DEG)*Math.cos(lo*DEG), Math.sin(la*DEG), -Math.cos(la*DEG)*Math.sin(lo*DEG));
   {          // stand where the Sun is up and the other body is in the sky too
     const pB = toBody(partnerOf(b).wp.clone().sub(b.wp)), sB = toBody(sunDir);
-    let best = -2, bl = 0, bla = 20;
-    for(const la of [20, -20, 40, -40]) for(let lo = -180; lo < 180; lo += 3){ const u = upAt(la, lo), s = Math.min(u.dot(sB), u.dot(pB)*1.3); if(s > best){ best = s; bl = lo; bla = la; } }
+    let best = -1e9, bl = 0, bla = 20;
+    for(const la of [0, 20, -20, 40, -40, 60, -60]) for(let lo = -180; lo < 180; lo += 3){
+      const u = upAt(la, lo), nr = shapeNormal(b.shapeFn, u, new THREE.Vector3()), sh = Math.asin(clampN(nr.dot(sB)))/DEG, ph = Math.asin(clampN(nr.dot(pB)))/DEG;      // heights above the local ground
+      const s = -Math.abs(sh - 24) - 3*Math.max(0, 14 - ph) - 1.5*Math.max(0, ph - 30) - (sh < 6 ? 60 : 0);      // Sun about 24 degrees up, the other body above the horizon but low enough to see with the ground
+      if(s > best){ best = s; bl = lo; bla = la; } }
     surf.lat = bla; surf.lon = bl;
+    surf.spot = upAt(bla, bl);
   }
   landBody = null; landReady = false; find = null; surfFind.value = ''; updateFindOptions();
   document.body.classList.add('surf');
@@ -2582,7 +2767,7 @@ const TOUR_STEPS = [
   {t:'THE DART IMPACT', sel:'#view-group', dock:true, bm:'Under ⚙, DART IMPACT jumps to 25 minutes before the crash and plays it at a gentle pace.', b:'On 26 September 2022 a 580 kg spacecraft hit Dimorphos head-on at 6.14 km/s. The orbit shrank from 1.189 to 1.152 km and became 33 minutes shorter, and the moon was reshaped. Press DART IMPACT under ⚙ to watch it: the orbit line, the period and the shape of Dimorphos all change at the moment of impact. COMPARE ORBIT, next to it, draws the old orbit and the new one together, and a ring shows where Dimorphos would be without the crash.'},
   {t:'CONTROL TIME', sel:'#time-group', dock:true, bm:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date.', b:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date from 1950 to 2150. The real Dimorphos’s position is only reliable for a few years either side of 2022. ECLIPSE SEASON jumps to the time when the Sun lies in the plane of the orbit, so that the two bodies shade and cross each other every 12 hours.'},
   {t:'STAND ON AN ASTEROID', b:'Select Didymos or Dimorphos and press SURFACE VIEW. You land on a dark, boulder-strewn surface, in a place where the Sun and the other body are in the sky. Walk with WASD and jump with SPACE. The real gravity is tens of thousands of times weaker than Earth’s, so the jump here is made ordinary enough to enjoy. On Didymos the day is only 2.26 hours long, so the Sun and Dimorphos rise and set quickly. Use LOOK AT to find the Sun or the other body.', bm:'Select Didymos or Dimorphos and press SURFACE VIEW, then drag to look around. (Walking with WASD needs a keyboard.)'},
-  {t:'SHARE & RECORD', sel:'#view-group', dock:true, bm:'Under ⚙ you will also find SHARE, which copies a link to this view and date, and HIDE HUD for clean recordings.', b:'SHARE copies a link to exactly this view and date, and HIDE HUD (H) gives clean screens for recording. Press ⓘ on any body for its full details.'}
+  {t:'SHARE & RECORD', sel:'#view-group', dock:true, bm:'Under ⚙ you will also find SHARE, which copies a link to this view and date, and AUTO SPIN, which turns the view slowly by itself.', b:'SHARE copies a link to exactly this view and date, and AUTO SPIN turns the view slowly by itself. Press ⓘ on any body for its full details.'}
 ];
 const tour = {active:false, i:0};
 function showTourStep(){
@@ -2649,6 +2834,7 @@ function animate(){
       if(lockOffset.lengthSq() < 1e-16) lockOffset.set(0,0,0);
       follow.worldPos(tmpA); camFocus.copy(tmpA).add(lockOffset);
     }
+    if(autoSpin && !dragging && !panning) targetTheta += dt*0.08;
     updateCamera();
   }
   // floating origin: everything is placed relative to what the camera looks at, so tiny moons stay rock-steady

@@ -423,16 +423,12 @@ Mars Moons Simulator - RameshVerse (rameshverse.com)
   }
   #toast.on{opacity:1;}
 
-  /* H: hide the whole HUD for clean screen recordings */
+  /* clean screen recordings */
   body.hud-hidden #topbar, body.hud-hidden #top-controls, body.hud-hidden #panel,
   body.hud-hidden #hint, body.hud-hidden #legend, body.hud-hidden #scale-note, body.hud-hidden #scalebar,
   body.hud-hidden #dock, body.hud-hidden #reticle, body.hud-hidden .corner,
   body.hud-hidden #scanlines, body.hud-hidden #vignette, body.hud-hidden #flight-hud,
   body.hud-hidden #surfnav, body.hud-hidden #surfcap, body.hud-hidden #btn-exit-surf{opacity:0 !important;pointer-events:none !important;}       /* surface view too: the LOOK AT / latitude bar, the caption and the exit button */
-  #btn-showhud{display:none;position:fixed;right:18px;top:18px;z-index:80;opacity:.28;}
-  body.hud-hidden.surf #btn-showhud{opacity:0;}
-  #btn-showhud:hover{opacity:1;}
-  body.hud-hidden #btn-showhud{display:block;}
 
   input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:pointer;}
 
@@ -613,7 +609,7 @@ Mars Moons Simulator - RameshVerse (rameshverse.com)
 <div id="toast"></div>
 
 <div id="hint">DRAG TO ROTATE · SCROLL / PINCH TO ZOOM · CLICK A WORLD TO FLY TO IT
-  <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH WORLDS &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>O</kbd>ORBITS &nbsp; <kbd>L</kbd>LABELS &nbsp; <kbd>H</kbd>HIDE HUD &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
+  <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH WORLDS &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>O</kbd>ORBITS &nbsp; <kbd>L</kbd>LABELS &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
 <div id="scale-note">TO SCALE — TRUE DISTANCES &amp; SIZES</div>
 <div id="scalebar"><div class="txt"></div><div class="bar"></div></div>
 <div id="watermark">rameshverse.com</div>
@@ -641,13 +637,12 @@ Mars Moons Simulator - RameshVerse (rameshverse.com)
     <button class="btn" id="btn-labels" title="Names: smart / major moons only / off (L)">LABELS: SMART</button>
     <button class="btn" id="btn-atmo" title="Show / hide the glow of Mars's thin atmosphere">ATMOSPHERE: ON</button>
     <button class="btn" id="btn-share" title="Copy a link to this exact view and date">SHARE</button>
-    <button class="btn" id="btn-hud" title="Hide the HUD for clean recordings (H)">HIDE HUD</button>
+    <button class="btn" id="btn-spin" title="Slowly turn the view around">AUTO SPIN: OFF</button>
     <button class="btn" id="btn-reset">RESET</button>
     <button class="btn" id="btn-tour" title="Guided tour: how to use the simulator">HELP</button>
     <button class="btn" id="btn-credits" title="Data and image credits">CREDITS</button>
   </div>
 </div>
-<button class="btn" id="btn-showhud">SHOW HUD</button>
 
 <datalist id="moon-list"></datalist>
 
@@ -2071,10 +2066,11 @@ $('btn-orbits').addEventListener('click', ()=>{ orbitMode = (orbitMode+1)%3; set
 $('btn-labels').addEventListener('click', ()=>{ labelMode = (labelMode+1)%3; $('btn-labels').textContent = 'LABELS: ' + ['SMART','MAJOR','OFF'][labelMode]; });
 $('btn-atmo').addEventListener('click', ()=>{ atmoOn = !atmoOn; $('btn-atmo').textContent = 'ATMOSPHERE: ' + (atmoOn ? 'ON' : 'OFF'); });
 function toggleHud(){
-  const on = document.body.classList.toggle('hud-hidden');
-  if(on) showToast('HUD HIDDEN — PRESS H TO BRING IT BACK');
+  document.body.classList.toggle('hud-hidden');
 }
-$('btn-hud').addEventListener('click', toggleHud); $('btn-showhud').addEventListener('click', toggleHud);
+let autoSpin = false;
+const SPIN_SPEED = 0.08;       // radians per second (one turn in about 80 seconds)
+$('btn-spin').addEventListener('click', ()=>{ autoSpin = !autoSpin; $('btn-spin').textContent = 'AUTO SPIN: ' + (autoSpin ? 'ON' : 'OFF'); });
 const dockToggle = $('dock-toggle');
 function setDock(on){
   dockEl.classList.toggle('open', on); dockToggle.classList.toggle('active', on);
@@ -2231,6 +2227,8 @@ function cr(k, cell, prob, rmin, rmax, depth, rim, fresh, seed, cp, dust){
   craterLayer(LG.X, LG.Z, cell, prob, rmin, rmax, depth, rim, fresh, seed, cp, dust);
   LO.h = h0 + (LO.h-h0)*k; LO.br = b0 + (LO.br-b0)*k; LO.a = a0 + (LO.a-a0)*k;
 }
+// Phobos is grooved and heavily cratered; Deimos lies under a thick blanket of dust, so its craters are fewer and half filled
+const SMALL_LAND = {1:{dens:1.0, deep:1.0, hill:240, fresh:0.6, groove:3.5}, 2:{dens:0.7, deep:0.6, hill:170, fresh:0.45, groove:0}};
 function landSample(kind, X, Z, r){
   LO.h = 0; LO.br = 0; LO.dk = 0; LO.ln = 0; LO.a = 0; LO.b = 0; LO.c = 0;
   LG.X = X; LG.Z = Z;
@@ -2254,17 +2252,21 @@ function landSample(kind, X, Z, r){
     if(r < 30000) cr(1, 800, 0.6*dens, 0.1, 0.32, 0.2, 0.08, 0.5, 65);
     if(r < 7000) cr(1, 200, 0.65*dens, 0.1, 0.32, 0.25, 0.1, 0.5, 66);
     if(r < 1600) cr(1, 50, 0.7*dens, 0.1, 0.32, 0.28, 0.1, 0.5, 67);
-  } else {                 // PHOBOS (1) and DEIMOS (2): small icy worlds, so the craters are big compared with the whole moon, and the ground is rougher and more broken
-    const sd = kind*10, hi = kind === 1, dens = hi ? 0.9 : 0.55;       // Phobos is heavily cratered; Deimos is smoothed by a blanket of dust, so it has fewer, shallower craters
-    LO.h += (lfb(X/4000, Z/4000, 4)-0.5)*(hi ? 380 : 240)*far;
-    LO.h += (lfb(X/160, Z/160, 3)-0.5)*5*far;
-    cr(1, 60000, 0.3*dens, 0.1, 0.32, 0.09, 0.04, 0.8, 71+sd, 0.02);
-    cr(1, 20000, 0.4*dens, 0.1, 0.32, 0.1, 0.04, 0.8, 72+sd, 0.015);
-    cr(1, 6000, 0.5*dens, 0.1, 0.32, 0.12, 0.05, 0.8, 73+sd, 0.01);
-    if(r < 60000) cr(1, 2000, 0.55*dens, 0.1, 0.32, 0.15, 0.06, 0.8, 74+sd, 0);
-    if(r < 20000) cr(1, 600, 0.6*dens, 0.1, 0.32, 0.2, 0.08, 0.8, 75+sd);
-    if(r < 5000) cr(1, 150, 0.65*dens, 0.1, 0.32, 0.25, 0.1, 0.8, 76+sd);
-    if(r < 1200) cr(1, 40, 0.7*dens, 0.1, 0.32, 0.28, 0.1, 0.8, 77+sd);
+  } else {                 // PHOBOS (1) and DEIMOS (2): dark dust over broken rock, rolling ground full of craters of every size
+    const sd = kind*10, T = SMALL_LAND[kind];       // T: how crowded with craters, how deep they still are, how hilly (metres), how bright the fresh ejecta is
+    // the noise is turned between scales so its grid never lines up into straight ridges
+    LO.h += (lfb(X/1100 + 3.1, Z/1100, 3)-0.5)*T.hill;
+    LO.h += (lfb((X*0.8-Z*0.6)/190, (X*0.6+Z*0.8)/190, 3)-0.5)*16;
+    LO.h += (lfb((X*0.28+Z*0.96)/34, (Z*0.28-X*0.96)/34, 3)-0.5)*2.6;
+    if(T.groove){          // Phobos's long, shallow grooves, running roughly side by side
+      const ph = (X*0.86 + Z*0.5)/230 + 0.9*lfb(X/900+5, Z/900, 3), st = Math.abs(Math.sin(ph*Math.PI));
+      LO.h -= T.groove*Math.exp(-(st/0.13)*(st/0.13))*(0.5 + lfb(X/300, Z/300+9, 2));
+    }
+    cr(T.deep, 1500, 0.55*T.dens, 0.14, 0.34, 0.2, 0.07, 0.3*T.fresh, 71+sd, 0);
+    cr(T.deep, 480, 0.65*T.dens, 0.12, 0.34, 0.24, 0.08, 0.4*T.fresh, 72+sd, 0);
+    cr(T.deep, 160, 0.7*T.dens, 0.1, 0.34, 0.3, 0.09, 0.6*T.fresh, 73+sd);
+    if(r < 1200) cr(T.deep, 55, 0.7*T.dens, 0.1, 0.34, 0.34, 0.1, 0.7*T.fresh, 74+sd);
+    if(r < 500) cr(T.deep, 19, 0.7*T.dens, 0.1, 0.34, 0.34, 0.1, 0.6*T.fresh, 75+sd);
   }
   return LO.h;
 }
@@ -2280,6 +2282,37 @@ const landGeo = new THREE.BufferGeometry();
   landGeo.setAttribute('position', new THREE.BufferAttribute(landPos,3)); landGeo.setAttribute('aCol', new THREE.BufferAttribute(landCol,3)); landGeo.setAttribute('aAux', new THREE.BufferAttribute(landAux,3)); landGeo.setAttribute('aAux2', new THREE.BufferAttribute(landAux2,3));
   landGeo.setIndex(idx);
 })();
+// The tiny moons get their own, much tighter rings: their horizon is only a few hundred metres away, so all the detail goes close by
+const SMALL_RMAX = 2500, SMALL_POW = 2.4;
+const landRS = new Float32Array(L_NR);
+for(let i=0;i<L_NR;i++) landRS[i] = i === 0 ? 0 : 3 + SMALL_RMAX*Math.pow(i/(L_NR-1), SMALL_POW);
+let gRmax = L_RMAX, gPow = 3.4, landCl0 = 1;       // the ring spacing of the ground now drawn, and the fixed cosine that keeps a tiny moon's features from sliding as you walk
+// how high the ground hides the sky from each point, in 8 directions (tangent of the angle), so the Sun can cast real shadows as it moves
+const landH0a = new Float32Array(L_NR*L_NS*4), landH1a = new Float32Array(L_NR*L_NS*4), jobH0 = new Float32Array(L_NR*L_NS*4), jobH1 = new Float32Array(L_NR*L_NS*4);
+const oH0 = new Float32Array(L_NR*L_NS*4), oH1 = new Float32Array(L_NR*L_NS*4);
+landH0a.fill(-10); landH1a.fill(-10);
+landGeo.setAttribute('aHor0', new THREE.BufferAttribute(landH0a,4)); landGeo.setAttribute('aHor1', new THREE.BufferAttribute(landH1a,4));
+function ringH(P, rmax, pow, x, z){       // height of a ground buffer at any point
+  const r = Math.hypot(x, z), f = r <= 3 ? 0 : Math.min(L_NR-1.001, (L_NR-1)*Math.pow((r-3)/rmax, 1/pow));
+  const i0 = Math.min(L_NR-2, Math.floor(f)), t = f - i0;
+  let a = Math.atan2(z, x); if(a < 0) a += TWO_PI;
+  const jf = a/TWO_PI*L_NS, j0 = Math.floor(jf)%L_NS, j1 = (j0+1)%L_NS, u = jf - Math.floor(jf);
+  const h0 = P[(i0*L_NS+j0)*3+1]*(1-u) + P[(i0*L_NS+j1)*3+1]*u, h1 = P[((i0+1)*L_NS+j0)*3+1]*(1-u) + P[((i0+1)*L_NS+j1)*3+1]*u;
+  return h0*(1-t) + h1*t;
+}
+const HOR_STEPS = [2.5, 6, 12, 24, 48, 100, 220, 480], HOR_CS = [], HOR_SN = [];
+for(let k=0;k<8;k++){ HOR_CS.push(Math.cos(k*TWO_PI/8)); HOR_SN.push(Math.sin(k*TWO_PI/8)); }
+function horizonRing(i){
+  for(let j=0;j<L_NS;j++){
+    const n = i*L_NS+j, x = jobPos[n*3], y = jobPos[n*3+1], z = jobPos[n*3+2];
+    for(let k=0;k<8;k++){
+      let m = -10;
+      for(const d of HOR_STEPS){ const e = (ringH(jobPos, SMALL_RMAX, SMALL_POW, x + HOR_CS[k]*d, z + HOR_SN[k]*d) - y)/d; if(e > m) m = e; }
+      if(k < 4) jobH0[n*4+k] = m; else jobH1[n*4+k-4] = m;
+    }
+  }
+}
+
 const landMat = new THREE.ShaderMaterial({
   extensions:{derivatives:true},
   uniforms:{ uObs:{value:new THREE.Vector3(0,1.7,0)}, uQ:{value:new THREE.Vector2(0,0)}, uFade:{value:1}, uSign:{value:1}, uSun:{value:new THREE.Vector3(0,1,0)}, uNep:{value:new THREE.Vector3(0,1,0)}, uNepK:{value:0}, uEcl:{value:1}, uPal:{value:0}, uRise:{value:1}, uTime:{value:0} },
@@ -2287,10 +2320,11 @@ const landMat = new THREE.ShaderMaterial({
     #include <common>
 #include <logdepthbuf_pars_vertex>
 
-    attribute vec3 aCol; attribute vec3 aAux; attribute vec3 aAux2;
+    attribute vec3 aCol; attribute vec3 aAux; attribute vec3 aAux2; attribute vec4 aHor0; attribute vec4 aHor1;
+    varying vec4 vHor0; varying vec4 vHor1;
     varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux; varying vec3 vAux2;
     void main(){
-      vP = position; vNrm = normal; vCol = aCol; vAux = aAux; vAux2 = aAux2;
+      vHor0 = aHor0; vHor1 = aHor1; vP = position; vNrm = normal; vCol = aCol; vAux = aAux; vAux2 = aAux2;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
 #include <logdepthbuf_vertex>
 
@@ -2300,10 +2334,28 @@ const landMat = new THREE.ShaderMaterial({
 #include <logdepthbuf_pars_fragment>
 
     uniform vec3 uObs, uSun, uNep; uniform vec2 uQ; uniform float uFade, uSign; uniform float uNepK, uEcl, uPal, uRise, uTime, uHaze; uniform vec3 uShine, uSkyC;
-    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux; varying vec3 vAux2;
+    varying vec3 vP; varying vec3 vNrm; varying vec3 vCol; varying vec3 vAux; varying vec3 vAux2; varying vec4 vHor0; varying vec4 vHor1;
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+    float pits(vec2 p){       // one small impact pit in some cells of a grid: a bowl with a low rim
+      vec2 i = floor(p), f = fract(p);
+      if(h21(i + 17.3) > 0.55) return 0.0;
+      float rad = 0.10 + 0.14*h21(i + 5.1);        // small enough that the rim never crosses into the next cell
+      float d = length(f - (0.4 + 0.2*vec2(h21(i + 1.7), h21(i + 9.2))))/rad;
+      return rad*((d < 1.0 ? d*d - 1.0 : 0.0) + 0.45*exp(-(d - 1.0)*(d - 1.0)*14.0));
+    }
+    float horizonAt(float az){       // az in eighths of a turn
+      float h[8];
+      h[0] = vHor0.x; h[1] = vHor0.y; h[2] = vHor0.z; h[3] = vHor0.w; h[4] = vHor1.x; h[5] = vHor1.y; h[6] = vHor1.z; h[7] = vHor1.w;
+      float a = 0.0, b = 0.0;
+      for(int k=0;k<8;k++){
+        float w = mod(az - float(k) + 8.0, 8.0);
+        if(w < 1.0){ a += h[k]*(1.0 - w); }
+        if(w > 7.0){ a += h[k]*(w - 7.0); }
+      }
+      return a;
+    }
     void main(){
 #include <logdepthbuf_fragment>
 
@@ -2324,7 +2376,22 @@ const landMat = new THREE.ShaderMaterial({
       vec3 col = vCol * (0.9 + 0.2*m2) * mix(1.0, 0.78 + 0.45*(m4*0.6 + m5*0.4), mid);
       float slope = 1.0 - n.y;
       vec3 emis = vec3(0.0);
-      {                        // the painted map's colour is the base: dark basalt sand, pale dust, fresh craters, pebbles and rocks
+      if(uPal > 0.5){          // Phobos and Deimos: a blanket of dust and grit, dotted with small pits
+        vec2 q2 = mat2(0.8, 0.6, -0.6, 0.8)*q;
+        // detail fades out as it gets too fine for the screen, judged by how much ground one pixel covers, so it never breaks into speckles
+        float px = length(fwidth(q));
+        float g1 = 1.0 - smoothstep(0.03, 0.10, px), g2 = 1.0 - smoothstep(0.12, 0.45, px), g3 = 1.0 - smoothstep(3.0, 14.0, d);
+        float relief = pits(q2/1.3)*1.3*g1 + pits(q/5.5 + 31.0)*5.5*g2*0.8 + vn(q2*5.0)*0.05*g3 + vn(q*1.7)*0.12*g1;
+        vec3 n0 = normalize(vNrm);
+        float sx = dFdx(relief), sy = dFdy(relief);
+        vec3 s1 = cross(dy, n0), s2 = cross(n0, dx); float dt2 = dot(dx, s1);
+        n = normalize(abs(dt2)*n0 - sign(dt2)*(sx*s1 + sy*s2)*0.4);
+        float blot = vn(q2*0.021)*0.6 + vn(q*0.11)*0.4;
+        col = vCol*(0.92 + 0.6*blot);
+        col *= mix(1.0, 0.82 + 0.36*vn(q2*9.0), g3);
+        col *= mix(1.0, 0.86 + 0.28*vn(q*2.1), g1);
+        col = mix(col, vec3(0.55, 0.50, 0.45), clamp(vAux.x, 0.0, 1.0)*0.4*(0.5 + vn(q*0.3)));
+      } else {                 // Mars: the painted map's colour is the base: dark basalt sand, pale dust, fresh craters, pebbles and rocks
         col *= 1.0 + 0.10*(m4 - 0.5);
         col = mix(col, col*vec3(0.66, 0.62, 0.60), clamp(vAux.y, 0.0, 1.0)*0.6);
         col = mix(col, col*1.12 + vec3(0.03), clamp(vAux.x, 0.0, 1.0)*0.4);
@@ -2333,6 +2400,13 @@ const landMat = new THREE.ShaderMaterial({
         col = mix(col, col*0.5, rk*0.7);
       }
       float sunL = max(dot(n, uSun), 0.0) * uRise * 1.3;      // uRise: daylight easing in and out (see landFrame)
+      if(uPal > 0.5){
+        float mu0 = max(dot(n, uSun), 0.0), mu = max(dot(n, normalize(uObs - vP)), 0.0);
+        sunL = mix(mu0, 2.0*mu0/(mu0 + mu + 1e-4), 0.3) * uRise * 1.3;       // airless dust does not darken towards the horizon the way a smooth ball does
+        float flatS = length(uSun.xz), az = mod(atan(uSun.z, uSun.x)*1.2732395 + 8.0, 8.0);
+        float sh = smoothstep(-0.025, 0.025, uSun.y/max(flatS, 0.001) - horizonAt(az));       // is the Sun above the skyline seen from here?
+        sunL *= sh;
+      }
       vec3 light = sunL*vec3(1.0, 0.95, 0.88) + uShine*max(dot(n, uNep), 0.0)*uNepK + vec3(0.004, 0.004, 0.005);
       light += uSkyC*0.55*(0.55 + 0.45*n.y);                  // Mars's sky scatters light into the shadows
       vec3 fin = col*light + emis;
@@ -2352,25 +2426,27 @@ let landHorOn = false;
 const jobPos = new Float32Array(L_NR*L_NS*3), jobCol = new Float32Array(L_NR*L_NS*3), jobAux = new Float32Array(L_NR*L_NS*3), jobAux2 = new Float32Array(L_NR*L_NS*3);
 let landHC = 0, landHorDirty = false;
 let landQx = 0, landQz = 0, landH0 = 0;       // landH0: the height of the landing spot, which the gentle-start relief is scaled about
-const landRelief = rl => 0.12 + 0.88*lsm(80, 1600, rl);       // where the middle of the drawn ground is, in metres east / south of the landing spot: the ground's fine pattern and relief are tied to the world, not to the mesh, so recentring changes nothing you can see
+const landRelief = (rl, R) => R < 40000 ? 0.45 + 0.55*lsm(8, 90, rl) : 0.12 + 0.88*lsm(80, 1600, rl);       // on the tiny moons the full relief starts close by       // where the middle of the drawn ground is, in metres east / south of the landing spot: the ground's fine pattern and relief are tied to the world, not to the mesh, so recentring changes nothing you can see
 function landJobStart(b, lat, lon, cx, cz){
   cx = cx || 0; cz = cz || 0;
   const kind = LAND_KIND[b.name], R = b === haumea ? gaussRm(lat, lon) : b.rad*1e6;       // radius of curvature in metres (Mars is not round, the moons are)
   const la = lat*DEG, lo = lon*DEG, cl = Math.cos(la), sl = Math.sin(la);
-  LG.R = R; LG.cl = cl;
-  const job = { b, lat, lon, kind, R, texFn: LAND_TEX[b.name], i: 0, ox: lo*R*cl, oz: -la*R,
+  const clw = kind >= 1 ? landCl0 : cl;
+  LG.R = R; LG.cl = clw;
+  const job = { b, lat, lon, kind, R, texFn: LAND_TEX[b.name], i: 0, hi: 0, cl: clw, rings: kind >= 1 ? landRS : landR, ox: lo*R*clw, oz: -la*R,
     nlx: cl*Math.cos(lo), nly: sl, nlz: -cl*Math.sin(lo), elx: -Math.sin(lo), elz: -Math.cos(lo), tlx: -sl*Math.cos(lo), tly: cl, tlz: sl*Math.sin(lo), cx: cx, cz: cz, qx: landQx + cx, qz: landQz + cz };
   const rq = Math.hypot(job.qx, job.qz), s0 = landSample(kind, job.ox, job.oz, rq);
   if(landQx === 0 && landQz === 0 && cx === 0 && cz === 0) landH0 = s0;       // a fresh landing
-  job.hL = kind >= 2 ? landH0 : 0;
-  job.hC = (s0 - job.hL)*(kind >= 2 ? landRelief(rq) : 1);
+  job.hL = kind >= 1 ? landH0 : 0;
+  job.hC = (s0 - job.hL)*(kind >= 1 ? landRelief(rq, R) : 1);
   return job;
 }
 function landJobRun(job, budgetMs){      // does as many rings as fit in the time given; true when the whole ground is done
   const t0 = performance.now(), { kind, R, ox, oz, hC, qx, qz, hL, texFn, nlx, nly, nlz, elx, elz, tlx, tly, tlz } = job;
-  LG.R = R; LG.cl = Math.cos(job.lat*DEG);
+  LG.R = R; LG.cl = job.cl;
+  const rings = job.rings;
   while(job.i < L_NR){
-    const i = job.i, r = landR[i];
+    const i = job.i, r = rings[i];
     // Far away the rings are wide apart. Each point there is the average of four samples spread over its own patch, so a thin ridge or crater fades and
     // grows smoothly as the ground is rebuilt around you, instead of popping in or out depending on whether a ring happened to land on it.
     const far = false, ns = far ? 4 : 1;
@@ -2382,7 +2458,7 @@ function landJobRun(job, budgetMs){      // does as many rings as fit in the tim
         const rr = r + (far ? (m & 1 ? dr : -dr) : 0), tt = far ? (m & 2 ? da : -da) : 0;
         const x = rr*cs - tt*sn, z = rr*sn + tt*cs;
         const rl = Math.hypot(x+qx, z+qz);       // distance from the landing spot
-        h += i === 0 ? 0 : (landSample(kind, x+ox, z+oz, rl) - hL)*(kind >= 2 ? landRelief(rl) : 1) - hC;       // you land on a gentle spot, not inside a crater: the relief builds up with distance
+        h += i === 0 ? 0 : (landSample(kind, x+ox, z+oz, rl) - hL)*(kind >= 1 ? landRelief(rl, R) : 1) - hC;       // you land on a gentle spot, not inside a crater: the relief builds up with distance
         a0 += Math.min(1, LO.br); a1 += LO.dk; a2 += Math.min(1, LO.ln);
         b0 += Math.min(1, LO.a); b1 += Math.min(1, LO.b); b2 += LO.c;
         // the painted map's colour at the true place on the globe
@@ -2400,11 +2476,14 @@ function landJobRun(job, budgetMs){      // does as many rings as fit in the tim
     job.i++;
     if(performance.now() - t0 > budgetMs) break;
   }
-  return job.i >= L_NR;
+  if(job.i < L_NR) return false;
+  if(kind < 1){ if(job.hi === 0){ jobH0.fill(-10); jobH1.fill(-10); job.hi = L_NR; } return true; }
+  while(job.hi < L_NR){ horizonRing(job.hi++); if(performance.now() - t0 > budgetMs) break; }
+  return job.hi >= L_NR;
 }
 function landSkyline(){
   for(let j=0;j<L_NS;j++){      // the skyline the ground actually draws: the highest angle to any ground point in this direction, from eye height
-    let m = -1.5; for(let i=1;i<L_NR;i++){ const e = Math.atan2(landPos[(i*L_NS+j)*3+1] - 1.7, landR[i]); if(e > m) m = e; }
+    let m = -1.5; for(let i=1;i<L_NR;i++){ const e = Math.atan2(landPos[(i*L_NS+j)*3+1] - 1.7, Math.hypot(landPos[(i*L_NS+j)*3], landPos[(i*L_NS+j)*3+2])); if(e > m) m = e; }
     landHor[j] = m;
   }
   landHorOn = true; landHorDirty = false;
@@ -2414,6 +2493,7 @@ function landSkyline(){
 const oGeo = new THREE.BufferGeometry();
 const oPos = new Float32Array(L_NR*L_NS*3), oCol = new Float32Array(L_NR*L_NS*3), oAux = new Float32Array(L_NR*L_NS*3), oAux2 = new Float32Array(L_NR*L_NS*3), oNrm = new Float32Array(L_NR*L_NS*3);
 oGeo.setAttribute('position', new THREE.BufferAttribute(oPos,3)); oGeo.setAttribute('aCol', new THREE.BufferAttribute(oCol,3)); oGeo.setAttribute('aAux', new THREE.BufferAttribute(oAux,3)); oGeo.setAttribute('aAux2', new THREE.BufferAttribute(oAux2,3)); oGeo.setAttribute('normal', new THREE.BufferAttribute(oNrm,3));
+oGeo.setAttribute('aHor0', new THREE.BufferAttribute(oH0,4)); oGeo.setAttribute('aHor1', new THREE.BufferAttribute(oH1,4));
 oGeo.setIndex(landGeo.index);
 const oMat = landMat.clone(); oMat.uniforms = Object.assign({}, landMat.uniforms, { uObs:{value:new THREE.Vector3()}, uQ:{value:new THREE.Vector2()}, uFade:{value:0}, uSign:{value:-1} });
 const oldMesh = new THREE.Mesh(oGeo, oMat); oldMesh.frustumCulled = false; oldMesh.visible = false;
@@ -2425,23 +2505,101 @@ function landFadeStep(dt){
   landMat.uniforms.uFade.value = landFade; oMat.uniforms.uFade.value = landFade;
   if(landFade >= 1){ oldMesh.visible = false; landMat.uniforms.uFade.value = 1; }
 }
+// Boulders lie all over small worlds. They sit on a fixed grid tied to the ground, so the same rocks are there however you walk.
+const rockMat = new THREE.ShaderMaterial({
+  uniforms:{ uSun:landMat.uniforms.uSun, uRise:landMat.uniforms.uRise, uTint:{value:new THREE.Vector3(0.5,0.5,0.5)} },
+  vertexShader:`
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    attribute float iLit;
+    varying vec3 vN; varying vec3 vL; varying float vLit;
+    void main(){
+      vec4 p = instanceMatrix * vec4(position, 1.0);
+      vN = mat3(instanceMatrix) * normal; vL = position*4.0 + instanceMatrix[3].xyz*0.1; vLit = iLit;
+      gl_Position = projectionMatrix * modelViewMatrix * p;
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader:`
+    #include <common>
+    #include <logdepthbuf_pars_fragment>
+    uniform vec3 uSun, uTint; uniform float uRise;
+    varying vec3 vN; varying vec3 vL; varying float vLit;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }
+    float vn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
+    void main(){
+      #include <logdepthbuf_fragment>
+      vec3 n = normalize(vN);
+      vec3 col = uTint*(0.7 + 0.45*vn3(vL) + 0.25*vn3(vL*4.0));
+      float sun = max(dot(n, uSun), 0.0)*uRise*1.3*smoothstep(-0.03, 0.03, uSun.y - vLit*length(uSun.xz));
+      gl_FragColor = vec4(col*(sun*vec3(1.0, 0.95, 0.88) + vec3(0.006, 0.006, 0.007) + 0.03*uRise*max(-n.y*0.5 + 0.5, 0.0)), 1.0);
+    }`
+});
+const ROCK_MAX = 700;
+const rockSets = [0,1,2].map(v=>{
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.65 + 0.7*lh2(Math.round(x*50)+v*13.7 + Math.round(z*50)*0.31, Math.round(y*50)+v*5.3);
+    p.setXYZ(i, x*k, y*k*0.72, z*k);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('iLit', new THREE.InstancedBufferAttribute(new Float32Array(ROCK_MAX), 1));
+  const m = new THREE.InstancedMesh(g, rockMat, ROCK_MAX); m.frustumCulled = false; m.count = 0; landMesh.add(m);
+  return m;
+});
+const rockObj = new THREE.Object3D();
+function placeRocks(job){
+  const sfLocalSun = landMat.uniforms.uSun.value;
+  const count = [0,0,0];
+  if(job.kind >= 1){
+    rockMat.uniforms.uTint.value.set(...SMALL_TINT[job.b.name]);
+    const sd = job.kind*7.31;
+    // [grid size, how far out, chance per cell, smallest, largest]  (metres)
+    for(const [cell, far, prob, smin, smax] of [[3.5, 40, 0.3, 0.07, 0.45], [13, 130, 0.35, 0.3, 1.8], [55, 420, 0.4, 1.2, 7]]){
+      const i0 = Math.floor((job.ox - far)/cell), i1 = Math.floor((job.ox + far)/cell), j0 = Math.floor((job.oz - far)/cell), j1 = Math.floor((job.oz + far)/cell);
+      for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){
+        if(lh2(i*1.13+sd, j*2.71+cell) > prob) continue;
+        const x = (i + lh2(i+sd, j*0.37+1.9))*cell - job.ox, z = (j + lh2(i*0.53+4.4, j+sd))*cell - job.oz;
+        if(Math.hypot(x, z) > far || Math.hypot(x+job.qx, z+job.qz) < 3) continue;
+        const u = lh2(i*3.7+sd, j*1.3+8.8), size = smin + (smax - smin)*u*u*u;       // many small ones, few big ones
+        const v = Math.floor(lh2(i+0.77, j*5.1+sd)*3), m = rockSets[v], n = count[v];
+        if(n >= ROCK_MAX) continue;
+        const y = ringH(landPos, gRmax, gPow, x, z) - size*0.2;
+        rockObj.position.set(x, y, z);
+        rockObj.rotation.set((lh2(i,j+sd)-0.5)*0.7, lh2(j,i+sd)*TWO_PI, (lh2(i+9,j)-0.5)*0.7);
+        rockObj.scale.setScalar(size); rockObj.updateMatrix(); m.setMatrixAt(n, rockObj.matrix);
+        // how high the hills stand towards the Sun from here, so a rock in a crater's shadow is dark too
+        const ri = Math.round((L_NR-1)*Math.pow(Math.max(0, Math.hypot(x,z)-3)/gRmax, 1/gPow)), a = (Math.atan2(z, x) + TWO_PI) % TWO_PI;
+        const vi = (Math.min(L_NR-1, ri)*L_NS + Math.round(a/TWO_PI*L_NS)%L_NS)*4;
+        const az = (Math.atan2(sfLocalSun.z, sfLocalSun.x)/TWO_PI*8 + 8) % 8, k = Math.floor(az);
+        m.geometry.attributes.iLit.array[n] = Math.max(-1, (k < 4 ? landH0a : landH1a)[vi + (k%4)]);
+        count[v] = n+1;
+      }
+    }
+  }
+  rockSets.forEach((m,v)=>{ m.count = count[v]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iLit.needsUpdate = true; });
+}
 function landJobFinish(job, skipHor, fade){     // swap the finished ground in
   if(fade){
-    oPos.set(landPos); oCol.set(landCol); oAux.set(landAux); oAux2.set(landAux2); oNrm.set(landGeo.attributes.normal.array);
-    for(const k of ['position','aCol','aAux','aAux2','normal']) oGeo.attributes[k].needsUpdate = true;
+    oH0.set(landH0a); oH1.set(landH1a); oPos.set(landPos); oCol.set(landCol); oAux.set(landAux); oAux2.set(landAux2); oNrm.set(landGeo.attributes.normal.array);
+    for(const k of ['position','aCol','aAux','aAux2','normal','aHor0','aHor1']) oGeo.attributes[k].needsUpdate = true;
     oMat.uniforms.uQ.value.set(landQx, landQz);
     landOffX = -job.cx; landOffY = landHC - job.hC; landOffZ = -job.cz;
   }
   landPos.set(jobPos); landCol.set(jobCol); landAux.set(jobAux); landAux2.set(jobAux2);
   landGeo.attributes.position.needsUpdate = true; landGeo.attributes.aCol.needsUpdate = true; landGeo.attributes.aAux.needsUpdate = true; landGeo.attributes.aAux2.needsUpdate = true;
+  landH0a.set(jobH0); landH1a.set(jobH1); landGeo.attributes.aHor0.needsUpdate = true; landGeo.attributes.aHor1.needsUpdate = true;
   landGeo.computeVertexNormals();
+  if(job.kind >= 1){ gRmax = SMALL_RMAX; gPow = SMALL_POW; } else { gRmax = L_RMAX; gPow = 3.4; }
   landMat.uniforms.uPal.value = job.kind;
   landHC = job.hC; landQx = job.qx; landQz = job.qz; landMat.uniforms.uQ.value.set(landQx, landQz);
   if(skipHor){ landHorOn = false; landHorDirty = true; } else landSkyline();
+  placeRocks(job);
   landFade = 1; oldMesh.visible = false; landMat.uniforms.uFade.value = 1;
   if(fade){ landFade = 0; oldMesh.visible = true; landMat.uniforms.uFade.value = 0; oMat.uniforms.uFade.value = 0; }
 }
-function buildLand(b, lat, lon){ landQx = landQz = 0; const job = landJobStart(b, lat, lon); landJobRun(job, 1e9); landJobFinish(job, false); }
+function buildLand(b, lat, lon){ landQx = landQz = 0; landCl0 = Math.max(0.02, Math.cos(lat*DEG)); const job = landJobStart(b, lat, lon); landJobRun(job, 1e9); landJobFinish(job, false); }
 const sfBasis = new THREE.Matrix4();
 // The sky of Mars: a dome drawn over the stars. By day it is dusty butterscotch (pinker and brighter near the horizon, darker overhead), with a blue glow round the Sun that
 // grows as the Sun sinks (fine dust scatters blue light forward, so Martian sunsets are blue). The dome fades in and out, so the stars come and go smoothly through the long twilight.
@@ -2554,7 +2712,7 @@ const MOON_G = {MARS:3.72, PHOBOS:0.0057, DEIMOS:0.003};          // average sur
 const WALK_SPEED = 4.0, RUN_SPEED = 14.0;                                          // metres per second
 function groundAt(wx, wz){      // height of the ground at a point (metres east, south of the mesh centre), read from the mesh that is drawn, so nothing sinks into it
   const r = Math.hypot(wx, wz);
-  const f = r <= 3 ? 0 : Math.min(L_NR-1.001, (L_NR-1)*Math.pow((r-3)/L_RMAX, 1/3.4));
+  const f = r <= 3 ? 0 : Math.min(L_NR-1.001, (L_NR-1)*Math.pow((r-3)/gRmax, 1/gPow));
   const i0 = Math.min(L_NR-2, Math.floor(f)), t = f - i0;
   let a = Math.atan2(wz, wx); if(a < 0) a += TWO_PI;
   const jf = a/TWO_PI*L_NS, j0 = Math.floor(jf)%L_NS, j1 = (j0+1)%L_NS, u = jf - Math.floor(jf);
@@ -2575,7 +2733,8 @@ function walkStep(b, dt){
     const grounded = surf.jy <= 0 && surf.vy <= 0, speed = run ? RUN_SPEED : WALK_SPEED;
     if(grounded){ const a = 1 - Math.exp(-dt*9); surf.vx += (dx*speed - surf.vx)*a; surf.vz += (dz*speed - surf.vz)*a; }
     else if(n > 0){ const a = 1 - Math.exp(-dt*0.9); surf.vx += (dx*speed - surf.vx)*a; surf.vz += (dz*speed - surf.vz)*a; }   // a little steering in the air
-    if(k.Space && grounded && !walkKeys.jumpHeld){ surf.vy = run ? 10 : 3.2; walkKeys.jumpHeld = true; }
+    // on the tiny moons a full jump would not come down for ages, so it is kept to a small hop
+    if(k.Space && grounded && !walkKeys.jumpHeld){ surf.vy = MOON_G[b.name] < 0.05 ? Math.sqrt(2*MOON_G[b.name]*(run ? 6 : 1.5)) : (run ? 10 : 3.2); walkKeys.jumpHeld = true; }
     if(!k.Space) walkKeys.jumpHeld = false;
     const g = MOON_G[b.name] || 1.5;
     if(!grounded){ surf.vy -= g*dt; surf.jy += surf.vy*dt; if(surf.jy <= 0){ surf.jy = 0; surf.vy = 0; } }
@@ -2584,7 +2743,7 @@ function walkStep(b, dt){
   }
   const thr = 60;
   if(!surf.job && landFade >= 1 && Math.hypot(surf.wx, surf.wz) > thr){        // you have moved off the middle of the ground: start building new ground around where you are now
-    const R = b === haumea ? gaussRm(surf.lat, surf.lon) : b.rad*1e6, cl = Math.max(0.02, Math.cos(surf.lat*DEG));
+    const R = b === haumea ? gaussRm(surf.lat, surf.lon) : b.rad*1e6, cl = LAND_KIND[b.name] >= 1 ? landCl0 : Math.max(0.02, Math.cos(surf.lat*DEG));
     const lat = Math.max(-89, Math.min(89, surf.lat - surf.wz/R/DEG));
     let lon = surf.lon + surf.wx/(R*cl)/DEG; if(lon > 180) lon -= 360; else if(lon < -180) lon += 360;
     surf.job = landJobStart(b, lat, lon, surf.wx, surf.wz);
@@ -2669,6 +2828,19 @@ let llBlinkAt = 0;
 surfLL.addEventListener('animationend', ()=>surfLL.classList.remove('blink'));
 function blinkLL(){ const n = performance.now(); if(n - llBlinkAt < 500) return; llBlinkAt = n; surfLL.classList.remove('blink'); void surfLL.offsetWidth; surfLL.classList.add('blink'); }
 function setObserverUI(quiet){ surfLat.value = surf.lat; surfLon.value = surf.lon; updateSurfCap(); if(!quiet) blinkLL(); }
+// A spot on a small moon where the Sun is up and Mars stands well above the horizon (it is huge: 42 degrees across from Phobos) above the horizon.
+function smallLandingSpot(b){
+  const toP = haumea.wp.clone().sub(b.wp).normalize(), sunP = sunDir.dot(toP);
+  const side = sunDir.clone().addScaledVector(toP, -sunP), sl = side.length();
+  if(sl < 0.01) side.crossVectors(toP, NORTH);
+  side.normalize();
+  const third = new THREE.Vector3().crossVectors(toP, side).normalize(), p = (b.name === PHOBOS ? 27 : 18)*DEG;
+  // turn around the direction of Mars until the Sun is fairly low, so that craters and boulders throw long shadows
+  const c = clampN((Math.sin(24*DEG) - Math.sin(p)*sunP)/(Math.cos(p)*Math.max(0.01, sl)));
+  const up = side.multiplyScalar(Math.cos(p)*c).addScaledVector(third, Math.cos(p)*Math.sqrt(1 - c*c)).addScaledVector(toP, Math.sin(p)).applyQuaternion(surfQuat(b).clone().invert());
+  surf.lat = Math.asin(clampN(up.y))/DEG;
+  surf.lon = Math.atan2(-up.z, up.x)/DEG;
+}
 function enterSurface(b){
   if(!b || (b.kind !== 'moon' && b !== haumea)) return;
   const fromTour = !surf;
@@ -2681,10 +2853,7 @@ function enterSurface(b){
     const lonSub = Math.atan2(-fZ.z, fZ.x)/DEG;                      // the longitude where the Sun is straight overhead
     surf.lat = PL.MARS_LAND[0]; surf.lon = ((lonSub + 70 + 540) % 360) - 180;
   }
-  else {          // a moon: start in daylight, with the Sun well up, on the side of the moon that faces it now
-    fZ.copy(sunDir).applyQuaternion(fQ.copy(surfQuat(b)).invert());
-    surf.lat = (fZ.y >= 0 ? 1 : -1)*35; surf.lon = Math.atan2(-fZ.z, fZ.x)/DEG;
-  }
+  else smallLandingSpot(b);       // in daylight, with Mars above the horizon
   landKey = ''; find = null; surfFind.value = ''; updateFindOptions();
   document.body.classList.add('surf');
   surfCap.hidden = false; $('btn-exit-surf').hidden = false; surfNav.hidden = false;
@@ -2852,8 +3021,8 @@ const TOUR_STEPS = [
   {t:'PHOBOS, THE FAST MOON', b:'Phobos is a dark, lumpy rock only 22 km across, and it flies round Mars in 7 hours 39 minutes, so close that it is only 2.8 Mars radii from the centre. That is faster than Mars turns, so from the ground it rises in the west and sets in the east, up to three times a day. It is slowly spiralling in. Select Phobos and zoom in to see the huge Stickney crater.', bm:'Phobos circles Mars in under 8 hours, faster than Mars turns. Select it and zoom in.'},
   {t:'DEIMOS, THE SLOW MOON', b:'Deimos is smaller still, 12 km across, and covered in smooth dust. It circles Mars in about 30 hours, only a little slower than Mars turns, so it hangs in the sky for more than two days between rising and setting. Both moons are locked to Mars: the same long end of each always faces the planet, and their orbits are nearly circular and lie in Mars’s equator.', bm:'Deimos is tiny and slow, taking about 30 hours per orbit. Both moons keep one face to Mars.'},
   {t:'CONTROL TIME', sel:'#time-group', dock:true, bm:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date. ECLIPSE SEASON jumps to a time when the moons pass through Mars’s shadow.', b:'The ⚙ button at the bottom right opens the time controls: speed time up, run it in reverse, or jump to any date. Mars’s year is 687 days long. ECLIPSE SEASON jumps to the time (twice a Martian year) when the Sun lies in the plane of the moons’ orbits, so that Phobos and Deimos pass through Mars’s shadow every orbit and cast tiny shadows on Mars.'},
-  {t:'STAND ON MARS', b:'Select Mars and press SURFACE VIEW. You land on a dusty plain, on a landscape generated to match the map. The Sun rises and sets once every 24 h 40 min, so slow time down to enjoy a day. Walk with WASD, jump with SPACE (gravity here is 38% of Earth’s). Use LOOK AT to find the Sun, Phobos or Deimos in the sky, and watch Phobos cross the Sun. You can also stand on Phobos and Deimos, where one jump can launch you for minutes.', bm:'Select Mars, Phobos or Deimos and press SURFACE VIEW. Walk with the pad and jump. On Mars the Sun rises every 24 hours 40 minutes.'},
-  {t:'SHARE & RECORD', sel:'#view-group', dock:true, bm:'Under ⚙ you will also find SHARE, which copies a link to exactly this view and date, and HIDE HUD for clean recordings. ATMOSPHERE shows and hides the glow round Mars.', b:'SHARE copies a link to exactly this view and date, HIDE HUD (H) gives clean screens for recording, and ATMOSPHERE shows or hides the glow round Mars. Press ⓘ on any world for its full details.'}
+  {t:'STAND ON MARS', b:'Select Mars and press SURFACE VIEW. You land on a dusty plain, on a landscape generated to match the map. The Sun rises and sets once every 24 h 40 min, so slow time down to enjoy a day. Walk with WASD, jump with SPACE (gravity here is 38% of Earth’s). Use LOOK AT to find the Sun, Phobos or Deimos in the sky, and watch Phobos cross the Sun. You can also stand on Phobos and Deimos, where the ground is cratered, strewn with boulders, and gravity is so weak that one hop lasts about a minute.', bm:'Select Mars, Phobos or Deimos and press SURFACE VIEW. Walk with the pad and jump. On Mars the Sun rises every 24 hours 40 minutes.'},
+  {t:'SHARE & RECORD', sel:'#view-group', dock:true, bm:'Under ⚙ you will also find SHARE, which copies a link to exactly this view and date, and AUTO SPIN, which slowly turns the view. ATMOSPHERE shows and hides the glow round Mars.', b:'SHARE copies a link to exactly this view and date, AUTO SPIN slowly turns the view, and ATMOSPHERE shows or hides the glow round Mars. Press ⓘ on any world for its full details.'}
 ];
 const tour = {active:false, i:0};
 function showTourStep(){
@@ -2920,6 +3089,7 @@ function animate(){
       if(lockOffset.lengthSq() < 1e-16) lockOffset.set(0,0,0);
       follow.worldPos(tmpA); camFocus.copy(tmpA).add(lockOffset);
     }
+    if(autoSpin && !dragging && !panning) targetTheta += dt*SPIN_SPEED;
     updateCamera();
   }
   // floating origin: everything is placed relative to what the camera looks at, so tiny moons stay rock-steady
