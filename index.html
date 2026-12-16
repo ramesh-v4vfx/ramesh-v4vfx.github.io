@@ -4177,6 +4177,17 @@
   <div id="latestToolsList"></div>
 </aside>
 
+<!-- LATEST UPDATES (filled from GitHub commit messages that start with "new:" or "update:") -->
+<button type="button" class="latest-tools-launch" id="updatesOpen"
+        aria-expanded="false" aria-controls="updatesPanel" hidden>
+  <span>Latest Updates</span><span aria-hidden="true">▾</span>
+</button>
+<aside class="latest-tools" id="updatesPanel" aria-label="Latest updates" hidden>
+  <button type="button" class="latest-tools-close" id="updatesClose" aria-label="Minimize latest updates" title="Minimize">▴</button>
+  <h2>Latest Updates</h2>
+  <ul id="updatesList"></ul>
+</aside>
+
 <button type="button" class="category-radar-launch" id="categoryRadarOpen" hidden
         aria-expanded="true" aria-controls="categoryRadar">
   <span>System Distribution</span><span aria-hidden="true">▾</span>
@@ -7703,5 +7714,68 @@
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
  
+<style>
+  #updatesList { font-family: 'Space Mono', monospace; color: #ddd; list-style: none; margin: 0; padding: 0; font-size: 0.72rem; line-height: 1.5; }
+  #updatesList li { padding: 4px 0; overflow-wrap: anywhere; }
+  #updatesList b { color: #ff2b2b; font-weight: 400; margin-right: 6px; }
+</style>
+<script>
+  /* ── LATEST UPDATES ──
+     To show a push here, start the commit message with "new:" or "update:". */
+  (function () {
+    const API = 'https://api.github.com/repos/ramesh-v4vfx/ramesh-v4vfx.github.io/commits?per_page=100';
+    const SHOW = 5;
+    const CACHE_KEY = 'rvUpdatesCache', COLLAPSE_KEY = 'rvUpdatesCollapsed';
+    const CACHE_MS = 10 * 60 * 1000;
+
+    const panel = document.getElementById('updatesPanel');
+    const launch = document.getElementById('updatesOpen');
+    const closeBtn = document.getElementById('updatesClose');
+    const list = document.getElementById('updatesList');
+    let items = [];
+
+    function get(store, key) { try { return window[store].getItem(key); } catch (e) { return null; } }
+    function set(store, key, val) { try { window[store].setItem(key, val); } catch (e) {} }
+
+    function render() {
+      if (!items.length) return;
+      list.textContent = '';
+      items.forEach(it => {
+        const li = document.createElement('li');
+        const day = document.createElement('b');
+        day.textContent = new Date(it.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+        li.append(day, document.createTextNode(it.text));
+        list.appendChild(li);
+      });
+      const collapsed = get('localStorage', COLLAPSE_KEY) === '1';
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+    }
+
+    async function load() {
+      try {
+        const c = JSON.parse(get('sessionStorage', CACHE_KEY));
+        if (c && Date.now() - c.at < CACHE_MS) { items = c.items; render(); return; }
+      } catch (e) {}
+      try {
+        const res = await fetch(API);
+        if (!res.ok) return;
+        items = (await res.json())
+          .map(c => ({ date: c.commit.author.date,
+                       m: /^(new|update):\s*(.+)/i.exec(c.commit.message.split('\n')[0]) }))
+          .filter(c => c.m)
+          .slice(0, SHOW)
+          .map(c => ({ date: c.date, text: c.m[2] }));
+        set('sessionStorage', CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
+        render();
+      } catch (e) { /* offline or blocked: the panel stays hidden */ }
+    }
+
+    launch.addEventListener('click', () => { set('localStorage', COLLAPSE_KEY, '0'); render(); closeBtn.focus({ preventScroll: true }); });
+    closeBtn.addEventListener('click', () => { set('localStorage', COLLAPSE_KEY, '1'); render(); launch.focus({ preventScroll: true }); });
+    load();
+  })();
+</script>
+
 </body>
 </html>
