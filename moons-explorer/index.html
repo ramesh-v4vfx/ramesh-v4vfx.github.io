@@ -135,5 +135,33 @@ footer{margin-top:40px;color:var(--dim);font-size:11px;text-align:center}
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
  
+<script>
+  /* Remember opened moon simulators for the homepage's Recently Used and My Favorite Tools */
+  (function () {
+    function read(store, key, empty) {
+      try { return JSON.parse(window[store].getItem(key)) || empty; } catch (e) { return empty; }
+    }
+    function write(store, key, value) {
+      try { window[store].setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+    function onOpen(e) {
+      if (e.type === 'auxclick' && e.button !== 1) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a) return;
+      const path = new URL(a.getAttribute('href'), location.href).pathname.replace(/\/?$/, '/');
+      if (!/^\/moons-explorer\/[a-z]+-moons?-simulator\/$/.test(path)) return;
+
+      const recent = read('localStorage', 'rvRecentTools', []).filter(p => p !== path);
+      write('localStorage', 'rvRecentTools', [path, ...recent].slice(0, 20));
+
+      const usage = Object.assign(read('sessionStorage', 'rvToolUsage', {}), read('localStorage', 'rvToolUsage', {}));
+      usage[path] = { n: ((usage[path] && usage[path].n) || 0) + 1, t: Date.now() };
+      write('localStorage', 'rvToolUsage', usage);
+      write('sessionStorage', 'rvToolUsage', usage);
+    }
+    document.addEventListener('click', onOpen, true);
+    document.addEventListener('auxclick', onOpen, true);
+  })();
+</script>
 </body>
 </html>
