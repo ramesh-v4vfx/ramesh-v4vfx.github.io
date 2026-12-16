@@ -4101,7 +4101,7 @@
   <button type="button" class="popular-tools-close" id="popularToolsClose" aria-label="Minimize most popular tools" title="Minimize">▴</button>
   <h2>Most Popular Tools</h2>
   <div id="popularToolsList"></div>
-  <button type="button" class="popular-tools-expand" id="popularToolsExpand">▾ Show all</button>
+  <button type="button" class="popular-tools-expand" id="popularToolsExpand">▾ Show more</button>
 </aside>
 
 </div><!-- /left-rail -->
@@ -4164,6 +4164,17 @@
   <button type="button" class="unfinished-close" id="unfinishedClose" aria-label="Minimize unfinished business" title="Minimize">▴</button>
   <h2>Unfinished Business</h2>
   <div id="unfinishedList"></div>
+</aside>
+
+<!-- TRENDING THIS WEEK (top 5; hidden until /api/trending returns data) -->
+<button type="button" class="latest-tools-launch" id="trendingOpen"
+        aria-expanded="false" aria-controls="trendingPanel" hidden>
+  <span>Trending This Week</span><span aria-hidden="true">▾</span>
+</button>
+<aside class="latest-tools" id="trendingPanel" aria-label="Trending this week" hidden>
+  <button type="button" class="latest-tools-close" id="trendingClose" aria-label="Minimize trending tools" title="Minimize">▴</button>
+  <h2>Trending This Week</h2>
+  <div id="trendingList"></div>
 </aside>
 
 <!-- LATEST ADDITIONS (the 10 newest tools; filled by script from data-added dates on the cards) -->
@@ -5308,8 +5319,8 @@
      "Load Most Popular Tools" fetch — replacing the .then(apps => {...})
      body — or keep it as a second fetch if you'd rather not touch
      that block. */
-    const POPULAR_TOOLS_CAP = 9;
-  let popularToolsExpanded = false;
+    const POPULAR_STEPS = [5, 10];   // then all
+  let popularStep = 0;             // 0 = top 5, 1 = top 10, 2 = all
 
   function renderPopularToolsWithTrend(apps) {
     const STORAGE_KEY = 'rvPopularViewsSnapshot';
@@ -5331,7 +5342,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
     } catch (e) { /* storage unavailable — fail silently */ }
 
-    const visibleApps = popularToolsExpanded ? apps : apps.slice(0, POPULAR_TOOLS_CAP);
+    const visibleApps = apps.slice(0, POPULAR_STEPS[popularStep] || apps.length);
 
     visibleApps.forEach((app, index) => {
       const prevViews = previous[app.slug];
@@ -5356,13 +5367,14 @@
     });
 
     if (expandBtn) {
-      if (apps.length > POPULAR_TOOLS_CAP) {
+      if (apps.length > POPULAR_STEPS[0]) {
+        const showingAll = visibleApps.length === apps.length;
         expandBtn.style.display = 'block';
-        expandBtn.textContent = popularToolsExpanded
-        ? `▴ Show top ${POPULAR_TOOLS_CAP}`
-        : `▾ Show all (${apps.length})`;
+        expandBtn.textContent = showingAll ? `▴ Show top ${POPULAR_STEPS[0]}`
+          : popularStep === 0 && apps.length > POPULAR_STEPS[1] ? '▾ Show more'
+          : `▾ Show all (${apps.length})`;
         expandBtn.onclick = () => {
-          popularToolsExpanded = !popularToolsExpanded;
+          popularStep = showingAll ? 0 : popularStep + 1;
           renderPopularToolsWithTrend(apps);
         };
       } else {
@@ -6143,13 +6155,13 @@
 <script>
   /* ── RECENTLY USED TOOLS ──
      Remembers the last tools this visitor opened (in their own browser,
-     via localStorage) and lists up to 10 of them above System Distribution.
+     via localStorage) and lists up to 5 of them.
      A tool counts as "opened" when its link is clicked from anywhere on
      this page: the tool grid, the hero button, or Most Popular Tools. */
   (function () {
     const KEY          = 'rvRecentTools';
     const COLLAPSE_KEY = 'rvRecentToolsCollapsed';
-    const SHOW = 10;   // how many are displayed
+    const SHOW = 5;    // how many are displayed
     const KEEP = 20;   // how many are remembered (spares cover tools removed from the site later)
 
     const panel    = document.getElementById('recentTools');
@@ -7774,6 +7786,57 @@
     launch.addEventListener('click', () => { set('localStorage', COLLAPSE_KEY, '0'); render(); closeBtn.focus({ preventScroll: true }); });
     closeBtn.addEventListener('click', () => { set('localStorage', COLLAPSE_KEY, '1'); render(); launch.focus({ preventScroll: true }); });
     load();
+  })();
+</script>
+
+<style>
+  #trendingList { display: flex; flex-direction: column; gap: 4px; }
+</style>
+<script>
+  /* ── TRENDING THIS WEEK ── views in the last 7 days, from rameshverse-api */
+  (function () {
+    const API = 'https://rameshverse-api.ramesh-rkvfx.workers.dev/api/trending';
+    const COLLAPSE_KEY = 'rvTrendingCollapsed';
+    const panel = document.getElementById('trendingPanel');
+    const launch = document.getElementById('trendingOpen');
+    const closeBtn = document.getElementById('trendingClose');
+    const list = document.getElementById('trendingList');
+
+    function show() {
+      let collapsed = false;
+      try { collapsed = localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) {}
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+    }
+    function toggle(collapsed, focusEl) {
+      try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (e) {}
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+      focusEl.focus({ preventScroll: true });
+    }
+    closeBtn.addEventListener('click', () => toggle(true, launch));
+    launch.addEventListener('click', () => toggle(false, closeBtn));
+
+    fetch(API)
+      .then(r => r.ok ? r.json() : [])
+      .then(apps => {
+        if (!apps.length) return;
+        apps.slice(0, 5).forEach((app, i) => {
+          const a = document.createElement('a');
+          a.className = 'popular-tool-item';
+          a.href = '/' + app.slug + '/';
+          [['popular-rank', i + 1], ['popular-name', app.name], ['popular-views', '👁 ' + app.views]]
+            .forEach(([cls, text]) => {
+              const span = document.createElement('span');
+              span.className = cls;
+              span.textContent = text;
+              a.appendChild(span);
+            });
+          list.appendChild(a);
+        });
+        show();
+      })
+      .catch(() => { /* API unavailable: panel stays hidden */ });
   })();
 </script>
 
