@@ -430,53 +430,24 @@
     color: #ff2b2b;
 }
 
-  /* ── HUD STRIP — rotating third segment ──
-     Your existing .hud-strip stays as-is; this just styles the
-     swapped-in span so the text-change reads as a soft flicker
-     rather than a jump-cut. */
-  .hud-rotator {
-    display: inline-block;
+  /* ── HUD STRIP — rotating status slot (between clock and tool count) ──
+     Width follows the text, so the clock and count glide in and out. */
+  .hud-strip > span { flex-shrink: 0; }
+  .hud-strip > .hud-rotator {
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: opacity .35s ease;
+    text-align: center;
+    transition: opacity .35s ease, width .5s cubic-bezier(.65,0,.35,1);
   }
-  .hud-rotator.hud-rotator-fade { opacity: 0; }
+  .hud-strip > .hud-rotator.hud-rotator-fade { opacity: 0; }
 
-
-  /* ── SYSTEM LOG TICKER ──
-     Fixed bottom-left, low-opacity terminal readout. Purely
-     ambient — cycles short fake status lines, echoing the boot
-     sequence / telemetry-strip language elsewhere on the page. */
-  #systemLogTicker {
-    position: fixed;
-    left: 14px;
-    bottom: 14px;
-    z-index: 400;
-    max-width: 260px;
-    font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace;
-    font-size: 0.62rem;
-    letter-spacing: 0.03em;
-    color: rgba(255,43,43,0.55);
-    background: rgba(0,0,0,0.35);
-    border-left: 2px solid rgba(255,43,43,0.35);
-    padding: 5px 10px;
-    border-radius: 0 4px 4px 0;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity .5s ease, transform .5s ease;
-  }
-  #systemLogTicker.log-visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  @media (max-width: 700px) {
-    /* Keep clear of the feedback FAB on small screens */
-    #systemLogTicker { display: none; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    #systemLogTicker { transition: none; }
+  /* Phones: not enough room on one line, so the status gets its own line */
+  @media (max-width: 600px) {
+    .sticky-top .hud-strip { flex-wrap: wrap; row-gap: 2px; }
+    .sticky-top .hud-strip > .hud-rotator { order: 1; flex: 0 0 100%; }
+    .sticky-top .hud-strip > .divider-status { display: none; }
   }
 
 
@@ -4045,10 +4016,10 @@
   <div class="hud-strip">
     <span class="dot"></span>
     <span id="hudClock">00:00:00 UTC</span>
+    <span class="divider divider-status">·</span>
+    <span id="hudRotatorSlot" class="hud-rotator">SIGNAL STABLE</span>
     <span class="divider">·</span>
     <span id="hudCount">65 TOOLS ONLINE</span>
-    <span class="divider">·</span>
-    <span>SIGNAL STABLE</span>
   </div>
 
   <div class="tabs-bar" id="tabsBar">
@@ -4914,7 +4885,6 @@
 })();
 </script>
 
-<div id="systemLogTicker" aria-hidden="true"></div>
 
 <!-- TODAY'S NOTES: button (top right), panel and reminder toast. The logic is in the "TODAY'S NOTES" script near the bottom of the page. -->
 <button type="button" class="notes-fab" id="notesFab" aria-expanded="false" aria-controls="notesPanel" title="Today's note">
@@ -5141,23 +5111,17 @@
   })();
 
     /* ── HUD STRIP ROTATOR ──
-     Cycles the "SIGNAL STABLE" slot through a few live-feeling
-     readouts: signal status, current moon phase, and a light
-     rotation through your own tool count. Clock stays untouched. */
+     One slot between the clock and the tool count. Cycles the site
+     checks (added only after each has really passed), then stardate,
+     session uptime and solar day/night. */
   (function () {
-    const strip = document.querySelector('.hud-strip');
-    if (!strip) return;
+    const slot = document.getElementById('hudRotatorSlot');
+    if (!slot) return;
 
-    // Find the last <span> in the strip (your static "SIGNAL STABLE")
-    // and swap it for a rotating one.
-    const spans = strip.querySelectorAll('span:not(.dot):not(.divider)');
-    const staticSignal = spans[spans.length - 1];
-    if (!staticSignal) return;
+    const checks = [];
+    window.__rvSessionStart = Date.now();   // uptime counts from page load
 
-    staticSignal.id = 'hudRotatorSlot';
-    staticSignal.classList.add('hud-rotator');
-
-        function stardate() {
+    function stardate() {
       // Simple "stardate"-style readout: year + day-of-year fraction
       const now = new Date();
       const start = new Date(now.getFullYear(), 0, 0);
@@ -5181,62 +5145,39 @@
       return (hour >= 6 && hour < 18) ? "SOLAR DAY · UTC" : "SOLAR NIGHT · UTC";
     }
 
-    const messages = [
-      () => stardate(),
-      () => uptimeLabel(),
-      () => dayNightLabel()
-    ];
+    const extras = [stardate, uptimeLabel, dayNightLabel];
 
     let i = 0;
-    const slot = document.getElementById('hudRotatorSlot');
+    function current() {
+      const all = checks.map(line => () => line).concat(extras);
+      return all[i % all.length]();
+    }
+
+    // Swap the text and slide the slot from its old width to the new one
+    function setText(text) {
+      const from = slot.getBoundingClientRect().width;
+      slot.style.width = '';
+      slot.textContent = text;
+      const to = Math.ceil(slot.getBoundingClientRect().width);
+      slot.style.width = from + 'px';
+      slot.offsetWidth;                     // apply the old width before animating
+      slot.style.width = to + 'px';
+    }
+    slot.addEventListener('transitionend', e => {
+      if (e.propertyName === 'width') slot.style.width = '';
+    });
 
     function rotate() {
       slot.classList.add('hud-rotator-fade');
       setTimeout(() => {
-        i = (i + 1) % messages.length;
-        slot.textContent = messages[i]();
+        i = (i + 1) % (checks.length + extras.length);
+        setText(current());
         slot.classList.remove('hud-rotator-fade');
       }, 350);
     }
 
-    slot.textContent = messages[0]();
-    setInterval(rotate, 4500);
-  })();
-
-
-  /* ── SYSTEM LOG TICKER ──
-     Cycles short ambient status lines in the bottom-left corner.
-     Purely decorative — no real telemetry behind it. */
-  (function () {
-    const el = document.getElementById('systemLogTicker');
-    if (!el) return;
-
-    // A line is added only after its check has really passed.
-    // Nothing is shown for a check that fails or can't be measured.
-    const lines = [];
-    let idx = 0;
-    let timer = null;
-
-    function show(line) {
-      el.classList.remove('log-visible');
-      setTimeout(() => {
-        el.textContent = line;
-        el.classList.add('log-visible');
-      }, 250);
-    }
-
     function add(line) {
-      if (lines.includes(line)) return;
-      lines.push(line);
-      if (lines.length === 1) {
-        idx = 0;
-        show(line);
-      } else if (!timer) {
-        timer = setInterval(() => {
-          idx = (idx + 1) % lines.length;
-          show(lines[idx]);
-        }, 5000);
-      }
+      if (!checks.includes(line)) checks.push(line);
     }
 
     // Page speed, from the browser's own load timing.
@@ -5264,24 +5205,25 @@
     }
 
     function runChecks() {
-      const toolCount = document.querySelectorAll('.tool').length;
-
       // 1. Page finished loading and the tool grid rendered
-      if (document.readyState === 'complete' && toolCount > 0) {
+      if (document.readyState === 'complete' && document.querySelectorAll('.tool').length > 0) {
         add('[OK] site working');
       }
-      // 2. Real tool count
-      if (toolCount > 0) add('[OK] ' + toolCount + ' tools loaded');
-      // 3. Page speed
+      // 2. Page speed
       const speed = speedLine();
       if (speed) add(speed);
-      // 4. Offline support
+      // 3. Offline support
       checkOffline();
+
+      i = 0;
+      slot.textContent = current();
+      setInterval(rotate, 4500);
     }
 
-    // 5. Popular tools: announced by the loader after a successful fetch
+    // 4. Popular tools: announced by the loader after a successful fetch
     window.addEventListener('rv-popular-loaded', () => add('[OK] popular tools synced'));
 
+    slot.textContent = current();
     if (document.readyState === 'complete') {
       setTimeout(runChecks, 1200);
     } else {
@@ -7749,16 +7691,18 @@
  
 <style>
   #updatesList { font-family: 'Space Mono', monospace; color: #ddd; list-style: none; margin: 0; padding: 0; font-size: 0.72rem; line-height: 1.5; }
-  #updatesList li { padding: 4px 0; overflow-wrap: anywhere; }
-  #updatesList b { color: #ff2b2b; font-weight: 400; margin-right: 6px; }
+  #updatesList li { display: grid; grid-template-columns: 8ch minmax(0, 1fr); column-gap: 8px; padding: 4px 0; overflow-wrap: break-word; }
+  #updatesList b { color: #ff2b2b; font-weight: 400; white-space: nowrap; }
+  #updatesList small { display: block; color: #999; font-size: 0.85em; }
 </style>
 <script>
   /* ── LATEST UPDATES ──
-     To show a push here, start the commit message with "new:" or "update:". */
+     To show a push here, start the commit message with "new:", "update:" or "fix:".
+     That word is shown as a tag in front of the text. */
   (function () {
     const API = 'https://api.github.com/repos/ramesh-v4vfx/ramesh-v4vfx.github.io/commits?per_page=100';
     const SHOW = 5;
-    const CACHE_KEY = 'rvUpdatesCache', COLLAPSE_KEY = 'rvUpdatesCollapsed';
+    const CACHE_KEY = 'rvUpdatesCache2', COLLAPSE_KEY = 'rvUpdatesCollapsed';
     const CACHE_MS = 10 * 60 * 1000;
 
     const panel = document.getElementById('updatesPanel');
@@ -7777,7 +7721,15 @@
         const li = document.createElement('li');
         const day = document.createElement('b');
         day.textContent = new Date(it.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-        li.append(day, document.createTextNode(it.text));
+        const tag = document.createElement('em');
+        tag.textContent = it.type;
+        tag.style.cssText = 'font-style:normal;font-size:.75em;border:1px solid #ff2b2b;color:#ff2b2b;padding:0 4px;margin-right:6px';
+        const body = document.createElement('span');   // own column, so wrapped lines line up
+        body.append(tag, document.createTextNode(it.text));
+        const time = document.createElement('small');   // commit time, in the visitor's own time zone
+        time.textContent = new Date(it.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        day.appendChild(time);
+        li.append(day, body);
         list.appendChild(li);
       });
       const collapsed = get('localStorage', COLLAPSE_KEY) === '1';
@@ -7795,10 +7747,11 @@
         if (!res.ok) return;
         items = (await res.json())
           .map(c => ({ date: c.commit.author.date,
-                       m: /^(new|update):\s*(.+)/i.exec(c.commit.message.split('\n')[0]) }))
+                       m: /^(new|update|fix):\s*(.+)/i.exec(c.commit.message.split('\n')[0]) }))
           .filter(c => c.m)
           .slice(0, SHOW)
-          .map(c => ({ date: c.date, text: c.m[2] }));
+          .map(c => ({ date: c.date, type: c.m[1].toUpperCase(),
+                       text: c.m[2][0].toUpperCase() + c.m[2].slice(1) }));
         set('sessionStorage', CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
         render();
       } catch (e) { /* offline or blocked: the panel stays hidden */ }
