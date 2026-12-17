@@ -1467,7 +1467,7 @@
 }
 
 /* ── MOST POPULAR TOOLS — minimized launcher ──
-   The panel starts minimized. This fixed-size button sits where the
+   Shown only after a visitor minimizes the panel. This fixed-size button sits where the
    panel's top edge is, so nothing on the page changes size or shifts
    while the page loads. */
 .popular-tools-launch {
@@ -3752,6 +3752,15 @@
   .popular-tool-item:hover,
   .latest-tool-item:hover { transform: scale(1.03); }
 }
+
+/* Trending This Week sits in the left rail, so mirror it to match its neighbours */
+.left-rail #trendingPanel { padding: 16px 14px 14px 20px; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
+.left-rail #trendingPanel::before { left: 0; right: auto; }
+.left-rail #trendingPanel::after { left: auto; right: 0; background: linear-gradient(135deg, transparent 49%, rgba(255,43,43,0.55) 50%, transparent 51%); }
+.left-rail #trendingClose { left: auto; right: 28px; }
+.left-rail #trendingPanel h2 { text-align: left; }
+.left-rail #trendingPanel h2::after { right: auto; left: 0; }
+.left-rail #trendingOpen { padding: 0 16px 0 20px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
 </style>
 </head>
 <body>
@@ -4051,6 +4060,17 @@
   <button type="button" class="recent-tools-clear" id="recentToolsClear">Clear list</button>
 </aside>
 
+<!-- TRENDING THIS WEEK (top 5; hidden until /api/trending returns data) -->
+<button type="button" class="latest-tools-launch" id="trendingOpen"
+        aria-expanded="false" aria-controls="trendingPanel" hidden>
+  <span>Trending This Week</span><span aria-hidden="true">▾</span>
+</button>
+<aside class="latest-tools" id="trendingPanel" aria-label="Trending this week" hidden>
+  <button type="button" class="latest-tools-close" id="trendingClose" aria-label="Minimize trending tools" title="Minimize">▴</button>
+  <h2>Trending This Week</h2>
+  <div id="trendingList"></div>
+</aside>
+
 <!-- MY FAVORITE TOOLS (top 10 most-opened tools of this visitor; hidden until a tool has been opened; filled by script) -->
 <button type="button" class="fav-tools-launch" id="favToolsOpen"
         aria-expanded="false" aria-controls="favTools" hidden>
@@ -4065,10 +4085,10 @@
 
 <!-- MOST POPULAR TOOLS -->
 <button type="button" class="popular-tools-launch" id="popularToolsOpen"
-        aria-expanded="false" aria-controls="popularTools">
+        aria-expanded="true" aria-controls="popularTools" hidden>
   <span>Most Popular Tools</span><span aria-hidden="true">▾</span>
 </button>
-<aside class="popular-tools is-closed" id="popularTools">
+<aside class="popular-tools" id="popularTools">
   <button type="button" class="popular-tools-close" id="popularToolsClose" aria-label="Minimize most popular tools" title="Minimize">▴</button>
   <h2>Most Popular Tools</h2>
   <div id="popularToolsList"></div>
@@ -4146,17 +4166,6 @@
   <button type="button" class="unfinished-close" id="unfinishedClose" aria-label="Minimize unfinished business" title="Minimize">▴</button>
   <h2>Unfinished Business</h2>
   <div id="unfinishedList"></div>
-</aside>
-
-<!-- TRENDING THIS WEEK (top 5; hidden until /api/trending returns data) -->
-<button type="button" class="latest-tools-launch" id="trendingOpen"
-        aria-expanded="false" aria-controls="trendingPanel" hidden>
-  <span>Trending This Week</span><span aria-hidden="true">▾</span>
-</button>
-<aside class="latest-tools" id="trendingPanel" aria-label="Trending this week" hidden>
-  <button type="button" class="latest-tools-close" id="trendingClose" aria-label="Minimize trending tools" title="Minimize">▴</button>
-  <h2>Trending This Week</h2>
-  <div id="trendingList"></div>
 </aside>
 
 <!-- LATEST ADDITIONS (the 10 newest tools; filled by script from data-added dates on the cards) -->
@@ -5873,7 +5882,7 @@
   cards.forEach(c => io.observe(c));
 })();
 
-/* ── MOST POPULAR TOOLS — minimized by default, opens on click ── */
+/* ── MOST POPULAR TOOLS — open by default (top 5); a visitor's minimize is remembered ── */
 (function () {
   const panel = document.getElementById("popularTools");
   const openBtn = document.getElementById("popularToolsOpen");
@@ -5884,8 +5893,21 @@
   openBtn.addEventListener("pointerenter", prefetch, { once: true });
   openBtn.addEventListener("focus", prefetch, { once: true });
 
+  const KEY = "rvPopularCollapsed";
+  const remember = v => { try { localStorage.setItem(KEY, v); } catch (e) {} };
+  let collapsed = false;
+  try { collapsed = localStorage.getItem(KEY) === "1"; } catch (e) {}
+  if (collapsed) {
+    panel.classList.add("is-closed");
+    openBtn.hidden = false;
+    openBtn.setAttribute("aria-expanded", "false");
+  } else {
+    prefetch();
+  }
+
   openBtn.addEventListener("click", function () {
     prefetch();
+    remember("0");
     panel.classList.remove("is-closed");
     openBtn.hidden = true;
     openBtn.setAttribute("aria-expanded", "true");
@@ -5893,6 +5915,7 @@
   });
 
   closeBtn.addEventListener("click", function () {
+    remember("1");
     panel.classList.add("is-closed");
     openBtn.hidden = false;
     openBtn.setAttribute("aria-expanded", "false");
