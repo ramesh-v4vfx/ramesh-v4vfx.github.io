@@ -70,7 +70,7 @@
     '<p class="ny-small">RameshVerse wishes you</p>' +
     '<h1 class="ny-big">HAPPY NEW YEAR</h1>' +
     '<p class="ny-year">' + year + '</p>' +
-    '<p class="ny-sub">May this year be full of curiosity, discoveries and clear skies.</p>';
+    '<p class="ny-sub">May this year be full of curiosity, discoveries and clear skies. - Ramesh Singh</p>';
   overlay.appendChild(text);
 
   var btn = document.createElement('button');
@@ -91,7 +91,9 @@
   var sparks = [];
   var running = true;
   var lastLaunch = 0;
-  var COLORS = ['#ff2b2b', '#ffd24a', '#ffffff', '#4ad1ff', '#ff7a2b', '#b36bff'];
+  var lastVolley = -1e9;
+  var MAX_SPARKS = 2200;   // safety cap so slow phones don't struggle
+  var COLORS = ['#ff2b2b', '#ffd24a', '#ffffff', '#4ad1ff', '#ff7a2b', '#b36bff', '#5dff8a', '#ff5fb0'];
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -104,55 +106,116 @@
   resize();
   window.addEventListener('resize', resize);
 
-  function launch() {
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+
+  // wait = frames to wait before the rocket lifts off (used to stagger volleys)
+  function launch(wait) {
     rockets.push({
-      x: W * (0.15 + Math.random() * 0.7),
+      x: W * (0.1 + Math.random() * 0.8),
       y: H,
-      vx: (Math.random() - 0.5) * 1.2,
-      vy: -(H * 0.011 + Math.random() * H * 0.006),
-      targetY: H * (0.15 + Math.random() * 0.35),
-      color: COLORS[(Math.random() * COLORS.length) | 0]
+      vx: (Math.random() - 0.5) * 1.4,
+      vy: -(H * 0.011 + Math.random() * H * 0.007),
+      targetY: H * (0.12 + Math.random() * 0.4),
+      color: pick(COLORS),
+      wait: wait || 0
     });
   }
 
+  // Big opening / periodic volley: many rockets, staggered
+  function volley(n) {
+    for (var i = 0; i < n; i++) launch(i * 7 + ((Math.random() * 6) | 0));
+  }
+
+  function addSpark(x, y, vx, vy, color, decay, crackle) {
+    if (sparks.length >= MAX_SPARKS) return;
+    sparks.push({ x: x, y: y, vx: vx, vy: vy, life: 1, decay: decay, color: color, crackle: !!crackle });
+  }
+
   function explode(x, y, color) {
-    var count = 70 + ((Math.random() * 40) | 0);
-    for (var i = 0; i < count; i++) {
-      var a = Math.random() * Math.PI * 2;
-      var s = 1 + Math.random() * 4.2;
-      sparks.push({
-        x: x, y: y,
-        vx: Math.cos(a) * s,
-        vy: Math.sin(a) * s,
-        life: 1,
-        decay: 0.011 + Math.random() * 0.012,
-        color: Math.random() < 0.7 ? color : '#ffffff'
-      });
+    var kind = Math.random();
+    var i, a, s;
+    var second = pick(COLORS);
+
+    if (kind < 0.40) {
+      // round burst, sometimes two-colour
+      var n = 90 + ((Math.random() * 60) | 0);
+      for (i = 0; i < n; i++) {
+        a = Math.random() * Math.PI * 2;
+        s = 0.8 + Math.random() * 4.6;
+        addSpark(x, y, Math.cos(a) * s, Math.sin(a) * s,
+          Math.random() < 0.6 ? color : second, 0.010 + Math.random() * 0.012);
+      }
+    } else if (kind < 0.62) {
+      // perfect ring
+      var m = 60;
+      var speed = 3.2 + Math.random() * 1.6;
+      for (i = 0; i < m; i++) {
+        a = (i / m) * Math.PI * 2;
+        addSpark(x, y, Math.cos(a) * speed, Math.sin(a) * speed, color, 0.009 + Math.random() * 0.004);
+      }
+      // small inner ring in a second colour
+      for (i = 0; i < 28; i++) {
+        a = (i / 28) * Math.PI * 2;
+        addSpark(x, y, Math.cos(a) * speed * 0.5, Math.sin(a) * speed * 0.5, second, 0.012);
+      }
+    } else if (kind < 0.82) {
+      // crackle: sparks that pop into tiny white flashes as they die
+      var c = 55 + ((Math.random() * 25) | 0);
+      for (i = 0; i < c; i++) {
+        a = Math.random() * Math.PI * 2;
+        s = 1 + Math.random() * 4;
+        addSpark(x, y, Math.cos(a) * s, Math.sin(a) * s, color, 0.010 + Math.random() * 0.008, true);
+      }
+    } else {
+      // heart-ish / double shell: big slow shell plus fast core
+      for (i = 0; i < 80; i++) {
+        a = Math.random() * Math.PI * 2;
+        s = 3.4 + Math.random() * 0.8;
+        addSpark(x, y, Math.cos(a) * s, Math.sin(a) * s, color, 0.009);
+      }
+      for (i = 0; i < 60; i++) {
+        a = Math.random() * Math.PI * 2;
+        s = 0.5 + Math.random() * 2;
+        addSpark(x, y, Math.cos(a) * s, Math.sin(a) * s, '#ffffff', 0.014);
+      }
     }
   }
 
   function frame(t) {
     if (!running) return;
 
-    // fade the previous frame to leave trails
+    // fade the previous frame (low alpha = longer trails)
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
 
-    if (t - lastLaunch > 650) {
-      launch();
-      if (Math.random() < 0.35) launch();
+    // opening volley, then another every ~7 seconds
+    if (t - lastVolley > 7000) {
+      volley(lastVolley < 0 ? 8 : 6);
+      lastVolley = t;
+    }
+
+    // steady stream: faster than before, often 2-3 at once
+    if (t - lastLaunch > 320) {
+      launch(0);
+      if (Math.random() < 0.55) launch(4);
+      if (Math.random() < 0.20) launch(9);
       lastLaunch = t;
     }
 
     for (var i = rockets.length - 1; i >= 0; i--) {
       var r = rockets[i];
+      if (r.wait > 0) { r.wait--; continue; }
       r.x += r.vx;
       r.y += r.vy;
       r.vy *= 0.985;
+      // little rocket trail
+      ctx.globalAlpha = 0.9;
       ctx.fillStyle = r.color;
       ctx.fillRect(r.x - 1.5, r.y - 1.5, 3, 3);
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(r.x - 1, r.y + 3, 2, 6);
       if (r.y <= r.targetY || Math.abs(r.vy) < 1.2) {
         explode(r.x, r.y, r.color);
         rockets.splice(i, 1);
@@ -166,10 +229,18 @@
       p.vx *= 0.985;
       p.vy = p.vy * 0.985 + 0.045; // gravity
       p.life -= p.decay;
-      if (p.life <= 0) { sparks.splice(j, 1); continue; }
+      if (p.life <= 0) {
+        if (p.crackle) {
+          for (var k = 0; k < 4; k++) {
+            addSpark(p.x, p.y, (Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 2.2, '#ffffff', 0.05 + Math.random() * 0.03);
+          }
+        }
+        sparks.splice(j, 1);
+        continue;
+      }
       ctx.globalAlpha = p.life;
       ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
+      ctx.fillRect(p.x - 1.3, p.y - 1.3, 2.6, 2.6);
     }
     ctx.globalAlpha = 1;
 
