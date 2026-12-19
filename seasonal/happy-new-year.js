@@ -1,7 +1,7 @@
 /*
   RameshVerse — Happy New Year greeting (seasonal)
   -------------------------------------------------
-  Shows a full-screen fireworks greeting on 1 January (visitor's local date),
+  Shows a full-screen fireworks greeting from 1 to 7 January (visitor's local date),
   once per visitor per year, then lets them press a button to enter the site.
   Works for any year automatically: on 01/01/2027 it says "2027".
 
@@ -19,7 +19,9 @@
 
   // ---- 1. Decide whether to show -------------------------------------------
   var now = new Date();
-  var isNewYearDay = now.getMonth() === 0 && now.getDate() === 1;
+  // Shows 1-7 January. Change FIRST_DAY / LAST_DAY to widen or narrow the window.
+  var FIRST_DAY = 1, LAST_DAY = 7;
+  var isNewYearDay = now.getMonth() === 0 && now.getDate() >= FIRST_DAY && now.getDate() <= LAST_DAY;
   var isPreview = /[?&]newyear=preview\b/.test(location.search);
 
   if (!isNewYearDay && !isPreview) return;
