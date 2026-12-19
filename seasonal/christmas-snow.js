@@ -328,7 +328,7 @@
   var toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.style.cssText =
-    'position:fixed;left:12px;bottom:12px;z-index:2147482001;padding:5px 9px;' +
+    'padding:5px 9px;' +
     'font:700 10px "Space Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;' +
     'color:#ffb3b3;background:rgba(10,4,6,.65);border:1px solid rgba(255,107,107,.45);' +
     'border-radius:3px;cursor:pointer;opacity:.55;transition:opacity .2s;';
@@ -336,7 +336,28 @@
   toggle.addEventListener('mouseleave', function () { toggle.style.opacity = '.55'; });
   toggle.addEventListener('focus', function () { toggle.style.opacity = '1'; });
   toggle.addEventListener('blur', function () { toggle.style.opacity = '.55'; });
-  document.body.appendChild(toggle);
+
+  // Small row in the bottom-left corner: [ON/OFF switch] [replay the greeting]
+  var bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147482001;display:flex;gap:6px;';
+  bar.appendChild(toggle);
+
+  var replay = document.createElement('button');
+  replay.type = 'button';
+  replay.textContent = '▶ GREETING';
+  replay.title = 'Watch the Christmas greeting again';
+  replay.setAttribute('aria-label', 'Watch the Christmas greeting again');
+  replay.style.cssText = toggle.style.cssText;
+  replay.addEventListener('mouseenter', function () { replay.style.opacity = '1'; });
+  replay.addEventListener('mouseleave', function () { replay.style.opacity = '.55'; });
+  replay.addEventListener('focus', function () { replay.style.opacity = '1'; });
+  replay.addEventListener('blur', function () { replay.style.opacity = '.55'; });
+  replay.addEventListener('click', function () { if (window.rvPlayChristmasGreeting) window.rvPlayChristmasGreeting(); });
+  bar.appendChild(replay);
+  document.body.appendChild(bar);
+  // Only show the replay button if the greeting script is on this page
+  function syncReplay() { replay.style.display = window.rvPlayChristmasGreeting ? '' : 'none'; }
+  if (document.readyState === 'complete') syncReplay(); else window.addEventListener('load', syncReplay);
 
   function apply() {
     toggle.textContent = off ? 'SNOW: OFF' : 'SNOW: ON';
