@@ -3774,9 +3774,9 @@
 /* Top Countries: tabs and rows (rows reuse the .popular-tool-item look, but are not links) */
 .countries-tabs { display: flex; gap: 6px; margin: 0 0 10px; }
 .countries-tab {
-  flex: 1; padding: 6px 4px;
+  flex: 1; padding: 6px 2px;
   font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace;
-  font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  font-size: 0.56rem; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
   color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.02);
   border: 1px solid rgba(255,43,43,0.18); border-radius: 0; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
@@ -4134,8 +4134,9 @@
   <button type="button" class="latest-tools-close" id="countriesClose" aria-label="Minimize top countries" title="Minimize">▴</button>
   <h2>Top Countries</h2>
   <div class="countries-tabs" role="tablist">
-    <button type="button" role="tab" class="countries-tab on" data-range="week" aria-selected="true">This week</button>
-    <button type="button" role="tab" class="countries-tab" data-range="month" aria-selected="false">Top 10 · 30 days</button>
+    <button type="button" role="tab" class="countries-tab on" data-range="all" aria-selected="true">Overall</button>
+    <button type="button" role="tab" class="countries-tab" data-range="month" aria-selected="false">Last 30 days</button>
+    <button type="button" role="tab" class="countries-tab" data-range="week" aria-selected="false">This week</button>
   </div>
   <div id="countriesList"></div>
   <button type="button" class="popular-tools-expand" id="countriesMore">▾ Show 10</button>
@@ -7937,7 +7938,8 @@
 
 <script>
   /* ── TOP COUNTRIES ── names only (no numbers), ranked by views, from rameshverse-api /api/countries
-     THIS WEEK = last 7 days: top 5, with a button for 10.   TOP 10 = last 30 days. */
+     OVERALL = everything counted since the panel started.   LAST 30 DAYS and THIS WEEK = rolling 30 and 7 days.
+     Every tab shows the top 5 with a button for 10. */
   (function () {
     const API = 'https://rameshverse-api.ramesh-rkvfx.workers.dev/api/countries';
     const COLLAPSE_KEY = 'rvCountriesCollapsed';
@@ -7955,8 +7957,8 @@
     try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
     const nameOf = code => { try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; } };
 
-    let data = { week: [], month: [], reach: 0 };
-    let range = 'week';
+    let data = { all: [], month: [], week: [], reachAll: 0, reach: 0, reachWeek: 0 };
+    let range = 'all';
     let showTen = false;
 
     function show() {
@@ -7982,7 +7984,7 @@
       });
 
       const codes = data[range] || [];
-      const limit = range === 'week' && !showTen ? 5 : 10;
+      const limit = showTen ? 10 : 5;
       list.textContent = '';
       if (!codes.length) {
         const empty = document.createElement('div');
@@ -8003,12 +8005,14 @@
         list.appendChild(row);
       });
 
-      // the "show 10" button: only on the THIS WEEK tab, and only when there is more to show
-      moreBtn.style.display = range === 'week' && codes.length > 5 ? 'block' : 'none';
+      // the "show 10" button: only when there is more to show
+      moreBtn.style.display = codes.length > 5 ? 'block' : 'none';
       moreBtn.textContent = showTen ? '▴ Show top 5' : '▾ Show 10';
 
-      reachEl.textContent = data.reach
-        ? 'Visitors from ' + data.reach + (data.reach === 1 ? ' country' : ' countries') + ' · last 30 days'
+      const reach = range === 'all' ? data.reachAll : range === 'month' ? data.reach : data.reachWeek;
+      const period = range === 'all' ? ' · overall' : range === 'month' ? ' · last 30 days' : ' · this week';
+      reachEl.textContent = reach
+        ? 'Visitors from ' + reach + (reach === 1 ? ' country' : ' countries') + period
         : '';
     }
 
@@ -8019,9 +8023,10 @@
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d) return;
-        data = { week: d.week || [], month: d.month || [], reach: d.reach || 0 };
-        if (!data.week.length && !data.month.length) return;   // nothing to show yet: panel stays hidden
-        range = data.week.length ? 'week' : 'month';
+        data = { all: d.all || [], month: d.month || [], week: d.week || [],
+                 reachAll: d.reachAll || 0, reach: d.reach || 0, reachWeek: d.reachWeek || 0 };
+        if (!data.all.length && !data.month.length && !data.week.length) return;   // nothing to show yet: panel stays hidden
+        range = data.all.length ? 'all' : data.month.length ? 'month' : 'week';
         render();
         show();
       })
