@@ -3761,6 +3761,36 @@
 .left-rail #trendingPanel h2 { text-align: left; }
 .left-rail #trendingPanel h2::after { right: auto; left: 0; }
 .left-rail #trendingOpen { padding: 0 16px 0 20px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+
+/* Top Countries sits in the left rail too, so it mirrors the same way */
+.left-rail #countriesPanel { padding: 16px 14px 14px 20px; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
+.left-rail #countriesPanel::before { left: 0; right: auto; }
+.left-rail #countriesPanel::after { left: auto; right: 0; background: linear-gradient(135deg, transparent 49%, rgba(255,43,43,0.55) 50%, transparent 51%); }
+.left-rail #countriesClose { left: auto; right: 28px; }
+.left-rail #countriesPanel h2 { text-align: left; }
+.left-rail #countriesPanel h2::after { right: auto; left: 0; }
+.left-rail #countriesOpen { padding: 0 16px 0 20px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+
+/* Top Countries: tabs and rows (rows reuse the .popular-tool-item look, but are not links) */
+.countries-tabs { display: flex; gap: 6px; margin: 0 0 10px; }
+.countries-tab {
+  flex: 1; padding: 6px 4px;
+  font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace;
+  font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,43,43,0.18); border-radius: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: color .25s ease, border-color .25s ease, background .25s ease;
+}
+.countries-tab:hover { color: #fff; border-color: rgba(255,43,43,0.5); }
+.countries-tab.on { color: #ff2b2b; border-color: rgba(255,43,43,0.7); background: rgba(255,43,43,0.1); text-shadow: 0 0 8px rgba(255,43,43,0.6); }
+#countriesList { display: flex; flex-direction: column; gap: 4px; }
+.countries-row, .countries-row:hover { transform: none; box-shadow: none; cursor: default; }
+.countries-row:hover { background: rgba(255,255,255,0.02); border-color: rgba(255,43,43,0.12); color: #d8d5da; }
+.countries-row:hover .popular-rank { color: rgba(255,43,43,0.65); text-shadow: none; }
+.countries-row:hover .popular-name { text-shadow: none; }
+.countries-empty { padding: 9px 10px; font-size: 0.72rem; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
+.countries-reach { margin-top: 10px; font-size: 0.58rem; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
 </style>
 </head>
 <body>
@@ -4093,6 +4123,23 @@
   <h2>Most Popular Tools</h2>
   <div id="popularToolsList"></div>
   <button type="button" class="popular-tools-expand" id="popularToolsExpand">▾ Show more</button>
+</aside>
+
+<!-- TOP COUNTRIES (names only; hidden until /api/countries returns data) -->
+<button type="button" class="latest-tools-launch" id="countriesOpen"
+        aria-expanded="false" aria-controls="countriesPanel" hidden>
+  <span>Top Countries</span><span aria-hidden="true">▾</span>
+</button>
+<aside class="latest-tools" id="countriesPanel" aria-label="Top countries" hidden>
+  <button type="button" class="latest-tools-close" id="countriesClose" aria-label="Minimize top countries" title="Minimize">▴</button>
+  <h2>Top Countries</h2>
+  <div class="countries-tabs" role="tablist">
+    <button type="button" role="tab" class="countries-tab on" data-range="week" aria-selected="true">This week</button>
+    <button type="button" role="tab" class="countries-tab" data-range="month" aria-selected="false">Top 10 · 30 days</button>
+  </div>
+  <div id="countriesList"></div>
+  <button type="button" class="popular-tools-expand" id="countriesMore">▾ Show 10</button>
+  <div class="countries-reach" id="countriesReach"></div>
 </aside>
 
 </div><!-- /left-rail -->
@@ -7882,6 +7929,100 @@
           a.append(rank, name, views);
           list.appendChild(a);
         });
+        show();
+      })
+      .catch(() => { /* API unavailable: panel stays hidden */ });
+  })();
+</script>
+
+<script>
+  /* ── TOP COUNTRIES ── names only (no numbers), ranked by views, from rameshverse-api /api/countries
+     THIS WEEK = last 7 days: top 5, with a button for 10.   TOP 10 = last 30 days. */
+  (function () {
+    const API = 'https://rameshverse-api.ramesh-rkvfx.workers.dev/api/countries';
+    const COLLAPSE_KEY = 'rvCountriesCollapsed';
+    const panel = document.getElementById('countriesPanel');
+    const launch = document.getElementById('countriesOpen');
+    const closeBtn = document.getElementById('countriesClose');
+    const list = document.getElementById('countriesList');
+    const moreBtn = document.getElementById('countriesMore');
+    const reachEl = document.getElementById('countriesReach');
+    if (!panel || !launch || !closeBtn || !list || !moreBtn || !reachEl) return;
+    const tabs = Array.from(panel.querySelectorAll('.countries-tab'));
+
+    // country code (US) to country name (United States), built into the browser
+    let regionNames = null;
+    try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+    const nameOf = code => { try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; } };
+
+    let data = { week: [], month: [], reach: 0 };
+    let range = 'week';
+    let showTen = false;
+
+    function show() {
+      let collapsed = false;
+      try { collapsed = localStorage.getItem(COLLAPSE_KEY) === '1'; } catch (e) {}
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+    }
+    function toggle(collapsed, focusEl) {
+      try { localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (e) {}
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+      focusEl.focus({ preventScroll: true });
+    }
+    closeBtn.addEventListener('click', () => toggle(true, launch));
+    launch.addEventListener('click', () => toggle(false, closeBtn));
+
+    function render() {
+      tabs.forEach(t => {
+        const on = t.dataset.range === range;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+
+      const codes = data[range] || [];
+      const limit = range === 'week' && !showTen ? 5 : 10;
+      list.textContent = '';
+      if (!codes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'countries-empty';
+        empty.textContent = 'Not enough visits yet';
+        list.appendChild(empty);
+      }
+      codes.slice(0, limit).forEach((code, i) => {
+        const row = document.createElement('div');
+        row.className = 'popular-tool-item countries-row';
+        [['popular-rank', i + 1], ['popular-name', nameOf(code)], ['popular-views', code]]
+          .forEach(([cls, text]) => {
+            const span = document.createElement('span');
+            span.className = cls;
+            span.textContent = text;
+            row.appendChild(span);
+          });
+        list.appendChild(row);
+      });
+
+      // the "show 10" button: only on the THIS WEEK tab, and only when there is more to show
+      moreBtn.style.display = range === 'week' && codes.length > 5 ? 'block' : 'none';
+      moreBtn.textContent = showTen ? '▴ Show top 5' : '▾ Show 10';
+
+      reachEl.textContent = data.reach
+        ? 'Visitors from ' + data.reach + (data.reach === 1 ? ' country' : ' countries') + ' · last 30 days'
+        : '';
+    }
+
+    tabs.forEach(t => t.addEventListener('click', () => { range = t.dataset.range; render(); }));
+    moreBtn.addEventListener('click', () => { showTen = !showTen; render(); });
+
+    fetch(API)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        data = { week: d.week || [], month: d.month || [], reach: d.reach || 0 };
+        if (!data.week.length && !data.month.length) return;   // nothing to show yet: panel stays hidden
+        range = data.week.length ? 'week' : 'month';
+        render();
         show();
       })
       .catch(() => { /* API unavailable: panel stays hidden */ });
