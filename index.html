@@ -3784,6 +3784,8 @@
 }
 .countries-tab:hover { color: #fff; border-color: rgba(255,43,43,0.5); }
 .countries-tab.on { color: #ff2b2b; border-color: rgba(255,43,43,0.7); background: rgba(255,43,43,0.1); text-shadow: 0 0 8px rgba(255,43,43,0.6); }
+/* Country flags: the site's own SVGs in /country-explorer/flags/ (jp.svg etc). Fixed box so rows don't jump while they load. */
+.countries-flag { width: 18px; height: 13px; object-fit: contain; vertical-align: -2px; margin-right: 8px; border-radius: 2px; }
 #countriesList { display: flex; flex-direction: column; gap: 4px; }
 /* when the whole list is open it scrolls inside the panel, so a long list never stretches the page */
 #countriesList.open { max-height: 320px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(255,43,43,0.5) transparent; }
@@ -3793,6 +3795,8 @@
 .countries-row:hover { background: rgba(255,255,255,0.02); border-color: rgba(255,43,43,0.12); color: #d8d5da; }
 .countries-row:hover .popular-rank { color: rgba(255,43,43,0.65); text-shadow: none; }
 .countries-row:hover .popular-name { text-shadow: none; }
+/* rank column: fixed width so names line up whether the rank is [1] or [10] */
+.countries-row .popular-rank { min-width: 2.6em; }
 .countries-empty { padding: 9px 10px; font-size: 0.72rem; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
 .countries-reach { margin-top: 10px; font-size: 0.58rem; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
 </style>
@@ -7981,6 +7985,11 @@
     closeBtn.addEventListener('click', () => toggle(true, launch));
     launch.addEventListener('click', () => toggle(false, closeBtn));
 
+    // "JP" -> "/country-explorer/flags/jp.svg". Odd codes get no flag.
+    function flagUrl(code) {
+      return /^[A-Z]{2}$/.test(code) ? '/country-explorer/flags/' + code.toLowerCase() + '.svg' : '';
+    }
+
     // 42.3 -> "42%", 4.34 -> "4.3%", 9.96 -> "10%", 0.04 -> "<0.1%"
     function pctText(p) {
       const r = Math.round(p * 10) / 10;           // round first, so 9.96 becomes 10 and not "10.0"
@@ -8019,7 +8028,19 @@
           .forEach(([cls, text]) => {
             const span = document.createElement('span');
             span.className = cls;
-            span.textContent = text;
+            if (cls === 'popular-name' && flagUrl(code)) {
+              const flag = document.createElement('img');
+              flag.className = 'countries-flag';
+              flag.alt = '';
+              flag.width = 18; flag.height = 13;
+              flag.loading = 'lazy';
+              flag.src = flagUrl(code);
+              flag.onerror = function () { flag.remove(); };   // no file for this code: just show the name
+              span.appendChild(flag);
+              span.appendChild(document.createTextNode(text));
+            } else {
+              span.textContent = text;
+            }
             row.appendChild(span);
           });
         list.appendChild(row);
