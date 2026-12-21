@@ -3422,8 +3422,8 @@
 /* Country flags: the site's own SVGs in /country-explorer/flags/ (jp.svg etc). Fixed box so rows don't jump while they load. */
 .countries-flag { width: 18px; height: 13px; object-fit: contain; vertical-align: -2px; margin-right: 8px; border-radius: 2px; }
 #countriesList { display: flex; flex-direction: column; gap: 4px; }
-/* when the whole list is open it scrolls inside the panel, so a long list never stretches the page */
-#countriesList.open { max-height: 320px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(255,43,43,0.5) transparent; }
+/* when the whole list is open it shows 15 rows and scrolls inside the panel, so a long list never stretches the page */
+#countriesList.open { max-height: 645px; /* fallback; script sets the exact height of 15 rows */ overflow-y: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(255,43,43,0.5) transparent; }
 #countriesList.open::-webkit-scrollbar { width: 6px; }
 #countriesList.open::-webkit-scrollbar-thumb { background: rgba(255,43,43,0.5); }
 .countries-row, .countries-row:hover { transform: none; box-shadow: none; cursor: default; }
@@ -7178,6 +7178,7 @@
     let data = { all: [], month: [], week: [], allPct: null, monthPct: null, weekPct: null, reachAll: 0, reach: 0, reachWeek: 0 };
     let range = 'all';
     let level = 0;   // 0 = top 5, 1 = top 10, 2 = everything
+    const VISIBLE_ALL = 15;   // when everything is open, this many rows are visible and the rest scroll
 
     function show() {
       let collapsed = false;
@@ -7219,7 +7220,8 @@
       // how many rows to show: 5, then 10, then all (a short list simply shows everything)
       const limit = level === 0 ? 5 : level === 1 ? 10 : codes.length;
       const rowsShown = Math.min(limit, codes.length);
-      list.classList.toggle('open', rowsShown > 10);
+      list.classList.toggle('open', rowsShown > VISIBLE_ALL);
+      list.style.maxHeight = '';
 
       list.textContent = '';
       if (!codes.length) {
@@ -7254,6 +7256,14 @@
           });
         list.appendChild(row);
       });
+
+      // everything open: cap the list at exactly 15 rows tall (measured, so it never depends on font or row size)
+      if (rowsShown > VISIBLE_ALL) {
+        const first = list.children[0], after = list.children[VISIBLE_ALL];
+        const h = after.offsetTop - first.offsetTop - 4;   // 4 = the gap between rows
+        if (h > 0) list.style.maxHeight = h + 'px';
+        list.scrollTop = 0;
+      }
 
       // one button steps through the sizes: 5 -> 10 -> all -> back to 5
       if (codes.length <= 5) {
