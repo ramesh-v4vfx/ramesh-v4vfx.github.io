@@ -9,23 +9,14 @@ window.addEventListener("load", () => {
         ? parts[parts.length - 2]
         : parts[parts.length - 1];
 
-    // Small, anonymous hints that help tell real visitors from automated browsers.
-    // The worker can ignore them; nothing breaks if it does.
-    let tz = "";
-    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    // The home page has no tool name, so there is nothing to count.
+    if (!slug) return;
 
-    const hints = new URLSearchParams({
-        wd: navigator.webdriver ? 1 : 0,                // 1 = automated browser (Selenium, Playwright...)
-        sw: screen.width,                               // screen size
-        sh: screen.height,
-        vw: window.innerWidth,                          // browser window size
-        vh: window.innerHeight,
-        lang: navigator.language || "",                 // e.g. ja-JP, en-US
-        tz: tz,                                         // e.g. Asia/Tokyo, UTC
-        touch: navigator.maxTouchPoints || 0            // touch points (phones/tablets)
-    });
+    // Only the tool name is sent. "wd=1" marks an automated browser
+    // (Selenium, Playwright...) so it is left out of the country totals.
+    const flag = navigator.webdriver ? "?wd=1" : "";
 
-    fetch(`${window.Rameshverse.API_BASE}/api/view/${slug}?${hints}`)
+    fetch(`${window.Rameshverse.API_BASE}/api/view/${slug}${flag}`)
         .catch(error =>
             console.error("View counter failed:", error)
         );
