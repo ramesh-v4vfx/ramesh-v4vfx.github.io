@@ -4406,7 +4406,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     /* ── HUD STRIP ROTATOR ──
      One slot between the clock and the tool count. Cycles the site
      checks (added only after each has really passed), then stardate,
-     session uptime and solar day/night. */
+     session uptime, Earth's orbit and the Moon phase. */
   (function () {
     const slot = document.getElementById('hudRotatorSlot');
     if (!slot) return;
@@ -4433,12 +4433,49 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       return `SESSION UPTIME ${mm}:${ss}`;
     }
 
-    function dayNightLabel() {
-      const hour = new Date().getUTCHours();
-      return (hour >= 6 && hour < 18) ? "SOLAR DAY · UTC" : "SOLAR NIGHT · UTC";
+    function earthYearLabel() {
+      // How much of this calendar year (one trip round the Sun) has passed, in UTC
+      const now = new Date();
+      const start = Date.UTC(now.getUTCFullYear(), 0, 1);
+      const end = Date.UTC(now.getUTCFullYear() + 1, 0, 1);
+      return `EARTH: ${Math.floor((now - start) / (end - start) * 100)}% AROUND THE SUN THIS YEAR`;
     }
 
-    const extras = [stardate, uptimeLabel, dayNightLabel];
+    function earthMovedLabel() {
+      // Earth orbits the Sun at about 29.78 km every second
+      const secs = (Date.now() - window.__rvSessionStart) / 1000;
+      return `EARTH MOVED ${Math.round(secs * 29.78).toLocaleString('en-US')} KM SINCE YOU ARRIVED`;
+    }
+
+    function sunMovedLabel() {
+      // The Sun circles the Milky Way at about 230 km every second
+      const secs = (Date.now() - window.__rvSessionStart) / 1000;
+      return `SUN MOVED ${Math.round(secs * 230).toLocaleString('en-US')} KM SINCE YOU ARRIVED`;
+    }
+
+    function moonLabel(date = new Date()) {
+      // Low-precision Moon phase (after Meeus), good to about 1%
+      const T = (date.getTime() / 86400000 + 2440587.5 - 2451545) / 36525;
+      const rad = deg => (deg % 360) * Math.PI / 180;
+      const D = 297.8501921 + 445267.1114034 * T;    // Moon's mean distance from the Sun in the sky
+      const M = rad(357.5291092 + 35999.0502909 * T);   // Sun's mean anomaly
+      const Mm = rad(134.9633964 + 477198.8675055 * T); // Moon's mean anomaly
+      const d = rad(D);
+      const angle = 180 - (D % 360)
+        - 6.289 * Math.sin(Mm) + 2.100 * Math.sin(M)
+        - 1.274 * Math.sin(2 * d - Mm) - 0.658 * Math.sin(2 * d)
+        - 0.214 * Math.sin(2 * Mm) - 0.110 * Math.sin(d);
+      const lit = Math.round((1 + Math.cos(angle * Math.PI / 180)) / 2 * 100);
+      const waxing = ((D % 360) + 360) % 360 < 180;
+      let name;
+      if (lit <= 1) name = 'NEW MOON';
+      else if (lit >= 99) name = 'FULL MOON';
+      else if (lit >= 45 && lit <= 55) name = waxing ? 'FIRST QUARTER' : 'LAST QUARTER';
+      else name = (waxing ? 'WAXING ' : 'WANING ') + (lit < 50 ? 'CRESCENT' : 'GIBBOUS');
+      return `MOON: ${name} · ${lit}% LIT`;
+    }
+
+    const extras = [stardate, uptimeLabel, earthYearLabel, earthMovedLabel, sunMovedLabel, moonLabel];
 
     let i = 0;
     function current() {
@@ -4468,6 +4505,17 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
         slot.classList.remove('hud-rotator-fade');
       }, 350);
     }
+
+    // Keep the distances counting up while they are on screen
+    setInterval(() => {
+      if (slot.classList.contains('hud-rotator-fade')) return;
+      const live = slot.textContent.startsWith('EARTH MOVED') ? earthMovedLabel
+                 : slot.textContent.startsWith('SUN MOVED') ? sunMovedLabel : null;
+      if (live) {
+        slot.style.width = '';
+        slot.textContent = live();
+      }
+    }, 1000);
 
     function add(line) {
       if (!checks.includes(line)) checks.push(line);
@@ -4515,6 +4563,11 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 
     // 4. Popular tools: announced by the loader after a successful fetch
     window.addEventListener('rv-popular-loaded', () => add('[OK] popular tools synced'));
+
+    // 5. Countries count: announced by the Top Countries loader after a successful fetch
+    window.addEventListener('rv-reach-loaded', e => {
+      add('site explored from ' + e.detail + (e.detail === 1 ? ' country' : ' countries & territories'));
+    });
 
     slot.textContent = current();
     if (document.readyState === 'complete') {
@@ -7308,6 +7361,8 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d) return;
+        // add the all-time number of countries and territories to the rotating status line
+        if (d.reachAll) window.dispatchEvent(new CustomEvent('rv-reach-loaded', { detail: d.reachAll }));
         data = { all: d.all || [], month: d.month || [], week: d.week || [],
                  allPct: d.allPct || null, monthPct: d.monthPct || null, weekPct: d.weekPct || null,
                  reachAll: d.reachAll || 0, reach: d.reach || 0, reachWeek: d.reachWeek || 0 };
