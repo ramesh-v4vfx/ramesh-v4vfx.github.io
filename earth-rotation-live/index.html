@@ -38,7 +38,7 @@
   .viewer{ position:relative; width:100%; aspect-ratio:16/10; background:#000; border:1px solid var(--line); overflow:hidden; touch-action:none; }
   .viewer:fullscreen{ aspect-ratio:auto; border:none; }
   .viewer.fake-fullscreen{ position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; aspect-ratio:auto; z-index:9999; border:none; }
-  @media (max-width:640px){ .viewer{ aspect-ratio:4/5; } }
+  @media (max-width:640px){ .viewer{ aspect-ratio:2/3; } }
 
   #globeCanvas{ display:block; width:100%; height:100%; cursor:grab; }
   #globeCanvas:active{ cursor:grabbing; }
@@ -62,6 +62,12 @@
   .slabels{ position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden; }
   .slabel{ position:absolute; font-size:10px; letter-spacing:0.08em; color:var(--text); opacity:0.85; text-shadow:0 1px 3px #000, 0 0 6px #000; transform:translate(9px,-50%); white-space:nowrap; text-transform:uppercase; }
   .sret{ position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border:1.5px solid var(--red); border-radius:50%; box-shadow:0 0 10px rgba(255,40,40,0.6); display:none; }
+  .compass{ position:absolute; z-index:6; top:12px; left:50%; transform:translateX(-50%); width:min(300px,30%); display:none; text-align:center; pointer-events:none; }
+  .compass canvas{ display:block; width:100%; height:30px; }
+  .compass div{ font-size:10.5px; letter-spacing:0.1em; color:var(--text); text-shadow:0 1px 3px #000; }
+  @media (max-width:640px){ .compass{ top:56px; left:auto; right:20px; transform:none; width:108px; } .compass div{ font-size:8.5px; } .viewer .latbox{ width:170px; left:26px; } }
+  .cardinal{ position:absolute; transform:translate(-50%,-100%); font-size:13px; font-weight:700; color:var(--red); text-shadow:0 0 4px #000, 0 0 8px #000; }
+  .cardinal.minor{ font-size:10px; font-weight:400; color:var(--text); opacity:0.75; }
   .credits{ position:absolute; inset:0; z-index:12; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.55); padding:16px; }
   .credits.open{ display:flex; }
   .credbox{ position:relative; max-width:760px; max-height:100%; overflow:auto; background:#0a0a0e; border:1px solid var(--red-dim); padding:26px 30px; font-size:12px; line-height:1.7; color:var(--text-dim); }
@@ -131,10 +137,13 @@
       <div style="margin-top:6px"><span class="lbl">LONGITUDE</span> <span class="val" id="lonVal">82.2°E</span></div>
       <input type="range" id="lonRange" min="-180" max="180" step="0.1" value="82.2" aria-label="Longitude">
 
-      <div id="starUI"><select id="starSel" aria-label="Find a star"><option value="">FIND A STAR…</option></select>
+      <div id="starUI"><button class="vbtn" id="myLocBtn" style="width:100%; margin-top:8px; pointer-events:auto">📍 Sky from My Location</button>
+      <div class="sinfo" id="myLocInfo" aria-live="polite" style="min-height:0"></div>
+      <select id="starSel" aria-label="Find a star"><option value="">FIND A STAR…</option></select>
       <label><input type="checkbox" id="namesChk" checked> STAR NAMES</label>
       <button class="vbtn" id="findMoonBtn" style="margin-top:7px">☾ Find Moon</button>
       <div class="sinfo" id="starInfo"></div></div></div>
+    <div class="compass" id="compass" aria-hidden="true"><canvas id="compassCanvas"></canvas><div id="compassText"></div></div>
     <div class="slabels" id="starLabels"><div class="sret" id="starRet"></div></div>
 
     <div class="bottomstack">
@@ -925,17 +934,43 @@ let terrTimer = 0;
 function refreshObserver(rebuildNow){
   const la = OBS_LAT / D2R;
   latVal.textContent = Math.abs(la).toFixed(1) + '°' + (la >= 0 ? 'N' : 'S'); lonVal.textContent = Math.abs(OBS_LON).toFixed(1) + '°' + (OBS_LON >= 0 ? 'E' : 'W');
-  if(rebuildNow){ clearTimeout(terrTimer); setTerrain(la, OBS_LON); }
+  if(rebuildNow){ clearTimeout(terrTimer); terrTimer = 0; setTerrain(la, OBS_LON); }
   else if(!terrTimer) terrTimer = setTimeout(() => { terrTimer = 0; setTerrain(OBS_LAT / D2R, OBS_LON); }, 60);   // rebuild the land about 10 times a second while a slider moves
 }
-latRange.addEventListener('input', () => { if(povTarget === 'moon'){ MOON_LAT = parseFloat(latRange.value); refreshMoon(false); } else { OBS_LAT = parseFloat(latRange.value) * D2R; refreshObserver(false); } });
-lonRange.addEventListener('input', () => { if(povTarget === 'moon'){ MOON_LON = parseFloat(lonRange.value); refreshMoon(false); } else { OBS_LON = parseFloat(lonRange.value); refreshObserver(false); } });
+latRange.addEventListener('input', () => { if(povTarget === 'moon'){ MOON_LAT = parseFloat(latRange.value); refreshMoon(false); } else { setMyLoc(false); OBS_LAT = parseFloat(latRange.value) * D2R; refreshObserver(false); } });
+lonRange.addEventListener('input', () => { if(povTarget === 'moon'){ MOON_LON = parseFloat(lonRange.value); refreshMoon(false); } else { setMyLoc(false); OBS_LON = parseFloat(lonRange.value); refreshObserver(false); } });
 const starUI = $('starUI');
 function syncSliders(){
   const m = povTarget === 'moon';
   starUI.style.display = m ? 'none' : '';
   if(m){ latRange.value = MOON_LAT; lonRange.value = MOON_LON; refreshMoon(true); } else { latRange.value = OBS_LAT / D2R; lonRange.value = OBS_LON; refreshObserver(false); }
 }
+
+// ---- sky from my location: stand where the visitor really is (the browser asks permission first; the position never leaves the page) ----
+const myLocBtn = $('myLocBtn'), myLocInfo = $('myLocInfo');
+let locRequest = 0;                                   // moving by hand while the browser is still looking cancels the request
+function setMyLoc(on, msg = ''){
+  if(!on) locRequest++;
+  myLocBtn.classList.toggle('on', on); myLocBtn.disabled = false; myLocInfo.textContent = msg;
+  POV_NAME.earth = on ? 'SKY FROM MY LOCATION' : 'SKY FROM EARTH';
+  if(moonView && pov === 'earth' && povTarget === 'earth') setView(POV_NAME.earth);
+}
+myLocBtn.addEventListener('click', () => {
+  if(!navigator.geolocation){ setMyLoc(false, 'LOCATION IS NOT SUPPORTED HERE'); return; }
+  setMyLoc(false, 'FINDING YOU…'); myLocBtn.disabled = true;
+  const request = locRequest;
+  navigator.geolocation.getCurrentPosition(p => {
+    if(request !== locRequest) return;
+    OBS_LAT = Math.max(-89.9, Math.min(89.9, p.coords.latitude)) * D2R; OBS_LON = p.coords.longitude;
+    starSel.value = ''; selectTarget(null); travel = null; aim = null; fovAim = null;
+    if(povTarget === 'moon') setTerrain(OBS_LAT / D2R, OBS_LON);      // visitor has moved to the Moon view meanwhile: leave its sliders alone
+    else { if(povTarget === 'earth'){ look.yaw = look.pitch = 0; earthAim(); syncSliders(); } refreshObserver(true); }
+    setMyLoc(true, 'SHOWING YOUR SKY');
+  }, err => {
+    if(request !== locRequest) return;
+    setMyLoc(false, err.code === 1 ? 'LOCATION BLOCKED: ALLOW IT IN YOUR BROWSER' : 'COULD NOT FIND YOU: TRY AGAIN');
+  }, { timeout: 10000, maximumAge: 600000 });
+});
 
 // ---- landscape: a procedural patch of ground and mountains drawn in its own pass, so the camera can stand 1.7 m above it ----
 const lscene = new THREE.Scene(), lcam = new THREE.PerspectiveCamera(60, 1, 0.1, 80000);
@@ -1130,6 +1165,44 @@ function drawMoonLand(g){
   renderer.autoClear = false; renderer.clearDepth(); renderer.render(mlscene, lcam); renderer.autoClear = true;
 }
 
+// ---- compass: direction markers on the horizon and a heading tape at the top (ground view only) ----
+const compass = $('compass'), compassCanvas = $('compassCanvas'), compassText = $('compassText'), cg = compassCanvas.getContext('2d');
+const POINTS = ['N','NE','E','SE','S','SW','W','NW'];                  // one every 45 degrees, clockwise from north
+const cardinals = POINTS.map((name, i) => { const el = document.createElement('div'); el.className = i % 2 ? 'cardinal minor' : 'cardinal'; el.textContent = name; el.style.display = 'none'; $('starLabels').appendChild(el); return el; });
+const cDir = new THREE.Vector3(), cPos = new THREE.Vector3();
+function updateCompass(on){
+  const show = on && !moonFlight;
+  compass.style.display = show ? 'block' : 'none';
+  if(!show){ for(const el of cardinals) el.style.display = 'none'; return; }
+  earthFrame(); camera.updateMatrixWorld();
+
+  // letters standing on the horizon
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  cardinals.forEach((el, i) => {
+    const a = i * 45 * D2R;
+    cPos.copy(eNorth).multiplyScalar(Math.cos(a)).addScaledVector(eEast, Math.sin(a)).multiplyScalar(350).add(camera.position).project(camera);
+    if(cPos.z > 1 || Math.abs(cPos.x) > 1 || Math.abs(cPos.y) > 1){ el.style.display = 'none'; return; }
+    el.style.display = 'block'; el.style.left = ((cPos.x * 0.5 + 0.5) * W) + 'px'; el.style.top = ((-cPos.y * 0.5 + 0.5) * H) + 'px';
+  });
+
+  // heading tape: 120 degrees of the compass, centred on where the camera points
+  camera.getWorldDirection(cDir);
+  const az = mod(Math.atan2(cDir.dot(eEast), cDir.dot(eNorth)) / D2R, 360), alt = Math.asin(Math.max(-1, Math.min(1, cDir.dot(eN)))) / D2R;
+  const px = window.devicePixelRatio || 1, w = compassCanvas.clientWidth, h = compassCanvas.clientHeight;
+  if(compassCanvas.width !== Math.round(w * px) || compassCanvas.height !== Math.round(h * px)){ compassCanvas.width = Math.round(w * px); compassCanvas.height = Math.round(h * px); }
+  cg.setTransform(px, 0, 0, px, 0, 0); cg.clearRect(0, 0, w, h);
+  cg.textAlign = 'center'; cg.font = "700 11px 'Space Mono', monospace";
+  for(let d = Math.ceil((az - 60) / 15) * 15; d <= az + 60; d += 15){
+    const x = w / 2 + (d - az) / 120 * w, m = mod(d, 360), major = m % 45 === 0;
+    cg.globalAlpha = 1 - Math.abs(d - az) / 75;                        // fade towards the ends
+    cg.fillStyle = m % 90 === 0 ? '#ff2b2b' : '#e8e2e2';
+    cg.fillRect(x - 0.5, h - (major ? 9 : 5), 1, major ? 9 : 5);
+    if(major) cg.fillText(POINTS[m / 45], x, 14);
+  }
+  cg.globalAlpha = 1; cg.fillStyle = '#00e5ff'; cg.fillRect(w / 2 - 1, h - 12, 2, 12);    // the direction you are facing
+  compassText.textContent = `${POINTS[Math.round(az / 45) % 8]} ${Math.round(az) % 360}° · ALT ${Math.round(alt)}°`;
+}
+
 // ---- catalogue stars on the ground view: name labels, a find-a-star menu and a reticle ----
 const starSel = $('starSel'), namesChk = $('namesChk'), starInfo = $('starInfo'), starLabels = $('starLabels'), starRet = $('starRet');
 const starsOf = STAR_NAMES.filter(([, i]) => i * 4 < SKY_STARS.length).map(([name, i]) => ({ i, name, mag: SKY_STARS[i*4+2] / 10, p0: eqToScene(SKY_STARS[i*4] / 100, SKY_STARS[i*4+1] / 100, 0, new THREE.Vector3()), el: null }));
@@ -1158,6 +1231,7 @@ function selectTarget(st){
     const O = latLonLocal(OBS_LAT / D2R, OBS_LON, new THREE.Vector3());
     const t = O.clone().addScaledVector(Z, -O.dot(Z)); if(t.lengthSq() < 1e-8) t.set(Z.y, -Z.x, 0); t.normalize();
     const d = 60 * D2R, P = Z.clone().multiplyScalar(Math.cos(d)).addScaledVector(t, Math.sin(d));
+    setMyLoc(false);                        // we are about to leave the visitor's own spot
     travel = { t0: performance.now(), O, P, ang: Math.acos(Math.max(-1, Math.min(1, O.dot(P)))) };
     look.yaw = look.pitch = 0; aim = null; return;
   }
@@ -1436,6 +1510,7 @@ function animate(now){
   const showLat = moonView && (pov === 'earth' || pov === 'moon') && !moonFlight ? 'block' : 'none';
   if(latBox.style.display !== showLat) latBox.style.display = showLat;
   updateStars(showLat === 'block' && pov === 'earth');
+  updateCompass(showLat === 'block' && pov === 'earth');
 }
 requestAnimationFrame(animate);
 window.__rv = { camera, controls, THREE, sunGroup, atmoMesh, sunMat, setTime: ms => { speed = 0.0001; simMs = ms; } };   // handy for debugging
