@@ -20,7 +20,6 @@ window.addEventListener("load", () => {
         sh: screen.height,
         vw: window.innerWidth,                          // browser window size
         vh: window.innerHeight,
-        dpr: window.devicePixelRatio || 1,              // pixel ratio
         lang: navigator.language || "",                 // e.g. ja-JP, en-US
         tz: tz,                                         // e.g. Asia/Tokyo, UTC
         touch: navigator.maxTouchPoints || 0            // touch points (phones/tablets)
