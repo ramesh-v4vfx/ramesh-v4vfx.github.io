@@ -1499,6 +1499,24 @@
     transform: translateX(-2px);
   }
 
+  /* Legend rows and donut slices are clickable filters */
+  button.radar-legend-item {
+    width: 100%;
+    margin: 0;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button.radar-legend-item:focus-visible { outline: 1px solid #ff2b2b; outline-offset: 1px; }
+  .radar-legend-item.active {
+    background: rgba(255,43,43,0.16);
+    border-color: #ff2b2b;
+    box-shadow: 0 0 10px rgba(255,43,43,0.35);
+    color: #fff;
+  }
+  .radar-donut { cursor: pointer; }
+
   .radar-legend-swatch {
     flex-shrink: 0;
     width: 10px;
@@ -5288,6 +5306,30 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     const order = ["science", "math", "geography", "productivity", "calculator", "finance", "health", "games"];
     let angle = 0;
     const stops = [];
+    const slices = [];   // { key, from, to } — used to find the clicked donut slice
+
+    // Same as pressing the category tab above the grid. Pressing the
+    // already-selected category again goes back to "All".
+    function showCategory(key) {
+      const target = (activeTab === key) ? "all" : key;
+      const tab = document.querySelector(`.tab-btn[data-tab="${target}"]`);
+      if (!tab) return;
+
+      // clear any search text so the whole category is listed
+      const search = document.getElementById('searchInput');
+      if (search && search.value) { search.value = ""; handleSearch(); }
+
+      tab.click();
+
+      // bring the first matching card into view, just below the sticky bar
+      if (target !== "all") {
+        const grid = document.getElementById('toolsGrid');
+        const sticky = document.querySelector('.sticky-top');
+        const offset = sticky ? sticky.offsetHeight : 0;
+        const top = grid.getBoundingClientRect().top + window.scrollY - offset - 8;
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
+    }
 
     order.forEach(key => {
       const n = counts[key];
@@ -5298,8 +5340,14 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       const to = angle + slice;
       stops.push(`${meta.color} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`);
       angle = to;
+      slices.push({ key, from, to });
 
-      const row = document.createElement('div');
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.dataset.cat = key;
+      row.setAttribute('aria-pressed', 'false');
+      row.title = `Show ${meta.label} tools`;
+      row.addEventListener('click', () => showCategory(key));
       row.className = 'radar-legend-item';
       row.innerHTML = `
         <span class="radar-legend-swatch" style="background:${meta.color}; color:${meta.color};"></span>
@@ -5309,7 +5357,30 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       legend.appendChild(row);
     });
 
-        donut.style.setProperty('--donut-gradient', stops.join(', '));
+    // Donut: only the coloured ring is clickable, not the centre
+    donut.addEventListener('click', e => {
+      const r = donut.getBoundingClientRect();
+      const x = e.clientX - (r.left + r.width / 2);
+      const y = e.clientY - (r.top + r.height / 2);
+      const dist = Math.hypot(x, y);
+      if (dist > r.width / 2 || dist < r.width / 2 - 18) return;
+      const deg = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;   // 0 = top, clockwise
+      const hit = slices.find(sl => deg >= sl.from && deg < sl.to);
+      if (hit) showCategory(hit.key);
+    });
+
+    // Keep the highlight in step with the tabs, however the tab was chosen
+    function markActive() {
+      legend.querySelectorAll('.radar-legend-item').forEach(row => {
+        const on = row.dataset.cat === activeTab;
+        row.classList.toggle('active', on);
+        row.setAttribute('aria-pressed', String(on));
+      });
+    }
+    const tabsBar = document.getElementById('tabsBar');
+    if (tabsBar) tabsBar.addEventListener('click', markActive);
+
+    donut.style.setProperty('--donut-gradient', stops.join(', '));
     countEl.textContent = toolTotal;
 
     // Note explaining why slice counts can exceed the module total —
@@ -5320,7 +5391,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       .filter(t => (t.dataset.category || '').trim().split(/\s+/).length > 1).length;
 
         if (noteEl && multiTagCount > 0) {
-      noteEl.textContent = `Note: ${multiTagCount} module${multiTagCount === 1 ? '' : 's'} span multiple categories. Find categories below search bar and explore`;
+      noteEl.textContent = `Note: ${multiTagCount} module${multiTagCount === 1 ? '' : 's'} span multiple categories. Click a category to see its tools`;
     }
   })();
   /* ── SYSTEM DISTRIBUTION — minimized by default, click to expand / collapse ── */
@@ -7363,7 +7434,28 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 <script src="/seasonal/christmas-snow.js" defer></script>
 <script src="/seasonal/newyear-effect.js" defer></script>
 
+<style>
+  /* ── PHONE ORDER (700px and below) ──
+     Recently Used → search + tabs → tool cards → all other panels → share → footer.
+     To move a panel, change its order number. */
+  @media (max-width: 700px) {
+    #leftRail > #recentTools, #leftRail > #recentToolsOpen { order: 0 !important; margin: 12px auto 0 !important; }
+    body > .sticky-top { order: 1; }
+    body > .tools      { order: 2; }
+
+    /* your own things first */
+    #leftRail > :not(#recentTools):not(#recentToolsOpen),
+    #rightRail > :not(#_):not(#__) { order: 3 !important; }
+    /* then discovery panels */
+    #leftRail > [id^="trending"]:not(#_):not(#__), #leftRail > [id^="popularTools"]:not(#_):not(#__),
+    #leftRail > [id^="countries"]:not(#_):not(#__), #rightRail > [id^="updates"]:not(#_):not(#__),
+    #rightRail > [id^="latestTools"]:not(#_):not(#__) { order: 4 !important; }
+    #rightRail > [id^="categoryRadar"]:not(#_):not(#__) { order: 5 !important; }
+
+    #rv-backup-slot   { order: 6; width: 100%; }
+    body > .share-bar { order: 7; }
+    body > footer     { order: 8; }
+  }
+</style>
 </body>
-
-
 </html>
