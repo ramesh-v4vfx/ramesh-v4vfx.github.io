@@ -85,9 +85,13 @@ Black Hole Size Comparison - RameshVerse (rameshverse.com)
   input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--red);border:none;border-radius:0;cursor:pointer;}
     /* bottom: hint, dock */
   #hint{flex:0 0 100%;order:-1;text-align:center;font-size:10px;letter-spacing:2px;color:var(--dim);pointer-events:none;white-space:nowrap;margin-top:4px;}
-  #player{flex:0 0 min(460px,100%);display:flex;align-items:center;gap:10px;margin:0 max(0px,calc(50% - 230px));padding:4px 8px;background:rgba(7,8,11,.82);border:1px solid var(--red-dim);box-sizing:border-box;}
+  #player{flex:0 0 min(640px,100%);flex-wrap:wrap;display:flex;align-items:center;gap:10px;margin:0 max(0px,calc(50% - 320px));padding:4px 8px;background:rgba(7,8,11,.82);border:1px solid var(--red-dim);box-sizing:border-box;}
   #player .btn{flex:none;width:38px;padding:5px 0;}
   #player #btn-music{width:64px;white-space:nowrap;}
+  #player #speeds{margin:0;flex:none;flex-wrap:nowrap;gap:3px;}
+  #player .chip{white-space:nowrap;}
+  @media (max-width:600px){ #player #speeds{order:5;flex-basis:100%;justify-content:center;} }
+  body.intro #btn-showhud{display:none !important;}
   #seek{flex:1;min-width:0;accent-color:var(--red);cursor:pointer;}
   #seek-name{flex:none;width:76px;font-size:10px;letter-spacing:1.5px;color:var(--dim);white-space:nowrap;}
   #dock{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:57;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center;width:max-content;max-width:calc(100vw - 24px);transition:opacity .5s;}
@@ -198,9 +202,6 @@ Black Hole Size Comparison - RameshVerse (rameshverse.com)
     <div class="chips" id="uy-chips"></div>
     <div class="note" id="uy-note"></div>
 
-    <h4>ANIMATION SPEED</h4>
-    <div class="chips" id="speeds"></div>
-
     <h4>SHOW</h4>
     <div class="chips"><button class="chip" id="t-orb">PLANET ORBITS: ON</button></div>
     <div class="chips"><button class="chip" id="t-sun">SUN FOR SCALE: ON</button></div>
@@ -217,6 +218,7 @@ Black Hole Size Comparison - RameshVerse (rameshverse.com)
     <button class="btn" id="btn-play" title="Play or pause (space)">▶</button>
     <input type="range" id="seek" min="0" max="10000" step="1" value="0" aria-label="Animation position">
     <span id="seek-name">ZOOM OUT</span>
+    <div class="chips" id="speeds" title="Animation speed"></div>
     <button class="btn" id="btn-music" title="Music during animations (M)" aria-pressed="false">♪ OFF</button>
   </div>
   <div class="dock-group">
@@ -228,6 +230,7 @@ Black Hole Size Comparison - RameshVerse (rameshverse.com)
     <button class="btn" id="btn-home" title="Show every black hole at once (R)">ALL</button>
   </div>
   <div class="dock-group" aria-label="Animations">
+    <button class="btn" id="btn-intro" title="From the biggest black hole to the smallest in five seconds (I)">INTRO</button>
     <button class="btn" id="btn-fly" title="Visit well-known black holes one by one, smallest first (F)">FLY</button>
     <button class="btn" id="btn-glide" title="Slide steadily from left to right, from the smallest black hole to the biggest (N)">GLIDE</button>
     <button class="btn" id="btn-grow" title="Black holes balloon up side by side, each bigger than the last (G)">GROW</button>
@@ -515,13 +518,14 @@ function drawFrame(ctx, s){
     }
   }
   const [sx, sy] = sp(sel, g), sr = sel.r*k;
-  if(S.sunref && S.view === 0 && sel.id !== 'sun' && sel.r > 1){
+  const intro = !!show && show.mode === 'intro';
+  if(S.sunref && !intro && S.view === 0 && sel.id !== 'sun' && sel.r > 1){
     const rs = k; drawStar(ctx, sx, sy, rs, byId.sun);
     if(rs >= 3 && sr > rs*5){ ctx.font = '700 10px "Space Mono", monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd25e'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('SUN', sx + rs + 8, sy); ctx.fillText('SUN', sx + rs + 8, sy); }
   }
-  const showOrb = S.orbits && !(S.all && S.view === 0);
+  const showOrb = S.orbits && !intro && !(S.all && S.view === 0);
   if(showOrb) drawOrbits(ctx, g, sx, sy, k, false, []);
-  markStar(ctx, sx, sy, sr, '#ff4d40', 6);
+  if(!intro) markStar(ctx, sx, sy, sr, '#ff4d40', 6);
   if(hover && hover !== sel){ const [hx, hy] = sp(hover, g); markStar(ctx, hx, hy, hover.r*k, '#4fd8ff', 5); }
   if(S.view === 0 && sr >= 40 && 2*sr <= g.w*0.98 && sy - sr - 40 > g.t){
     const by = sy - sr - 14, km = 2*sel.r*KM_R, txt = 'DIAMETER ' + (km >= 1e6 ? big(km) : fmt2(km)) + ' KM';
@@ -602,10 +606,10 @@ function starAt(px, py){
 }
 
 // ---------- the guided climb ----------
-function stopFly(){ const grew = show && (show.mode === 'grow' || show.mode === 'glide'); if(stopShow() && grew) refit(); }   // stops whichever animation is running
+function stopFly(){ const grew = show && (show.mode === 'grow' || show.mode === 'glide' || show.mode === 'intro'); if(stopShow() && grew) refit(); }   // stops whichever animation is running
 // ---------- more animations ----------
-const SPEEDS = [['SLOW', 0.5], ['NORMAL', 1], ['FAST', 2]];
-const SHOW_BTN = {fly:'btn-fly', grow:'btn-grow', glide:'btn-glide', zout:'btn-zout', zin:'btn-zin'};
+const SPEEDS = [['0.25×', 0.25], ['0.5×', 0.5], ['1×', 1], ['2×', 2]];
+const SHOW_BTN = {fly:'btn-fly', grow:'btn-grow', glide:'btn-glide', zout:'btn-zout', zin:'btn-zin', intro:'btn-intro'};
 let show = null, speed = 1;
 const route = () => ORD.filter(s => FLY_IDS.includes(s.id));
 const ease = t => t*t*(3 - 2*t);
@@ -614,19 +618,33 @@ function panMix(x0, x1, k0, k1, f, k){ return Math.abs(Math.log(k1/k0)) < 1e-3 ?
 function follow(st){ if(S.sel === st.id) return; S.sel = st.id; updateReadout(); markList(); }
 function stopShow(){
   if(!show) return false;
-  const mode = show.mode; show = null; $(SHOW_BTN[mode]).classList.remove('active'); $('btn-play').textContent = '▶'; dirty = true;
+  const mode = show.mode; show = null; if(mode === 'intro') introHud(false); $(SHOW_BTN[mode]).classList.remove('active'); $('btn-play').textContent = '▶'; dirty = true;
   return true;
 }
 function startShow(mode){
-  const again = show && show.mode === mode, wasGrow = show && (show.mode === 'grow' || show.mode === 'glide');
+  const again = show && show.mode === mode, wasGrow = show && (show.mode === 'grow' || show.mode === 'glide' || show.mode === 'intro');
   stopFly();
   if(again){ if(wasGrow) refit(); return; }
   const view = mode === 'zout' || mode === 'zin' ? 1 : 0;
   zoomGoal = null; cam.anim = null; S.all = false;
   if(S.view !== view) setView(view);
   hover = null; updateCursorInfo(); S.moved = true;
-  show = {mode, t:0, list:mode === 'glide' ? glideList() : route()}; lastMode = mode; $('seek').value = 0;
+  show = {mode, t:0, list:mode === 'intro' ? introList() : mode === 'glide' ? glideList() : route()}; lastMode = mode; $('seek').value = 0;
   $(SHOW_BTN[mode]).classList.add('active'); dirty = true;
+  if(mode === 'intro'){ introHud(true); stepShow(0); }
+}
+// ---------- intro: one smooth camera flight from the biggest black hole to the smallest, with the HUD hidden ----------
+const INTRO_LEN = 5, INTRO_IN = 0.3;   // seconds: whole intro, and the pause on the biggest before the camera moves
+const introList = () => { const holes = ORD.filter(s => !s.sun); return [holes[holes.length - 1], holes[0]]; };
+function introStep(g){
+  const [a, b] = show.list, t = clamp((show.t - INTRO_IN)/(INTRO_LEN - INTRO_IN), 0, 1), e = ease(t);
+  const A = targetFor(a, g), B = targetFor(b, g);
+  const ax = A.x - (W > H ? 0.16*W/A.k : 0);   // on a wide screen the biggest starts right of centre, with its neighbours beside it
+  const P = e <= 0 ? {x:ax, k:A.k} : e >= 1 ? B : flyPath({x:ax}, {x:B.x}, A.k, B.k, e, g.w);
+  cam.x = P.x; cam.y = 0; cam.k = P.k; follow(t > 0 ? b : a);
+}
+function introHud(on){   // hide the HUD for the intro, and put it back afterwards
+  document.body.classList.toggle('intro', on); document.body.classList.toggle('hud-hidden', on); hudHidden = on;
 }
 // GROW has its own picture: stars standing on one floor, each new one ballooning up as the camera pulls back
 function growFrame(g){
@@ -680,10 +698,11 @@ function drawZoomCaption(ctx, g, k){
   ctx.restore();
 }
 // ---------- animation slider ----------
-const SHOW_NAME = {glide:'GLIDE', fly:'FLY', grow:'GROW', zout:'ZOOM OUT', zin:'ZOOM IN'};
+const SHOW_NAME = {glide:'GLIDE', fly:'FLY', grow:'GROW', zout:'ZOOM OUT', zin:'ZOOM IN', intro:'INTRO'};
 let lastMode = 'zout';
 function showDur(g){
   const list = show.list, n = list.length;
+  if(show.mode === 'intro') return INTRO_LEN;
   if(show.mode === 'grow') return 2.6*(n - 1);
   if(show.mode === 'glide') return GLIDE_SEC*(n - 1);
   if(show.mode === 'fly') return (FLY_HOLD + FLY_MOVE)*(n - 1) + FLY_HOLD;
@@ -788,7 +807,7 @@ const MUSIC = (() => {
     master.gain.setTargetAtTime(playing ? 1.6 : 0, ac.currentTime, playing ? 0.4 : 0.15);
     if(!playing){ nextAt = 0; return; }
     if(show.mode !== mode){ mode = show.mode; step = 0; nextAt = 0; }
-    const sc = SCORE[mode], st = byId[S.sel];
+    const sc = SCORE[mode === 'intro' ? 'fly' : mode], st = byId[S.sel];
     const size = clamp((Math.log10(st.r) + 5)/10.6, 0, 1);   // 0 = the smallest black hole, 1 = the biggest
     drone.frequency.setTargetAtTime(165*Math.pow(2, -2*size), ac.currentTime, 0.6);
     if(st.id !== lastStar){ lastStar = st.id; if(mode === 'grow' || mode === 'fly') note(hz(36 - Math.round(size*24)), ac.currentTime + 0.02, 0.01, 1.8, 0.11, 'sine', 5000); }   // a bell for each new star, deeper when bigger
@@ -815,7 +834,10 @@ function stepShow(dt){
   if(!show.paused && show.t < dur0){ show.t = Math.min(dur0, show.t + dt*speed); dirty = true; }
   syncPlayer();
   const list = show.list, n = list.length, [kmin, kmax] = limits(g), fit = st => clamp(fitK(st.r, g), kmin, kmax);
-  if(show.mode === 'fly'){
+  if(show.mode === 'intro'){
+    introStep(g);
+    if(!show.paused && show.t >= dur0){ stopShow(); refit(); }   // ends on the smallest one, ready to explore
+  } else if(show.mode === 'fly'){
     const j = Math.min(n - 1, Math.floor(show.t/(FLY_HOLD + FLY_MOVE))), m = Math.min(n - 1, j + 1), a = list[j], b = list[m];
     const e = ease(clamp((show.t - j*(FLY_HOLD + FLY_MOVE) - FLY_HOLD)/FLY_MOVE, 0, 1));
     const P = e <= 0 || j === m ? {x:a.x, k:fit(a)} : e >= 1 ? {x:b.x, k:fit(b)} : flyPath(a, b, fit(a), fit(b), e, g.w);
@@ -929,8 +951,9 @@ function buildUI(){
   for(const mode in SHOW_BTN) $(SHOW_BTN[mode]).addEventListener('click', () => { startShow(mode); syncPlayer(); });
   $('seek').addEventListener('input', () => seekTo($('seek').value/10000));
   $('btn-play').addEventListener('click', playPause);
+  $('btn-intro').addEventListener('click', () => startShow('intro'));
   $('btn-music').addEventListener('click', MUSIC.toggle);
-  chips('speeds', SPEEDS.map(v => v[0]), i => { speed = SPEEDS[i][1]; setOn('speeds', i); }); setOn('speeds', 1);
+  chips('speeds', SPEEDS.map(v => v[0]), i => { speed = SPEEDS[i][1]; setOn('speeds', i); }); setOn('speeds', 2);
   $('btn-home').addEventListener('click', showAll);
   $('btn-save').addEventListener('click', () => saveImage(false)); $('btn-save4k').addEventListener('click', () => saveImage(true));
   $('btn-share').addEventListener('click', () => { writeHash(); (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(() => showToast('LINK COPIED'), () => showToast('COPY THE ADDRESS FROM THE BROWSER BAR')); });
@@ -941,12 +964,12 @@ function buildUI(){
   window.addEventListener('keydown', e => {
     if(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== 'Escape' && !(e.target.type === 'range' && !/^(Arrow|Home|End|Page)/.test(e.key))) return; const k = e.key;
     if(k === ' ' && !(e.target && e.target.tagName === 'BUTTON')){ e.preventDefault(); playPause(); return; }
-    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(hudHidden) toggleHud(); else if(show) stopFly(); else if($('ctl').classList.contains('show')) setCtl(false); }
+    if(k === 'Escape'){ if($('tour').classList.contains('show')) closeTour(); else if($('credits').classList.contains('show')) $('credits').classList.remove('show'); else if(show && show.mode === 'intro') stopFly(); else if(hudHidden) toggleHud(); else if(show) stopFly(); else if($('ctl').classList.contains('show')) setCtl(false); }
     else if(k === 'ArrowRight' || k === ']'){ e.preventDefault(); $('btn-next').click(); } else if(k === 'ArrowLeft' || k === '['){ e.preventDefault(); $('btn-prev').click(); }
     else if(k === 'c' || k === 'C') $('btn-ctl').click(); else if(k === 'h' || k === 'H') toggleHud();
     else if(k === '+' || k === '=') $('btn-in').click(); else if(k === '-' || k === '_') $('btn-out').click();
     else if(k === 'r' || k === 'R' || k === 'a' || k === 'A') showAll(); else if(k === 'f' || k === 'F') { startShow('fly'); syncPlayer(); }
-    else if(k === 'g' || k === 'G') startShow('grow'); else if(k === 'n' || k === 'N') startShow('glide'); else if(k === 'm' || k === 'M') MUSIC.toggle(); else if(k === 'j' || k === 'J') startShow('zout'); else if(k === 'k' || k === 'K') startShow('zin');
+    else if(k === 'g' || k === 'G') startShow('grow'); else if(k === 'n' || k === 'N') startShow('glide'); else if(k === 'i' || k === 'I') startShow('intro'); else if(k === 'm' || k === 'M') MUSIC.toggle(); else if(k === 'j' || k === 'J') startShow('zout'); else if(k === 'k' || k === 'K') startShow('zin');
     else if(k === 'o' || k === 'O') $('t-orb').click(); else if(k === 'l' || k === 'L') $('t-lbl').click(); else if(k === 'u' || k === 'U') setUY(1 - S.uy);
     else if(k === '1') setView(0); else if(k === '2') setView(1);
   });
@@ -992,7 +1015,7 @@ function syncUI(){
 const TOUR = [
   ['WELCOME', 'Every circle here is the event horizon of a real black hole, drawn at one common scale. The yellow one is the Sun, for comparison.'],
   ['ZOOM AND MOVE', 'Scroll or pinch to zoom, and drag to move along the row. The note at the bottom left tells you how wide the Sun is on your screen, and the bar at the bottom right shows a real distance.'],
-  ['STEP THROUGH THEM', 'Use the ◀ ▶ buttons or the arrow keys, pick one from the list, or click it on the screen. FLY, GLIDE, GROW, ZOOM OUT and ZOOM IN each play the climb in a different way. Drag the slider to move back and forth.'],
+  ['STEP THROUGH THEM', 'Use the ◀ ▶ buttons or the arrow keys, pick one from the list, or click it on the screen. INTRO, FLY, GLIDE, GROW, ZOOM OUT and ZOOM IN each play the climb in a different way. Drag the slider to move back and forth.'],
   ['NESTED VIEW', 'Open ☰ CONTROLS and switch VIEW to NESTED. All share one centre, like layers, so you can zoom in through them.'],
   ['PLANET ORBITS', 'PLANET ORBITS draws Mercury to Neptune around the chosen black hole, as if it had taken the Sun’s place.'],
   ['HOW SURE IS IT', 'A dashed ring means Candidate or Predicted. Choose CONFIRMED ONLY under WHICH ONES to see just the confirmed black holes.'],
@@ -1010,7 +1033,7 @@ function resize(){ W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRa
 addEventListener('resize', () => { if(!ORD.length) return; resize(); if(!S.moved && !cam.anim) refit(); });
 let last = performance.now(), hashT = 0;
 function frame(now){
-  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last)/1000); last = now;
+  requestAnimationFrame(frame); const dt = clamp((now - last)/1000, 0, 0.1); last = now;
   if(cam.anim) stepAnim(now);
   if(show) stepShow(dt);
   if(zoomGoal){
@@ -1036,6 +1059,9 @@ async function start(){
   updateReadout(); updateCursorInfo();
   if(hv){ cam.x = hv.x; cam.y = hv.y; cam.k = hv.k; S.moved = true; } else refit();
   $('loading').classList.add('done');
+  // the intro plays on a fresh visit and on reload; a shared link opens where it points
+  const nav = performance.getEntriesByType('navigation')[0];
+  if(!hv || (nav && nav.type === 'reload')) startShow('intro');
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
   last = performance.now(); requestAnimationFrame(frame);
 }
@@ -1045,8 +1071,6 @@ start();
 <script src="/libraries/config.js"></script>
 <script src="/libraries/view-counter.js"></script>
 <script src="/tools-data.js"></script>
-<script src="/related-modules.js"></script>
-
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
  
