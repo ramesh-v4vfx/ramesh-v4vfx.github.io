@@ -1,4 +1,6 @@
-window.addEventListener("load", () => {
+// Runs as soon as this script does, so a visitor who leaves before a heavy
+// page finishes loading is still counted.
+(() => {
 
     // Open any page once with ?owner=1 to stop counting your own views on that
     // browser. ?owner=0 turns counting back on.
@@ -34,9 +36,9 @@ window.addEventListener("load", () => {
     // (Selenium, Playwright...) so it is left out of the country totals.
     const flag = navigator.webdriver ? "?wd=1" : "";
 
-    fetch(`${apiBase}/api/view/${slug}${flag}`)
+    fetch(`${apiBase}/api/view/${slug}${flag}`, { keepalive: true })
         .catch(error =>
             console.error("View counter failed:", error)
         );
 
-});
+})();
