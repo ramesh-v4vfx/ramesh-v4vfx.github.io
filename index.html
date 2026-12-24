@@ -3403,23 +3403,11 @@
 .left-rail #countriesPanel::before { left: 0; right: auto; }
 .left-rail #countriesPanel::after { left: auto; right: 0; background: linear-gradient(135deg, transparent 49%, rgba(255,43,43,0.55) 50%, transparent 51%); }
 .left-rail #countriesClose { left: auto; right: 28px; }
-.left-rail #countriesPanel h2 { text-align: left; }
+.left-rail #countriesPanel h2 { text-align: left; letter-spacing: 0; white-space: nowrap; }
 .left-rail #countriesPanel h2::after { right: auto; left: 0; }
 .left-rail #countriesOpen { padding: 0 16px 0 20px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
 
-/* Top Countries: tabs and rows (rows reuse the .popular-tool-item look, but are not links) */
-.countries-tabs { display: flex; gap: 6px; margin: 0 0 10px; }
-.countries-tab {
-  flex: 1; padding: 6px 2px;
-  font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace;
-  font-size: 0.56rem; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
-  color: rgba(255,255,255,0.55); background: rgba(255,255,255,0.02);
-  border: 1px solid rgba(255,43,43,0.18); border-radius: 0; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: color .25s ease, border-color .25s ease, background .25s ease;
-}
-.countries-tab:hover { color: #fff; border-color: rgba(255,43,43,0.5); }
-.countries-tab.on { color: #ff2b2b; border-color: rgba(255,43,43,0.7); background: rgba(255,43,43,0.1); text-shadow: 0 0 8px rgba(255,43,43,0.6); }
+/* Top Countries: rows (rows reuse the .popular-tool-item look, but are not links) */
 /* Country flags: the site's own SVGs in /country-explorer/flags/ (jp.svg etc). Fixed box so rows don't jump while they load. */
 .countries-flag { width: 18px; height: 13px; object-fit: contain; vertical-align: -2px; margin-right: 8px; border-radius: 2px; }
 #countriesList { display: flex; flex-direction: column; gap: 4px; }
@@ -3543,19 +3531,14 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
   <button type="button" class="popular-tools-expand" id="popularToolsExpand">▾ Show more</button>
 </aside>
 
-<!-- TOP COUNTRIES (names only; hidden until /api/countries returns data) -->
+<!-- TOP COUNTRIES THIS WEEK (names only; hidden until /api/countries returns data) -->
 <button type="button" class="latest-tools-launch" id="countriesOpen"
         aria-expanded="false" aria-controls="countriesPanel" hidden>
-  <span>Top Countries</span><span aria-hidden="true">▾</span>
+  <span>Top Countries | 7 Days</span><span aria-hidden="true">▾</span>
 </button>
-<aside class="latest-tools" id="countriesPanel" aria-label="Top countries" hidden>
+<aside class="latest-tools" id="countriesPanel" aria-label="Top countries this week" hidden>
   <button type="button" class="latest-tools-close" id="countriesClose" aria-label="Minimize top countries" title="Minimize">▴</button>
-  <h2>Top Countries</h2>
-  <div class="countries-tabs" role="tablist">
-    <button type="button" role="tab" class="countries-tab on" data-range="all" aria-selected="true">Overall</button>
-    <button type="button" role="tab" class="countries-tab" data-range="month" aria-selected="false">Last 30 days</button>
-    <button type="button" role="tab" class="countries-tab" data-range="week" aria-selected="false">This week</button>
-  </div>
+  <h2>Top Countries | 7 Days</h2>
   <div id="countriesList"></div>
   <button type="button" class="popular-tools-expand" id="countriesMore">▾ Show 10</button>
   <div class="countries-reach" id="countriesReach"></div>
@@ -4579,7 +4562,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 
     // 5. Countries count: announced by the Top Countries loader after a successful fetch
     window.addEventListener('rv-reach-loaded', e => {
-      add('site explored from ' + e.detail + (e.detail === 1 ? ' country' : ' countries & territories'));
+      add(e.detail + (e.detail === 1 ? ' country' : ' countries') + ' spotted | last 7 days');
     });
 
     slot.textContent = current();
@@ -7289,9 +7272,8 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 </script>
 
 <script>
-  /* ── TOP COUNTRIES ── ranked by views, from rameshverse-api /api/countries
-     OVERALL = everything counted since the panel started.   LAST 30 DAYS and THIS WEEK = rolling 30 and 7 days.
-     Each country shows its share of all visits (only once a period has enough views; until then its code).
+  /* ── TOP COUNTRIES THIS WEEK ── ranked by views in the last 7 days, from rameshverse-api /api/countries
+     Each country shows its share of the week's visits (its code if no share is sent).
      The list shows the top 5; one button steps to 10 and then to everything. */
   (function () {
     const API = 'https://rameshverse-api.ramesh-rkvfx.workers.dev/api/countries';
@@ -7303,15 +7285,13 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     const moreBtn = document.getElementById('countriesMore');
     const reachEl = document.getElementById('countriesReach');
     if (!panel || !launch || !closeBtn || !list || !moreBtn || !reachEl) return;
-    const tabs = Array.from(panel.querySelectorAll('.countries-tab'));
 
     // country code (US) to country name (United States), built into the browser
     let regionNames = null;
     try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
     const nameOf = code => { try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; } };
 
-    let data = { all: [], month: [], week: [], allPct: null, monthPct: null, weekPct: null, reachAll: 0, reach: 0, reachWeek: 0 };
-    let range = 'all';
+    let data = { week: [], weekPct: null, reachWeek: 0 };
     let level = 0;   // 0 = top 5, 1 = top 10, 2 = everything
     const VISIBLE_ALL = 15;   // when everything is open, this many rows are visible and the rest scroll
 
@@ -7344,14 +7324,8 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     }
 
     function render() {
-      tabs.forEach(t => {
-        const on = t.dataset.range === range;
-        t.classList.toggle('on', on);
-        t.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-
-      const codes = data[range] || [];
-      const pcts = data[range + 'Pct'];          // null while the period has too few views
+      const codes = data.week;
+      const pcts = data.weekPct;                 // null while the week has too few views
       // how many rows to show: 5, then 10, then all (a short list simply shows everything)
       const limit = level === 0 ? 5 : level === 1 ? 10 : codes.length;
       const rowsShown = Math.min(limit, codes.length);
@@ -7369,7 +7343,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
         const row = document.createElement('div');
         row.className = 'popular-tool-item countries-row';
         const hasShare = pcts && typeof pcts[i] === 'number';
-        if (hasShare) row.title = pctText(pcts[i]) + ' of all visits';
+        if (hasShare) row.title = pctText(pcts[i]) + ' of this week\u2019s visits';
         [['popular-rank', i + 1], ['popular-name', nameOf(code)], ['popular-views', hasShare ? pctText(pcts[i]) : code]]
           .forEach(([cls, text]) => {
             const span = document.createElement('span');
@@ -7410,14 +7384,13 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
         else moreBtn.textContent = '▾ Show all (' + codes.length + ')';
       }
 
-      const reach = range === 'all' ? data.reachAll : range === 'month' ? data.reach : data.reachWeek;
-      const noun = reach === 1 ? ' country or territory' : ' countries & territories';
-      reachEl.textContent = !reach ? '' : 'Explored from ' + (reach + noun).replace(/ /g, '\u00a0');   // count and places stay together if it wraps
+      const reach = data.reachWeek;
+      const noun = reach === 1 ? ' country' : ' countries';
+      reachEl.textContent = !reach ? '' : (reach + noun + ' spotted').replace(/ /g, '\u00a0') + ' |\u2060\u00a0last\u00a07\u00a0days';   // may wrap only before the bar
     }
 
-    tabs.forEach(t => t.addEventListener('click', () => { range = t.dataset.range; render(); }));
     moreBtn.addEventListener('click', () => {
-      const codes = data[range] || [];
+      const codes = data.week;
       const everythingOpen = level > 0 && (level === 2 || codes.length <= 10);
       level = everythingOpen ? 0 : level + 1;
       render();
@@ -7427,13 +7400,10 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d) return;
-        // add the all-time number of countries and territories to the rotating status line
-        if (d.reachAll) window.dispatchEvent(new CustomEvent('rv-reach-loaded', { detail: d.reachAll }));
-        data = { all: d.all || [], month: d.month || [], week: d.week || [],
-                 allPct: d.allPct || null, monthPct: d.monthPct || null, weekPct: d.weekPct || null,
-                 reachAll: d.reachAll || 0, reach: d.reach || 0, reachWeek: d.reachWeek || 0 };
-        if (!data.all.length && !data.month.length && !data.week.length) return;   // nothing to show yet: panel stays hidden
-        range = data.all.length ? 'all' : data.month.length ? 'month' : 'week';
+        // add this week's number of countries and territories to the rotating status line
+        if (d.reachWeek) window.dispatchEvent(new CustomEvent('rv-reach-loaded', { detail: d.reachWeek }));
+        data = { week: d.week || [], weekPct: d.weekPct || null, reachWeek: d.reachWeek || 0 };
+        if (!data.week.length) return;   // nothing to show yet: panel stays hidden
         render();
         show();
       })
