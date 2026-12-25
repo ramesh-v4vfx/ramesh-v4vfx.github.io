@@ -1,9 +1,9 @@
 /*
   RameshVerse — Happy New Year greeting (seasonal)
   -------------------------------------------------
-  Shows a full-screen fireworks greeting (with falling confetti, balloons, champagne
-  bubbles and party poppers) from 1 to 7 January (visitor's local date),
-  once per visitor per year, then lets them press a button to enter the site.
+  Full-screen fireworks greeting (with falling confetti, balloons, champagne
+  bubbles and party poppers). It does NOT open by itself: the visitor taps the
+  GREETING button, and a button lets them return to the site.
   Works for any year automatically: on 01/01/2027 it says "2027".
 
   Add ONE line to the homepage, just before </body>:
@@ -27,8 +27,8 @@
 
   var year = now.getFullYear();
 
-  // The whole greeting lives in play(). It runs by itself on the right days, and
-  // the 'replay' button on the homepage calls it again (ignoring the day and 'already seen').
+  // The whole greeting lives in play(). It opens only for the preview link, and
+  // the 'replay' button on the homepage calls it (ignoring the day and 'already seen').
   function play(replay) {
     if (document.getElementById('rvNY')) return;     // already on screen
     if (!replay) {
@@ -445,5 +445,6 @@
   }
 
   window.rvPlayNewYearGreeting = function () { play(true); };
-  play(false);
+  // No automatic pop-up: only the GREETING button (or ?newyear=preview) opens it.
+  if (isPreview) play(false);
 })();

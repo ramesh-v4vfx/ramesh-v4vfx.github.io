@@ -3,6 +3,7 @@
   ----------------------------------------------------------------------
   A light, slow snowfall over the homepage from 24 to 31 December
   (visitor's local date), the same period as the Merry Christmas greeting.
+  "Merry Christmas <year>" also floats up the page, fading in and out.
   Mixed into the snow are a few tiny drifting Christmas charms (little trees,
   Santas, gifts, candy canes, ornaments, stars) and, now and then, a tiny
   Santa sleigh with reindeer flying across the top of the page.
@@ -26,6 +27,9 @@
   var isPreview = /[?&]christmas=preview\b/.test(location.search);
   if (!inSeason && !isPreview) return;
 
+  // ---- Tiny greeting text at the top of the page ------------------------------
+  // Scrolls away with the page and never blocks clicks. It is added before the
+  // reduced-motion check below, so everyone sees it (it does not move).
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   } catch (e) { /* ignore */ }
@@ -53,6 +57,12 @@
   var SLEIGH_EVERY_MIN = 22, SLEIGH_EVERY_MAX = 40;   // seconds between flights
   var SLEIGH_SIZE = 1;              // 1 = about 80px wide; 0.7 = smaller, 1.3 = bigger
   var SLEIGH_SPEED = 70;            // px per second
+
+  // "Merry Christmas" floating up and twinkling, like the year in the New Year effect
+  var WISH_COUNT = 3;                 // how many can be on screen at once
+  var WISH_PAUSE_MIN = 10, WISH_PAUSE_MAX = 10;   // quiet seconds between appearances
+  var WISH_MAX_ALPHA = 0.5;
+  var WISH_MIN_SIZE = 11, WISH_MAX_SIZE = 17;
 
   // ---- Canvas on top of the page, click-through -------------------------------
   var canvas = document.createElement('canvas');
@@ -89,6 +99,52 @@
       ph: Math.random() * 6.28,
       sway: 6 + Math.random() * 12
     };
+  }
+
+  var WISH_TEXT = 'Merry Christmas';
+  var WISH_YEAR = String(now.getFullYear());     // shown on a second line
+  var wishes = [];
+
+  function makeWish(i, anywhere) {
+    var dur = 7 + Math.random() * 3;
+    var size = WISH_MIN_SIZE + Math.random() * (WISH_MAX_SIZE - WISH_MIN_SIZE);
+    var half = size * WISH_TEXT.length * 0.31;        // about half the text width
+    var room = Math.max(0, W - half * 2 - 16);
+    var band = H * 0.75 / WISH_COUNT;                 // one band each, so they don't overlap
+    return {
+      x: half + 8 + Math.random() * room,
+      y: H * 0.25 + band * i + Math.random() * band * 0.8,
+      size: size,
+      rot: (Math.random() - 0.5) * 0.2,
+      vy: -(5 + Math.random() * 6),
+      // negative life = still waiting; the first one shows after a few seconds
+      life: anywhere ? -(3 + i * 8) : -(WISH_PAUSE_MIN + Math.random() * (WISH_PAUSE_MAX - WISH_PAUSE_MIN)),
+      dur: dur
+    };
+  }
+
+  function drawWishes(dt) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var i = 0; i < wishes.length; i++) {
+      var w = wishes[i];
+      w.life += dt;
+      if (w.life < 0) continue;
+      w.y += w.vy * dt;
+      if (w.life >= w.dur) { wishes[i] = makeWish(i, false); continue; }
+      var a = Math.sin(Math.PI * w.life / w.dur);     // fades in, then out
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(w.rot);
+      ctx.font = '700 ' + Math.round(w.size) + 'px "Space Mono",ui-monospace,Menlo,Consolas,monospace';
+      ctx.shadowColor = 'rgba(255,43,43,1)';
+      ctx.shadowBlur = 14;
+      ctx.globalAlpha = WISH_MAX_ALPHA * a;
+      ctx.fillStyle = '#ff6b70';
+      ctx.fillText(WISH_TEXT, 0, -w.size * 0.6);
+      ctx.fillText(WISH_YEAR, 0, w.size * 0.6);
+      ctx.restore();
+    }
   }
 
   function resize() {
@@ -287,6 +343,7 @@
 
   resize();
   window.addEventListener('resize', resize);
+  for (var wi = 0; wi < WISH_COUNT; wi++) wishes.push(makeWish(wi, true));
 
   function frame(ts) {
     raf = requestAnimationFrame(frame);
@@ -314,6 +371,7 @@
       ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    drawWishes(dt);
     drawCharms(dt);
     drawSleighFlight(dt);
     ctx.globalAlpha = 1;

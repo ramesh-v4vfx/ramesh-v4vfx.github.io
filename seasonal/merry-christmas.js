@@ -1,8 +1,8 @@
 /*
   RameshVerse — Merry Christmas greeting (seasonal)
   -------------------------------------------------
-  Full-screen Christmas greeting shown 24-31 December (visitor's local date),
-  once per visitor per year, then a button lets them enter the site.
+  Full-screen Christmas greeting. It does NOT open by itself: the visitor
+  taps the GREETING button, and a button lets them return to the site.
 
   What they see: Santa's sleigh flies over snowy rooftops and drops a gift down
   every chimney by itself; each house lights up after its gift (windows and
@@ -30,8 +30,8 @@
 
   var year = now.getFullYear();
 
-  // The whole greeting lives in play(). It runs by itself on the right days, and
-  // the 'replay' button on the homepage calls it again (ignoring the day and 'already seen').
+  // The whole greeting lives in play(). It opens only for the preview link, and
+  // the 'replay' button on the homepage calls it (ignoring the day and 'already seen').
   function play(replay) {
     if (document.getElementById('rvXM')) return;     // already on screen
     if (!replay) {
@@ -675,5 +675,6 @@
   }
 
   window.rvPlayChristmasGreeting = function () { play(true); };
-  play(false);
+  // No automatic pop-up: only the GREETING button (or ?christmas=preview) opens it.
+  if (isPreview) play(false);
 })();
