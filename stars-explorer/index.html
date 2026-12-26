@@ -454,7 +454,7 @@ let shown = [];                 // stars passing the filter, in list order
 let hits = [];                  // clickable things drawn this frame
 let lhits = [];                 // name labels drawn this frame (clicking a name selects that star too)
 let wmark = false;              // draw watermark into saved PNG
-const opt = { labelMode:'all', labels:true, iso:true, bands:true, rot:true, rings:true, disc:true, speed:1, galplane:true, truescale:false, other:true };
+const opt = { labelMode:'all', labels:true, iso:true, bands:true, rot:true, rings:true, disc:true, speed:1, galplane:true, truescale:true, other:true };
 
 /* ---------- tiny helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -772,7 +772,7 @@ function deselect(){
 }
 function select(id, quiet){
   if (!BY[id]) return;
-  sel = id; $('right').classList.remove('empty'); $('d-tl').textContent = 'TARGET LOCKED';
+  sel = id; nsClosed = null; $('right').classList.remove('empty'); $('d-tl').textContent = 'TARGET LOCKED';
   const s = BY[id];
   document.querySelectorAll('#list .item').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
   const it = document.querySelector('#list .item.sel');
@@ -837,10 +837,12 @@ function renderDetail(s){
   $('d-big').innerHTML = s.id === 'sun' ? '' : '<small>DISTANCE FROM THE SUN</small>' + esc(s.distance_range_ly ? fmt(s.distance_range_ly[0]) + '–' + fmt(s.distance_range_ly[1]) + ' ly' : ((s.data_flags || []).includes('distance_is_lower_limit') ? '> ' : '') + fmt(s.distance_ly, 'ly'));
   if ((s.data_flags || []).includes('distance_is_lower_limit')) dist = '> ' + dist;
   if (s.distance_range_ly) dist = fmt(s.distance_range_ly[0]) + '–' + fmt(s.distance_range_ly[1]) + ' ly';
+  if (starPos(s) == null) $('d-big').innerHTML += '<small>NOT SHOWN IN 3D · ' + (s.ra_deg == null ? 'NO SKY POSITION' : 'NO DISTANCE') + '</small>';
   const conf = s.coord_confidence;
   const confTxt = conf === 'catalogue' ? '<span class="ok">catalogue</span>' : (conf === 'good' ? '<span class="ok">good</span>' : esc(conf || '—').replace(/_/g, ' '));
   $('d-loc').innerHTML =
     '<span class="k">Distance from Sun</span><span class="v distv">' + dist + '</span>' +
+    kv('From galactic centre', gcDist(s) == null ? '—' : gcText(s)) +
     kv('Galaxy', esc(s.galaxy || '—')) +
     kv('Constellation', esc(s.constellation || '—')) +
     kv('RA', esc(s.ra_hms || '—')) +
@@ -946,7 +948,7 @@ function doReset(){
   if (wasSys){ Object.assign(sysCam, { yaw:0.7, pitch:0.62, zoom:1, d3:true, comp:true }); opt.speed = 1; sysTrail = []; }
   filt.cats.clear(); filt.sub = null; filt.multi = false; filt.q = ''; $('q').value = ''; buildCats(); applyFilter(); camSky.reset();
   if (wasSys) setView('space');          // from the system view, RESET also leads back to the main 3D view
-  if (opt.truescale) setScale(false);     // back to the compressed map, like on opening
+  if (!opt.truescale) setScale(true);     // back to true scale, like on opening
   cam3.yaw = 0.9; cam3.pitch = 0.45;
   home3(); select('sun', true);           // the opening state: the Sun selected, camera close to it
 }
@@ -1193,6 +1195,14 @@ let tmpV;
 function compress(d){ return Math.pow(d, 0.3); }
 function dscale(d){ return opt.truescale ? d : compress(d); }
 function eqUnit(ra, dec){ const a = ra * Math.PI / 180, e = dec * Math.PI / 180; return [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)]; }
+const GC_LY = 26000;                  // Sun to galactic centre
+function gcDist(s){                   // real straight-line distance from the galactic centre, in ly
+  if (s.id === 'sun') return GC_LY;
+  if (s.ra_deg == null || s.distance_ly == null) return null;
+  const u = eqUnit(s.ra_deg, s.dec_deg), c = galBasis().ex, d = s.distance_ly;
+  return Math.hypot(u[0] * d - c[0] * GC_LY, u[1] * d - c[1] * GC_LY, u[2] * d - c[2] * GC_LY);
+}
+const gcText = s => '≈ ' + (Math.round(gcDist(s) / 10) * 10).toLocaleString('en-US') + ' ly';
 function starPos(s){
   if (s.id === 'sun') return [0, 0, 0];
   if (s.ra_deg == null || s.distance_ly == null) return null;
@@ -1274,14 +1284,12 @@ function buildGuides(){
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:hexc, transparent:true, opacity:op, depthTest:false }));
     guides3.add(line);
   };
-  const line3 = (a, b, hexc, op) => guides3.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), new THREE.LineBasicMaterial({ color:hexc, transparent:true, opacity:op, depthTest:false })));
   if (opt.rings){
     [10, 100, 1000, 10000, 100000].forEach(d => {
       const r = dscale(d); ring(0, 0, 0, r, 0x00e5ff, 0.2);
       sp3.anchors.push({ text:(d >= 1000 ? d / 1000 + 'k' : d) + ' ly', p:[g.ex[0]*r*0.7+g.ey[0]*r*0.7, g.ex[1]*r*0.7+g.ey[1]*r*0.7, g.ex[2]*r*0.7+g.ey[2]*r*0.7], col:'rgba(0,229,255,.6)' });
     });
     const gcR = dscale(26000), gc = [g.ex[0]*gcR, g.ex[1]*gcR, g.ex[2]*gcR];
-    line3([0,0,0], gc, 0xffb000, 0.35);
     sp3.anchors.push({ text:'GALACTIC CENTRE', p:gc, col:'#ffb000', big:true });
     if (opt.truescale && opt.disc){
       for (let r = 10000; r <= 50000; r += 10000) ring(gc[0], gc[1], gc[2], r, 0xffb000, 0.18);
@@ -1369,6 +1377,41 @@ function proj3(p){
   if (tmpV.z > 1 || tmpV.z < -1) return null;
   return [(tmpV.x * 0.5 + 0.5) * W, (-tmpV.y * 0.5 + 0.5) * H];
 }
+let nsClosed = null, nsBtn = null;     // "no data" box: star it was closed for, and where its OK button is
+const onNsBtn = (x, y) => view === 'space' && nsBtn && x >= nsBtn.x && x <= nsBtn.x + nsBtn.w && y >= nsBtn.y && y <= nsBtn.y + nsBtn.h;
+function alongLine(from, to, along, off, text, col, size, glow){   // text turned to the angle of a line; off > 0 = above the line
+  let a = Math.atan2(to[1] - from[1], to[0] - from[0]);
+  const x = from[0] + Math.cos(a) * along, y = from[1] + Math.sin(a) * along;
+  if (Math.cos(a) < 0) a += Math.PI;                  // never upside down
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.font = '700 ' + size + 'px "Space Mono",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,8,12,.9)'; ctx.strokeText(text, 0, -off);     // dark edge, readable over star names
+  ctx.shadowColor = glow; ctx.shadowBlur = 8; ctx.fillStyle = col; ctx.fillText(text, 0, -off);
+  ctx.restore();
+}
+function drawLineInfo(l){               // arrow, its name and the distance, all lying along the line
+  const dx = l.to[0] - l.from[0], dy = l.to[1] - l.from[1], len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const ux = dx / len, uy = dy / len;
+  if (len >= l.far + 35){
+    ctx.save(); ctx.translate(l.from[0] + ux * l.far, l.from[1] + uy * l.far); ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = l.col; ctx.shadowColor = l.col; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  let seen = len;                       // length of the line that is on the clear part of the screen
+  if (ux > 0) seen = Math.min(seen, (W - PR - 14 - l.from[0]) / ux); else if (ux < 0) seen = Math.min(seen, (PL + 14 - l.from[0]) / ux);
+  if (uy > 0) seen = Math.min(seen, (H - 92 - l.from[1]) / uy); else if (uy < 0) seen = Math.min(seen, (fbH + 14 - l.from[1]) / uy);
+  let size = l.size;
+  ctx.font = '700 ' + size + 'px "Space Mono",monospace';
+  let w = ctx.measureText(l.label).width;
+  if (w > seen - 48){ const f = Math.max(0.7, (seen - 48) / w); size *= f; w *= f; }     // short line: slightly smaller text
+  let start = l.far + l.gap;            // just past the arrow and its name
+  const fits = start + w <= seen;
+  if (!fits) start = Math.max(40, seen - w - 8);
+  if (len >= l.far + 35 && (fits || start + w < l.far - 60)) alongLine(l.from, l.to, l.far, 19 * l.side, l.name, l.textCol, 11, l.col);     // no room: the distance text already names it
+  alongLine(l.from, l.to, start + w / 2, 17 * l.side, l.label, l.textCol, size, l.col);
+}
 function drawSpace(dt){
   if (!sp3.ok){
     txt('3D view needs Three.js and WebGL — check your internet connection', W / 2, H / 2, '#ff3b3b', 13, 'center'); return;
@@ -1410,23 +1453,30 @@ function drawSpace(dt){
       if (o && o !== selC){ ctx.beginPath(); ctx.moveTo(selC.q[0], selC.q[1]); ctx.lineTo(o.q[0], o.q[1]); ctx.stroke(); }
     });
   }
+  const lineInfo = [];                  // drawn last, on top of the star names
   // line from the Sun to the selected star
   if (selC && sel !== 'sun'){
-    const o = proj3([0, 0, 0]), sp = starPos(selC.s);
+    const sp = starPos(selC.s), real = proj3([0, 0, 0]);
+    let o = real;
+    for (let t = 0.85; t > 1e-7 && !o; t *= 0.85) o = proj3([sp[0] * (1 - t), sp[1] * (1 - t), sp[2] * (1 - t)]);     // Sun behind the camera: draw as far towards it as is visible
     if (o){
       ctx.save(); ctx.setLineDash([6, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,70,70,.85)'; ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 10;
       ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(selC.q[0], selC.q[1]); ctx.stroke(); ctx.restore();
-      if (selC.s.distance_ly != null){      // the distance from the Sun: large, red, glowing
-        const label = fmt(selC.s.distance_ly) + ' ly from the Sun';
-        ctx.font = '700 17px "Space Mono",monospace';
-        const tw = ctx.measureText(label).width;
-        const dx = clamp((o[0] + selC.q[0]) / 2 + 8, PL + 14, W - PR - tw - 14), dy = clamp((o[1] + selC.q[1]) / 2 - 12, fbH + 14, H - 130);      // keep it clear of the panels
-        ctx.save(); ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 16;
-        txt(label, dx, dy, '#ff5a5a', 17, 'left', true);
-        txt(label, dx, dy, '#ff8a8a', 17, 'left', true);      // second pass deepens the glow
-        ctx.restore();
-      }
+      if (selC.s.distance_ly != null)
+        lineInfo.push({ from:selC.q, to:o, col:'#ff4646', textCol:'#ff6a6a', name:'SUN', label:fmt(selC.s.distance_ly) + ' ly from the Sun', size:17, far:100, gap:35, side:1 });
     }
+  }
+  // direct line from the galactic centre to the selected star
+  if (selC && gcDist(selC.s) != null){
+    const a = starPos(selC.s), ex = galBasis().ex, k2 = dscale(GC_LY);
+    let q = null;
+    for (let t = 1; t > 1e-7 && !q; t *= 0.85)           // if the centre is behind the camera, draw as far towards it as is visible
+      q = proj3([0, 1, 2].map(i => a[i] + (ex[i] * k2 - a[i]) * t));
+    if (q){
+      ctx.save(); ctx.setLineDash([10, 6]); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,176,0,.9)'; ctx.shadowColor = '#ffb000'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(selC.q[0], selC.q[1]); ctx.stroke(); ctx.restore();
+    }
+    if (q) lineInfo.push({ from:selC.q, to:q, col:'#ffb000', textCol:'#ffd24a', name:'GALACTIC CENTRE', label:gcText(selC.s) + ' from the Galactic Centre', size:15, far:180, gap:75, side:-1 });
   }
   // labels: smart = nearest to the camera target first, no overlaps; all = every star on screen
   if (opt.labelMode !== 'off'){
@@ -1456,6 +1506,20 @@ function drawSpace(dt){
     ctx.fillStyle = 'rgba(3,8,12,.85)'; ctx.fillRect(lx - 6, y - 12, w, 24);
     ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1; ctx.strokeRect(lx - 6, y - 12, w, 24);
     txt(label, lx, y, '#fff', 13, 'left', true);
+  }
+  lineInfo.forEach(drawLineInfo);
+  const ns = BY[sel];
+  nsBtn = null;
+  if (ns && starPos(ns) == null && nsClosed !== sel){       // selected star can't be placed: say so in the middle of the 3D view
+    const w = Math.min(380, W - 24), x = clamp((PL + W - PR) / 2, w / 2 + 12, W - w / 2 - 12), y = H / 2;
+    hudBox(x - w / 2, y - 40, w, 118, '#ff3b3b');
+    txt(ns.name.toUpperCase(), x, y - 20, '#fff', 13, 'center', true);
+    txt((ns.ra_deg == null ? 'POSITION' : 'DISTANCE') + ' DATA NOT AVAILABLE', x, y + 2, '#ff5a5a', 13, 'center', true);
+    txt('Check the info panel for details', x, y + 22, '#9fb8c2', 11, 'center');
+    nsBtn = { x:x - 40, y:y + 40, w:80, h:28 };
+    ctx.fillStyle = 'rgba(255,59,59,.25)'; ctx.fillRect(nsBtn.x, nsBtn.y, nsBtn.w, nsBtn.h);
+    ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 1; ctx.strokeRect(nsBtn.x, nsBtn.y, nsBtn.w, nsBtn.h);
+    txt('OK', x, y + 54, '#fff', 13, 'center', true);
   }
   txt(opt.truescale ? 'TRUE SCALE · VIEW DISTANCE ' + fmt(dist) + ' ly' : 'COMPRESSED SCALE · distances shrink with d^0.3', 30 + PL, fbH + 8, '#00e5ff', 11);
   if (!shown.length) txt('No stars match the filter', W / 2, H / 2, '#ff3b3b', 13, 'center');
@@ -1748,7 +1812,7 @@ cv.addEventListener('pointermove', e => {
     ptr.x = x; ptr.y = y;
   }
   const h = nearestHit(x, y), tip = $('tip');
-  cv.style.cursor = h ? 'pointer' : (ptr.down ? 'grabbing' : 'crosshair');
+  cv.style.cursor = h || onNsBtn(x, y) ? 'pointer' : (ptr.down ? 'grabbing' : 'crosshair');
   if (h && !ptr.down){
     const s = BY[h.id];
     tip.style.display = 'block'; tip.style.left = Math.min(x + 14, W - 200) + 'px'; tip.style.top = (y + 14) + 'px';
@@ -1757,7 +1821,8 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   const [x, y] = pos(e);
-  if (ptr.down && !ptr.moved){ const h = nearestHit(x, y); if (h) select(h.id); else if (view !== 'system') deselect(); }
+  if (ptr.down && !ptr.moved && onNsBtn(x, y)) nsClosed = sel;     // OK closes the box, the star stays selected
+  else if (ptr.down && !ptr.moved){ const h = nearestHit(x, y); if (h) select(h.id); else if (view !== 'system') deselect(); }
   ptr.down = false; cam3.drag = false;
 });
 cv.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });

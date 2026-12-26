@@ -27,9 +27,6 @@
   var isPreview = /[?&]christmas=preview\b/.test(location.search);
   if (!inSeason && !isPreview) return;
 
-  // ---- Tiny greeting text at the top of the page ------------------------------
-  // Scrolls away with the page and never blocks clicks. It is added before the
-  // reduced-motion check below, so everyone sees it (it does not move).
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   } catch (e) { /* ignore */ }
