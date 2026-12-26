@@ -142,6 +142,7 @@
   .btn.k-belt{--c:#d9c58b;}
   .btn.k-pha{--c:#ff6b7a;}
   .btn.k-comet{--c:#7ff0ff;}
+  .btn.k-interstellar{--c:#e8f4ff;}
   .btn.k-zone{--c:#9aa6b8;}
   #cat-open-row.show{max-height:26vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--red-dim) transparent;}
   select.group-select{color-scheme:dark;cursor:pointer;background:rgba(5,6,8,.85);color:var(--c);border-color:var(--c);}
@@ -791,7 +792,8 @@
   <span class="keys"><kbd>←</kbd><kbd>→</kbd>STEP THROUGH BODIES &nbsp; <kbd>SPACE</kbd>PAUSE &nbsp; <kbd>R</kbd>REVERSE &nbsp; <kbd>H</kbd>HIDE HUD &nbsp; <kbd>ESC</kbd>DESELECT</span></div>
 <div id="creditsbox" role="dialog" aria-label="Data and image credits"><button id="creditsx" type="button" aria-label="Close">×</button>
 <h4>CREDITS</h4>
-<p><b>ASTEROID SHAPES</b> Bennu, Eros, Itokawa, Vesta, Toutatis, Geographos and Kleopatra: <a href="https://github.com/nasa/NASA-3D-Resources" target="_blank" rel="noopener">NASA 3D Resources</a>, simplified. All other rocky shapes, surface colours, craters and boulders are artist's impressions.</p>
+<p><b>ASTEROID SHAPES</b> Bennu, Eros, Itokawa, Vesta, Toutatis, Geographos and Kleopatra: <a href="https://github.com/nasa/NASA-3D-Resources" target="_blank" rel="noopener">NASA 3D Resources</a>, simplified. All other rocky shapes, surface colours, craters and boulders are artist's impressions. Comet shapes not seen by spacecraft, and comet glows and tails, are illustrative.</p>
+<p><b>COMET AND INTERSTELLAR ORBITS</b> NASA/JPL Small-Body Database.</p>
 <p><b>STARS</b> Bright Star Catalogue, 5th Rev. Ed. (Hoffleit &amp; Warren, Yale). Proper motion applied to 2026.9. Distances: Wikipedia.</p>
 <p><b>MILKY WAY</b> <a href="https://sci.esa.int/web/gaia/-/60196-gaia-s-sky-in-colour-equirectangular-projection" target="_blank" rel="noopener">Gaia's sky in colour – equirectangular projection</a>, © ESA/Gaia/DPAC. Acknowledgement: Gaia Data Processing and Analysis Consortium (DPAC); A. Moitinho, A. F. Silva, M. Barros, C. Barata (University of Lisbon); H. Savietto (Fork Research). Licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/" target="_blank" rel="noopener">CC BY-SA 3.0 IGO</a>. Changes made: resized and tone-adjusted.</p>
 <p><b>EARTH</b> Day and cloud imagery by Reto Stöckli, NASA Earth Observatory, NASA Goddard Space Flight Center; enhancements by Robert Simmon. Night lights (Black Marble 2012): NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data courtesy of Chris Elvidge, NOAA National Geophysical Data Center. Public domain.</p>
@@ -875,7 +877,7 @@ try {
 // turn the JSON's long names into the short ones the simulator uses
 const hexNum = s => parseInt(s.slice(1), 16);
 const clean = o => { Object.keys(o).forEach(k=>{ if(o[k] === undefined) delete o[k]; }); return o; };
-const EXTRA_GROUP = {'asteroid':'belt', 'near-earth-asteroid':'nea', 'hazardous-asteroid':'pha', 'distant-object':'distant', 'comet':'comet'};
+const EXTRA_GROUP = {'asteroid':'belt', 'near-earth-asteroid':'nea', 'hazardous-asteroid':'pha', 'distant-object':'distant', 'comet':'comet', 'interstellar-object':'interstellar'};
 const STD_KEYS = ['semiMajorAxisAU','semiMajorAxisRate','eccentricity','eccentricityRate','inclinationDeg','inclinationRate','meanLongitudeDeg','meanLongitudeRate','perihelionLongitudeDeg','perihelionLongitudeRate','ascendingNodeDeg','ascendingNodeRate'];
 const PLANETS = DATA.bodies.map(b=>{
   const o = b.orbit;
@@ -908,7 +910,7 @@ Object.entries(DATA.moons).forEach(([parent,list])=>{
     return md;
   });
 });
-const EXTRA = PLANETS.filter(p=>p.extra);      // the asteroids, distant objects and comets of the small-body list
+const EXTRA = PLANETS.filter(p=>p.extra);      // the asteroids, distant objects, comets and interstellar objects of the small-body list
 
 const SUN = {name:DATA.sun.name, radiusKm:DATA.sun.radiusKm, massKg:DATA.sun.massKg, desc:DATA.sun.description};
 
@@ -957,7 +959,7 @@ function solveE(M, e){
   }
   M = ((M % TWO_PI) + TWO_PI) % TWO_PI;
   let E = e < 0.8 ? M : Math.PI;
-  for(let k=0;k<10;k++){ E -= (E - e*Math.sin(E) - M)/(1 - e*Math.cos(E)); }
+  for(let k=0;k<60;k++){ const d = (E - e*Math.sin(E) - M)/(1 - e*Math.cos(E)); E -= d; if(Math.abs(d) < 1e-12) break; }   // nearly parabolic comets need many steps
   return E;
 }
 // heliocentric position in scene units. Ecliptic (X,Y,Z) -> scene (X, Z, -Y): y is "north", motion is counter-clockwise from above.
@@ -1497,12 +1499,11 @@ let prevSimJD = simJD;
 const C_U_S = C_KM_S*KM_U;    // scene units the speed of light covers per second
 const MULTS = [1,3,10,30,100,300,1e3,3e3,1e4,3e4,1e5,3e5,1e6];   // light-flight time warps
 
-// ---------- IRREGULAR SMALL BODIES: Phobos, Deimos and the nucleus of Hale-Bopp are lumpy, not round ----------
+// ---------- IRREGULAR SMALL BODIES: Phobos, Deimos and many small worlds are lumpy, not round ----------
 // A triaxial ellipsoid (real axis ratios) with low-frequency lumps added; the texture and craters are painted on top as usual.
 const SHAPES = {
   PHOBOS:      {ax:[1.17, 1.03, 0.82], amp:0.10, seed:3.7},     // 26 x 23 x 18 km
   DEIMOS:      {ax:[1.21, 0.98, 0.84], amp:0.09, seed:8.2},     // 15 x 12 x 10 km
-  'HALE-BOPP': {ax:[1.35, 1.00, 0.78], amp:0.14, seed:5.1},     // a ~60 km, elongated, lumpy nucleus
   HALLEY:      {ax:[1.50, 0.80, 0.78], amp:0.14, seed:2.3},     // 15 x 8 x 8 km, peanut-like
   CHURY:       {bilobe:true, amp:0.09, seed:6.4},               // two lobes joined by a neck, about 4.1 x 3.3 x 1.8 km
   ARROKOTH:    {bilobe:true, amp:0.03, seed:1.9},
@@ -1566,14 +1567,14 @@ function bodyGeo(name, rad, wd, hd){
 
 // ---------- THE COMET'S COMA AND TAILS: they switch on as it nears the Sun (Hale-Bopp is bare ice and rock out here, glorious in 1997) ----------
 const cometTailMat = (color, strength)=> new THREE.ShaderMaterial({
-  uniforms:{ uOrigin:{value:new THREE.Vector3()}, uAxis:{value:new THREE.Vector3(1,0,0)}, uLen:{value:1}, uWid:{value:1}, uColor:{value:new THREE.Color(color)}, uAct:{value:0}, uK:{value:strength} },
+  uniforms:{ uOrigin:{value:new THREE.Vector3()}, uAxis:{value:new THREE.Vector3(1,0,0)}, uLen:{value:1}, uWid:{value:1}, uColor:{value:new THREE.Color(color)}, uAct:{value:0}, uK:{value:strength}, uBend:{value:new THREE.Vector3()} },
   vertexShader:`
-    uniform vec3 uOrigin; uniform vec3 uAxis; uniform float uLen; uniform float uWid; varying vec2 vUv;
+    uniform vec3 uOrigin; uniform vec3 uAxis; uniform vec3 uBend; uniform float uLen; uniform float uWid; varying vec2 vUv;
     void main(){
       vUv = uv;
       float y = position.y;                                     // 0 at the nucleus, 1 at the end of the tail
       vec3 side = normalize(cross(uAxis, cameraPosition - uOrigin));
-      vec3 p = uOrigin + uAxis*(y*uLen) + side*(position.x*uWid*(0.06 + y));
+      vec3 p = uOrigin + uAxis*(y*uLen) + uBend*(y*y*uLen) + side*(position.x*uWid*(0.06 + y));
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
   fragmentShader:`
@@ -1585,13 +1586,12 @@ const cometTailMat = (color, strength)=> new THREE.ShaderMaterial({
     }`,
   transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide
 });
-const COMET_NAMES = ['HALE-BOPP', 'HALLEY', 'CHURY', 'TEMPEL 1', 'BORRELLY', 'WILD 2', 'HARTLEY 2'];
+const COMET_NAMES = ['HALE-BOPP', 'HALLEY', 'CHURY', 'TEMPEL 1', 'BORRELLY', 'WILD 2', 'HARTLEY 2', '2I/BORISOV', '3I/ATLAS'];
 const comets = [];
-function initComet(){
-  COMET_NAMES.forEach(nm=>{
-    const pm = planets.find(q=>q.name === nm); if(!pm) return;
+function makeComet(pm){
+    const nm = pm.name;
     const c = {pm, prev:new THREE.Vector3(), vel:new THREE.Vector3(), axD:new THREE.Vector3(1,0,0)};
-    const plane = new THREE.PlaneGeometry(1, 1); plane.translate(0, 0.5, 0);
+    const plane = new THREE.PlaneGeometry(1, 1, 1, 32); plane.translate(0, 0.5, 0);   // cut along its length so it can curve
     c.ion = new THREE.Mesh(plane, cometTailMat(0x7fb8ff, 0.9));  c.ion.frustumCulled = false; c.ion.renderOrder = 6;
     c.dust = new THREE.Mesh(plane, cometTailMat(0xffe2b0, 0.75)); c.dust.frustumCulled = false; c.dust.renderOrder = 6;
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d');
@@ -1600,9 +1600,9 @@ function initComet(){
     c.coma = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
     c.coma.frustumCulled = false; c.coma.renderOrder = 6;
     // size of the glow and tail: Hale-Bopp was huge, Halley is a classic mid-size comet, Chury is small
-    c.sc = nm === 'HALE-BOPP' ? 1 : nm === 'HALLEY' ? 0.55 : 0.04;
+    c.sc = nm === 'HALE-BOPP' ? 1 : nm === 'HALLEY' ? 0.55 : Math.max(0.05, Math.min(0.3, pm.data.radiusKm*0.04));   // bigger nucleus, longer tail
     c.br = nm === 'HALE-BOPP' ? 1 : nm === 'HALLEY' ? 0.9 : 0.5;                            // brightness
-    c.q = nm === 'HALE-BOPP' ? 0.91 : nm === 'HALLEY' ? 0.59 : 1.21;                        // perihelion distance, AU
+    c.q = nm === 'HALE-BOPP' ? 0.91 : nm === 'HALLEY' ? 0.59 : nm === '2I/BORISOV' ? 2.01 : nm === '3I/ATLAS' ? 1.36 : 1.21;                        // perihelion distance, AU
     // each comet has its own mix of gas and dust: Hale-Bopp was dusty (a big, bright, whiter dust tail), Halley is balanced, Chury is weak
     c.ionK  = nm === 'HALE-BOPP' ? 0.7 : nm === 'HALLEY' ? 1.0 : 0.8;
     c.dustK = nm === 'HALE-BOPP' ? 1.6 : nm === 'HALLEY' ? 1.0 : 0.65;
@@ -1610,25 +1610,40 @@ function initComet(){
     c.dust.material.uniforms.uColor.value.set(nm === 'HALE-BOPP' ? 0xfff2dc : nm === 'HALLEY' ? 0xffd48f : 0xffe2b0);
     [c.ion, c.dust, c.coma].forEach(o=>{ o.visible = false; scene.add(o); });
     comets.push(c);
-  });
+    return c;
+}
+function initComet(){
+  COMET_NAMES.forEach(nm=>{ const pm = planets.find(q=>q.name === nm); if(pm) makeComet(pm).always = true; });
   comets.ready = true;
 }
+// besides the well-photographed ones, a comet gets its coma and tails while it is picked, or listed in an open group.
+// ʻOumuamua showed neither, so it never does.
+function wantsComet(pm){
+  if(pm.name === 'ʻOUMUAMUA') return false;
+  const g = pm.data.extra;
+  if(!isComet(pm) && g !== 'interstellar') return false;
+  if((locked || follow) === pm) return true;
+  if(solo) return false;
+  return (openCat === 'comet' && PROMINENT_COMETS.includes(pm.name)) || (openCat === 'interstellar' && g === 'interstellar');
+}
+const _nx = new THREE.Vector3(), _bn = new THREE.Vector3();
 const _ca = new THREE.Vector3();
 function updateComet(){
   if(!comets.ready) initComet();
+  planets.forEach(pm=>{ if(!comets.some(c=>c.pm === pm) && wantsComet(pm)) makeComet(pm); });
   comets.forEach(c=>{
     const pos = c.pm.mesh.position, r = pos.length()/AU_U;
     const act = Math.max(0, Math.min(1, (5.0 - r)/4.0)); const a2 = act*act*(3 - 2*act);      // switches on inside ~5 AU
-    const vis = a2 > 0.01;
+    const vis = a2 > 0.01 && (c.always || wantsComet(c.pm));      // nothing far from the Sun, as with a real comet
     [c.ion, c.dust, c.coma].forEach(o=>{ o.visible = vis; });
-    if(!vis){ c.prev.copy(pos); return; }
+    if(!vis) return;
     _ca.copy(pos).normalize();                                                              // straight away from the Sun
-    c.vel.copy(pos).sub(c.prev); c.prev.copy(pos);
-    if(c.vel.lengthSq() > 1e-12){ c.vel.normalize(); c.axD.copy(_ca).addScaledVector(c.vel, -0.38).normalize(); }   // dust lags behind the motion: a curved, yellowish fan
-    else if(c.axD.lengthSq() < 0.5) c.axD.copy(_ca);
+    orbitPos(c.pm.el, c.pm.el.jd0 + (simJD - c.pm.el.jd0) + 0.5, _nx).sub(pos);        // direction of travel, from the orbit itself
+    _bn.copy(_nx).addScaledVector(_ca, -_nx.dot(_ca));
+    if(_bn.lengthSq() > 0) _bn.normalize().multiplyScalar(-0.35);
     const k = 1 + 2.0*Math.max(0, Math.min(1, (1.6 - r)/1.2));                              // brighter and longer near perihelion
     let u = c.ion.material.uniforms; u.uOrigin.value.copy(pos); u.uAxis.value.copy(_ca); u.uLen.value = a2*0.9*AU_U*Math.min(k,2.4)*c.sc/2.0; u.uWid.value = u.uLen.value*0.075; u.uAct.value = a2*c.br*1.3*c.ionK;
-    u = c.dust.material.uniforms; u.uOrigin.value.copy(pos); u.uAxis.value.copy(c.axD); u.uLen.value = a2*0.5*AU_U*Math.min(k,2.4)*c.sc*c.dustSz/2.0; u.uWid.value = u.uLen.value*0.20; u.uAct.value = a2*c.br*1.7*c.dustK;
+    u = c.dust.material.uniforms; u.uOrigin.value.copy(pos); u.uAxis.value.copy(_ca); u.uBend.value.copy(_bn); u.uLen.value = a2*0.5*AU_U*Math.min(k,2.4)*c.sc*c.dustSz/2.0; u.uWid.value = u.uLen.value*0.20; u.uAct.value = a2*c.br*1.7*c.dustK;
     c.coma.position.copy(pos);
     const wsz = (7e4 + 4e5*a2)*Math.max(c.sc, 0.3)*KM_U, cd = camera.position.distanceTo(pos);
     c.coma.scale.setScalar(Math.max(wsz, cd*0.035));                                          // never shrinks to nothing when zoomed far out
@@ -2303,7 +2318,7 @@ function kindColor(b){
   if(b.kind==='craft') return '#ff8fcf';
   if(b.kind==='moon') return '#82FFE0';
   const c = catOf[b.name];
-  return ({dwarf:'#b69cff', distant:'#C8F542', nea:'#ff9f6e', pha:'#ff6b7a', belt:'#d9c58b', comet:'#7ff0ff'})[c] || '#6fd3ff';
+  return ({dwarf:'#b69cff', distant:'#C8F542', nea:'#ff9f6e', pha:'#ff6b7a', belt:'#d9c58b', comet:'#7ff0ff', interstellar:'#e8f4ff'})[c] || '#6fd3ff';
 }
 
 // the info panel lists a body's moons as buttons; from a moon there is a way back to its parent
@@ -2333,7 +2348,7 @@ function selectBody(b){
   autoPace(b);
   flyTo(b, b.kind==='sun' ? sunRadius*5 : Math.max(b.rad*5, 1e-9));
   if(b.rockColor !== undefined){                  // come in from the sunlit side, a little to one side so the shape casts shade
-    const s = b.worldPos(tmpVec2).clone().multiplyScalar(-1).normalize(), az = Math.atan2(s.z, s.x) + 0.6;
+    const s = b.worldPos(tmpVec2).clone().multiplyScalar(-1).normalize(), az = Math.atan2(s.z, s.x) + ((isComet(b) || (b.data && b.data.extra === 'interstellar')) && b.name !== 'ʻOUMUAMUA' ? 1.35 : 0.6);   // comets: more side-on, so the tail shows
     targetTheta = camTheta + (az - camTheta) - TWO_PI*Math.round((az - camTheta)/TWO_PI);
     targetPhi = Math.max(0.3, Math.min(Math.PI - 0.3, Math.acos(s.y) - 0.25));
   }
@@ -2514,6 +2529,28 @@ window.addEventListener('resize', syncRowEnd);
 const mainPlanets = planets.filter(pm=>!pm.data.dwarf);
 // every body on screen at once, colour-coded by kind (moons stay in their own row)
 const isComet = pm=>pm.data.extra==='comet' || /^COMET/.test(pm.data.kind || '');
+// numbered comets first (1P, 2P …), then the C/ comets by year
+function byCometNumber(a, b){
+  const n = pm=>parseInt(pm.data.desig, 10) || 10000;
+  return n(a) - n(b) || String(a.data.desig).localeCompare(String(b.data.desig));
+}
+// the well-known comets get their own buttons; all the others are in a "more" menu, grouped by nucleus width
+const PROMINENT_COMETS = ['HALLEY','HALE-BOPP','HYAKUTAKE','SWIFT-TUTTLE','TEMPEL-TUTTLE','ENCKE','CHURY','TEMPEL 1','WILD 2','BORRELLY','HARTLEY 2','HOLMES'];
+function addCometOptions(sel, list){
+  [['SMALL · UNDER 3 KM', 0, 3], ['MEDIUM · 3 TO UNDER 5 KM', 3, 5], ['LARGE · 5 KM AND OVER', 5, Infinity]].forEach(([label, lo, hi])=>{
+    const part = list.filter(b=>!PROMINENT_COMETS.includes(b.name) && b.data.radiusKm*2 >= lo && b.data.radiusKm*2 < hi); if(!part.length) return;
+    const og = document.createElement('optgroup'); og.label = label + ' · ' + part.length;
+    part.forEach(b=>og.appendChild(new Option(b.name, b.name)));
+    sel.appendChild(og);
+  });
+}
+const prominentFirst = list => PROMINENT_COMETS.map(n=>list.find(b=>b.name === n)).filter(Boolean);
+// shows the picked comet in the "more" menu when it is not one of the buttons
+function syncMoreComets(name){
+  const sel = catOpenRow.querySelector('select.more-comets'); if(!sel) return;
+  sel.value = name || ''; if(sel.selectedIndex < 0) sel.value = '';
+  sel.classList.toggle('active', !!sel.value);
+}
 const GROUPS = [
   {id:'star',    label:'STAR',                list:[sunBody],                                           detail:'THE SUN'},
   {id:'planet',  label:'PLANETS',             list:mainPlanets,                                         detail:'8 MAJOR PLANETS'},
@@ -2522,17 +2559,22 @@ const GROUPS = [
   {id:'belt',    label:'ASTEROIDS',                list:planets.filter(pm=>pm.data.extra==='belt'),  detail:'ASTEROIDS'},
   {id:'nea',     label:'OTHER NEAR-EARTH',         list:planets.filter(pm=>pm.data.extra==='nea'),   detail:'NEAR-EARTH ASTEROIDS NOT FLAGGED HAZARDOUS'},
   {id:'pha',     label:'HAZARDOUS (PHA)',          list:planets.filter(pm=>pm.data.extra==='pha'),   detail:'POTENTIALLY HAZARDOUS ASTEROIDS'},
-  {id:'comet',   label:'COMETS',                   list:planets.filter(isComet),                     detail:'COMETS & INTERSTELLAR'},
+  {id:'comet',   label:'COMETS',                   list:planets.filter(isComet).sort(byCometNumber), detail:'COMETS'},
+  {id:'interstellar', label:'INTERSTELLAR',        list:planets.filter(pm=>pm.data.extra==='interstellar'), detail:'VISITORS FROM OTHER STARS'},
   {id:'craft',   label:'SPACECRAFT',          list:craft,                                               detail:'SPACECRAFT'}
 ];
 // row 1: the Sun and all eight planets
 GROUPS.slice(0,2).forEach(g=>g.list.forEach(b=>addBodyButton(bodiesRow, b, 'k-'+g.id, b.kind==='sun' ? null : (b.data && b.data.kind) || null)));
 // phones: everything sits in this one scrolling row (dwarf planets, distant objects and spacecraft follow the planets)
 GROUPS.slice(2).forEach(g=>{
-  if(['distant','belt','nea','pha','comet'].includes(g.id)){
+  if(['distant','belt','nea','pha','comet','interstellar'].includes(g.id)){
     const sel = document.createElement('select'); sel.className = 'btn group-select mob-only k-' + g.id; sel.setAttribute('aria-label', g.label); sel.dataset.group = g.id;
     sel.add(new Option(g.label + ' ▾', ''));
-    g.list.forEach(b=>sel.add(new Option(b.name, b.name)));
+    if(g.id === 'comet'){
+      const og = document.createElement('optgroup'); og.label = 'PROMINENT';
+      prominentFirst(g.list).forEach(b=>og.appendChild(new Option(b.name, b.name)));
+      sel.appendChild(og); addCometOptions(sel, g.list);
+    } else g.list.forEach(b=>sel.add(new Option(b.name, b.name)));
     sel.addEventListener('change', ()=>{ const b = g.list.find(x=>x.name === sel.value); sel.value = ''; sel.blur(); if(b) selectBody(b); });
     bodiesRow.appendChild(sel);
     return;
@@ -2637,7 +2679,7 @@ const searchNorm = t => String(t||'').normalize('NFD').replace(/[̀-ͯʻ‘’']
 let searchItems = null, searchHits = [], searchAt = 0, searchInput = null;
 function searchIndex(){
   if(searchItems) return searchItems;
-  const EXTRA_NAMES = {nea:'NEAR-EARTH ASTEROID', pha:'HAZARDOUS ASTEROID (PHA)', belt:'ASTEROID', distant:'KUIPER BELT & BEYOND', comet:'COMET'};
+  const EXTRA_NAMES = {nea:'NEAR-EARTH ASTEROID', pha:'HAZARDOUS ASTEROID (PHA)', belt:'ASTEROID', distant:'KUIPER BELT & BEYOND', comet:'COMET', interstellar:'INTERSTELLAR OBJECT'};
   const item = (name, type, cls, more, pick) => ({ name, type, cls, key:searchNorm(name), all:searchNorm(name+' '+more+' '+type), pick });
   searchItems = bodies.map(b=>{
     const d = b.data || {};
@@ -2720,6 +2762,7 @@ function setSolo(name){
   solo = name;
   catOpenRow.classList.toggle('solo', !!name);
   catOpenRow.querySelectorAll('.body-btn').forEach(b=>b.classList.toggle('keep', b.dataset.name===name));
+  syncMoreComets(name);
   applyOrbitVisibility();
 }
 function showCategory(id){
@@ -2730,7 +2773,16 @@ function showCategory(id){
   catRow.querySelectorAll('.cat-btn').forEach(b=>b.classList.toggle('active', b.dataset.cat===id));
   if(id){
     const g = GROUPS.find(x=>x.id===id);
-    g.list.forEach(b=>addBodyButton(catOpenRow, b, 'k-'+g.id, (b.data && b.data.kind) || null));
+    const shown = id === 'comet' ? prominentFirst(g.list) : g.list;
+    shown.forEach(b=>addBodyButton(catOpenRow, b, 'k-'+g.id, (b.data && b.data.kind) || null));
+    if(id === 'comet'){
+      const sel = document.createElement('select'); sel.className = 'btn group-select k-comet more-comets'; sel.setAttribute('aria-label', 'More comets');
+      sel.add(new Option('+' + (g.list.length - shown.length) + ' MORE COMETS ▾', ''));
+      addCometOptions(sel, g.list);
+      sel.addEventListener('change', ()=>{ const b = g.list.find(x=>x.name === sel.value); sel.blur(); if(b) selectBody(b); });
+      catOpenRow.appendChild(sel);
+      syncMoreComets(locked && locked.name);
+    }
     catOpenRow.classList.add('show');
     if(locked) catOpenRow.querySelectorAll('.body-btn').forEach(b=>b.classList.toggle('active', b.dataset.name===locked.name));
   } else catOpenRow.classList.remove('show');
@@ -2740,7 +2792,7 @@ function showCategory(id){
 function isShown(pm){
   const g = pm.data.extra; if(!g) return true;
   const s = locked || follow;
-  return (openCat === g && !solo) || s === pm || !!(s && s.parent === pm);
+  return (openCat === g && !solo && (g !== 'comet' || PROMINENT_COMETS.includes(pm.name))) || s === pm || !!(s && s.parent === pm);
 }
 
 let inlineParent = null;
@@ -2905,7 +2957,6 @@ const RECIPE = {
   HEKTOR:{lobes:[[-0.55,0,0, 0.95,0.70,0.74],[0.72,0,0, 0.82,0.66,0.68]], c:C_RED},
   ELEKTRA:{ax:[1.35,0.82,0.92], c:C_DARK}, CAMILLA:{ax:[1.45,0.80,0.88], c:C_DARK}, SYLVIA:{ax:[1.35,0.80,0.93], c:C_DARK}, EUGENIA:{ax:[1.25,0.80,1.0], c:C_DARK},
   HERMIONE:{lobes:[[-0.42,0,0, 0.90,0.70,0.74],[0.70,0,0, 0.62,0.56,0.58]], c:C_DARK},
-  'HALE-BOPP':{ax:[1.35,0.82,1.0], c:C_COMET, lump:0.20}, HALLEY:{ax:[1.75,0.80,0.82], c:0x5f5853, lump:0.16, n:18},
   'TEMPEL 1':{ax:[1.25,0.85,1.0], c:C_COMET, facet:0.14, n:25},
   BORRELLY:{lobes:[[-0.40,0,0, 1.00,0.56,0.58],[0.82,0.08,0, 0.66,0.42,0.44]], c:C_COMET, n:12},
   'WILD 2':{ax:[1.22,0.78,1.02], c:C_COMET, big:[[0.7,0.5,0.5, 0.45,0.20],[-0.6,0.6,0.5, 0.38,0.18],[0.1,-0.4,0.9, 0.4,0.16],[-0.8,-0.2,-0.5, 0.42,0.17]], n:14, lump:0.09},
@@ -3070,8 +3121,10 @@ function setupRocks(){
     let col = null;
     if(b.kind === 'planet'){
       const p = b.data;
-      if((p.extra && (p.extra !== 'distant' || p.radiusKm < 150)) || ['HALE-BOPP','HALLEY','CHURY'].includes(p.name))
-        col = p.extra === 'distant' ? C_RED : p.extra === 'comet' ? C_COMET : p.extra === 'belt' ? C_GREY : C_STONY;
+      const icy = p.extra === 'comet' || p.extra === 'interstellar' || /^COMET/.test(p.kind || '');
+      if(icy) col = p.name === 'ʻOUMUAMUA' ? C_RED : C_COMET;
+      else if(p.extra && (p.extra !== 'distant' || p.radiusKm < 150))
+        col = p.extra === 'distant' ? C_RED : p.extra === 'belt' ? C_GREY : C_STONY;
     } else if(b.kind === 'moon' && b.parent.data.extra && b.md.r < 150) col = C_GREY;
     else if(b.kind === 'moon' && b.md.j && !b.parent.data.extra) col = b.md.color;
     if(col !== null){ b.rockColor = col; b.rockPending = true; b.texDone = true; }
@@ -3626,7 +3679,7 @@ function fillLook(){
     const o = document.createElement('option'); o.value = bodies.indexOf(b); o.textContent = b.name; lookSel.appendChild(o);
   });
   if(surf.b.name !== 'EARTH') return;
-  [['HAZARDOUS ASTEROIDS (PHA)', planets.filter(pm=>pm.data.extra === 'pha')], ['COMETS', planets.filter(isComet)]].forEach(([label, list])=>{
+  [['HAZARDOUS ASTEROIDS (PHA)', planets.filter(pm=>pm.data.extra === 'pha')], ['COMETS', planets.filter(isComet)], ['INTERSTELLAR OBJECTS', planets.filter(pm=>pm.data.extra === 'interstellar')]].forEach(([label, list])=>{
     const og = document.createElement('optgroup'); og.label = label;
     list.slice().sort((a,c)=>a.name.localeCompare(c.name)).forEach(b=>{ const o = document.createElement('option'); o.value = bodies.indexOf(b); o.textContent = b.name; og.appendChild(o); });
     lookSel.appendChild(og);
@@ -4402,7 +4455,6 @@ setTimeout(()=>{
 <script src="/libraries/view-counter.js"></script>
 
 <script src="/tools-data.js"></script>
-<script src="/related-modules.js"></script>
 <script src="/libraries/watermark-center.js"></script>
 
 
