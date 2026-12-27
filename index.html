@@ -3423,6 +3423,16 @@
 /* rank column: fixed width so names line up whether the rank is [1] or [10] */
 .countries-row .popular-rank { min-width: 2.6em; }
 /* incoming signal: rings travel inwards and are received by the dot */
+/* heading matches Most Popular Tools; long title takes two lines, the button stays on one */
+.left-rail #countriesPanel h2 { white-space: normal; font-size: 0.8rem; letter-spacing: 0.16em; line-height: 1.5; padding-right: 40px; }
+.left-rail #countriesOpen { white-space: nowrap; font-size: 0.7rem; letter-spacing: 0.02em; }
+/* period buttons */
+.countries-periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+.countries-periods button { padding: 6px 0; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,43,43,0.18); border-radius: 4px;
+  color: rgba(255,43,43,0.75); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; font-size: 0.56rem;
+  text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.countries-periods button:hover { background: rgba(255,43,43,0.1); color: #ff2b2b; }
+.countries-periods button[aria-pressed="true"] { background: rgba(255,43,43,0.18); border-color: #ff2b2b; color: #fff; }
 .countries-reach:not(:empty)::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 9px 0 5px; vertical-align: 1px;
   border-radius: 50%; background: #ff2b2b; animation: countries-signal 1.5s linear infinite; }
 @keyframes countries-signal {
@@ -3433,11 +3443,18 @@
 @media (prefers-reduced-motion: reduce) { .countries-reach::before { animation: none !important; } }
 .countries-empty { padding: 9px 10px; font-size: 0.72rem; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
 .countries-reach { margin-top: 10px; font-size: 0.52rem; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(255,255,255,0.45); font-family: 'Space Mono', 'Space Mono Fallback', 'Courier New', monospace; }
+/* footer: signal dot, then the count and the period on their own lines */
+.countries-reach:not(:empty) { display: flex; align-items: flex-start; letter-spacing: 0.02em; line-height: 1.8; }
+.countries-reach:not(:empty)::before { flex: none; margin-top: calc(0.9em - 2px); }
+.countries-reach span { display: block; white-space: nowrap; }
 </style>
 <style>
 /* status line sits midway between the search box and the category tabs */
 body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 @media (max-width: 699px) { body .hud-strip { margin-top: -17px; padding-bottom: 27px; } }
+/* the longer status line wraps on narrow screens instead of being cut off */
+@media (max-width: 700px) { body .hud-strip > .hud-rotator { white-space: normal; width: auto !important; } }
+@media (min-width: 601px) and (max-width: 700px) { body .hud-strip > .hud-rotator { flex-shrink: 1; } }
 </style>
 </head>
 <body>
@@ -3532,14 +3549,20 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
   <button type="button" class="popular-tools-expand" id="popularToolsExpand">▾ Show more</button>
 </aside>
 
-<!-- TOP COUNTRIES THIS WEEK (names only; hidden until /api/countries returns data) -->
+<!-- TOP COUNTRIES AND TERRITORIES (names and shares; hidden until /api/countries returns data) -->
 <button type="button" class="latest-tools-launch" id="countriesOpen"
         aria-expanded="false" aria-controls="countriesPanel" hidden>
-  <span>Top Countries | 7 Days</span><span aria-hidden="true">▾</span>
+  <span>Top Countries &amp; Territories</span><span aria-hidden="true">▾</span>
 </button>
-<aside class="latest-tools" id="countriesPanel" aria-label="Top countries this week" hidden>
-  <button type="button" class="latest-tools-close" id="countriesClose" aria-label="Minimize top countries" title="Minimize">▴</button>
-  <h2>Top Countries | 7 Days</h2>
+<aside class="latest-tools" id="countriesPanel" aria-label="Top countries and territories" hidden>
+  <button type="button" class="latest-tools-close" id="countriesClose" aria-label="Minimize top countries and territories" title="Minimize">▴</button>
+  <h2>Top Countries &amp; Territories</h2>
+  <div class="countries-periods" id="countriesPeriods" role="group" aria-label="Time period">
+    <button type="button" data-period="day" aria-pressed="false">24 hours</button>
+    <button type="button" data-period="week" aria-pressed="true">7 days</button>
+    <button type="button" data-period="month" aria-pressed="false">30 days</button>
+    <button type="button" data-period="all" aria-pressed="false">Overall</button>
+  </div>
   <div id="countriesList"></div>
   <button type="button" class="popular-tools-expand" id="countriesMore">▾ Show 10</button>
   <div class="countries-reach" id="countriesReach"></div>
@@ -4569,7 +4592,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 
     // 5. Countries count: announced by the Top Countries loader after a successful fetch
     window.addEventListener('rv-reach-loaded', e => {
-      add(e.detail + (e.detail === 1 ? ' country' : ' countries') + ' spotted | last 7 days');
+      add(e.detail + (e.detail === 1 ? ' country or territory' : ' countries and territories') + ' spotted | last 7 days');
     });
 
     slot.textContent = current();
@@ -7284,8 +7307,9 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 </script>
 
 <script>
-  /* ── TOP COUNTRIES THIS WEEK ── ranked by views in the last 7 days, from rameshverse-api /api/countries
-     Each country shows its share of the week's visits (its code if no share is sent).
+  /* ── TOP COUNTRIES AND TERRITORIES ── from rameshverse-api /api/countries
+     Periods: 24 hours, 7 days (default), 30 days, overall.
+     Each row shows its share of the period's visits (its code if no share is sent).
      The list shows the top 5; one button steps to 10 and then to everything. */
   (function () {
     const API = 'https://rameshverse-api.ramesh-rkvfx.workers.dev/api/countries';
@@ -7296,14 +7320,26 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     const list = document.getElementById('countriesList');
     const moreBtn = document.getElementById('countriesMore');
     const reachEl = document.getElementById('countriesReach');
-    if (!panel || !launch || !closeBtn || !list || !moreBtn || !reachEl) return;
+    const periodBar = document.getElementById('countriesPeriods');
+    if (!panel || !launch || !closeBtn || !list || !moreBtn || !reachEl || !periodBar) return;
 
     // country code (US) to country name (United States), built into the browser
     let regionNames = null;
     try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
     const nameOf = code => { try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; } };
 
-    let data = { week: [], weekPct: null, reachWeek: 0 };
+    let data = {};          // the answer from /api/countries
+    let period = 'week';    // 'day' | 'week' | 'month' | 'all'
+    const REACH_KEY = { day: 'reachDay', week: 'reachWeek', month: 'reach', all: 'reachAll' };
+    const LABEL = { day: 'last 24 hours', week: 'last 7 days', month: 'last 30 days', all: 'overall' };
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const current = () => data[period] || [];
+
+    // "2026-12-12" -> "since 12 Dec 2026"
+    function sinceText(day) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
+      return m ? 'since ' + Number(m[3]) + ' ' + MONTHS[m[2] - 1] + ' ' + m[1] : LABEL.all;
+    }
     let level = 0;   // 0 = top 5, 1 = top 10, 2 = everything
     const VISIBLE_ALL = 15;   // when everything is open, this many rows are visible and the rest scroll
 
@@ -7336,8 +7372,8 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     }
 
     function render() {
-      const codes = data.week;
-      const pcts = data.weekPct;                 // null while the week has too few views
+      const codes = current();
+      const pcts = data[period + 'Pct'];         // null while the period has too few views
       // how many rows to show: 5, then 10, then all (a short list simply shows everything)
       const limit = level === 0 ? 5 : level === 1 ? 10 : codes.length;
       const rowsShown = Math.min(limit, codes.length);
@@ -7348,14 +7384,14 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       if (!codes.length) {
         const empty = document.createElement('div');
         empty.className = 'countries-empty';
-        empty.textContent = 'Not enough visits yet';
+        empty.textContent = period === 'day' ? 'Just added. It will take some time to fill up.' : 'No visits counted yet';
         list.appendChild(empty);
       }
       codes.slice(0, rowsShown).forEach((code, i) => {
         const row = document.createElement('div');
         row.className = 'popular-tool-item countries-row';
         const hasShare = pcts && typeof pcts[i] === 'number';
-        if (hasShare) row.title = pctText(pcts[i]) + ' of this week\u2019s visits';
+        if (hasShare) row.title = pctText(pcts[i]) + ' of visits, ' + (period === 'all' ? sinceText(data.since) : LABEL[period]);
         [['popular-rank', i + 1], ['popular-name', nameOf(code)], ['popular-views', hasShare ? pctText(pcts[i]) : code]]
           .forEach(([cls, text]) => {
             const span = document.createElement('span');
@@ -7396,13 +7432,32 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
         else moreBtn.textContent = '▾ Show all (' + codes.length + ')';
       }
 
-      const reach = data.reachWeek;
-      const noun = reach === 1 ? ' country' : ' countries';
-      reachEl.textContent = !reach ? '' : (reach + noun + ' spotted').replace(/ /g, '\u00a0') + ' |\u2060\u00a0last\u00a07\u00a0days';   // may wrap only before the bar
+      const reach = data[REACH_KEY[period]];
+      const noun = reach === 1 ? ' country or territory' : ' countries and territories';
+      const when = period === 'all' ? sinceText(data.since) : LABEL[period];
+      reachEl.textContent = '';
+      if (reach) {
+        const text = document.createElement('div');
+        [reach + noun + ' spotted', when].forEach(line => {
+          const span = document.createElement('span');
+          span.textContent = line;
+          text.appendChild(span);
+        });
+        reachEl.appendChild(text);
+      }
     }
 
+    periodBar.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-period]');
+      if (!btn) return;
+      period = btn.dataset.period;
+      level = 0;   // every period starts at the top 5
+      periodBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      render();
+    });
+
     moreBtn.addEventListener('click', () => {
-      const codes = data.week;
+      const codes = current();
       const everythingOpen = level > 0 && (level === 2 || codes.length <= 10);
       level = everythingOpen ? 0 : level + 1;
       render();
@@ -7412,10 +7467,10 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (!d) return;
-        // add this week's number of countries and territories to the rotating status line
+        // add this week's number of countries and territories to the rotating status line (always 7 days)
         if (d.reachWeek) window.dispatchEvent(new CustomEvent('rv-reach-loaded', { detail: d.reachWeek }));
-        data = { week: d.week || [], weekPct: d.weekPct || null, reachWeek: d.reachWeek || 0 };
-        if (!data.week.length) return;   // nothing to show yet: panel stays hidden
+        data = d;
+        if (!(d.all || d.week || []).length) return;   // nothing to show yet: panel stays hidden
         render();
         show();
       })
