@@ -23,7 +23,7 @@ header h1 b{color:var(--red)}
 main{flex:1;min-height:0;position:relative}
 #stage{position:absolute;inset:0;background:radial-gradient(ellipse at center,#07111a 0,#03060a 80%)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-.panel{position:absolute;top:0;bottom:0;z-index:5;display:flex;flex-direction:column;backdrop-filter:blur(8px);background:linear-gradient(180deg,rgba(26,7,9,.9),rgba(11,8,9,.84) 160px,rgba(7,11,16,.82))}
+.panel{position:absolute;top:0;bottom:0;z-index:5;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(26,7,9,.97),rgba(11,8,9,.95) 160px,rgba(7,11,16,.94))}
 #left{left:0;width:290px;border-right:1px solid var(--edge)}
 #right{right:0;width:320px;border-left:1px solid var(--edge);overflow-y:auto}
 main.hl #left,main.hr #right{display:none}
@@ -76,6 +76,7 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
 .modal h2{margin:0 0 10px;font-size:14px;letter-spacing:.2em;color:var(--red)}
 @media (max-width:1200px){#dock{max-width:calc(100% - 20px)}header h1{position:static;transform:none;font-size:13px;letter-spacing:.14em}}
 @media (max-width:980px){
+  #inside.open{top:36px;padding:6px 10px;width:calc(100% - 24px)} #in-title{font-size:12px;letter-spacing:.12em} #in-note{font-size:10px}
   body{overflow:auto}
   header{height:auto;min-height:50px;flex-wrap:wrap;padding:8px 10px}
   header h1{order:-1;flex:0 0 100%;text-align:center}
@@ -89,6 +90,23 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
   #dock{gap:4px 8px}
   .grp small,.mark{display:none}
 }
+/* dark scrollbars */
+:root{color-scheme:dark}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#07090d}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#8a1f25,#4d1115);border:2px solid #07090d;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#ff3b3b}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8a1f25 #07090d}}
+/* search clear button */
+.qbox{position:relative}
+.qbox input{padding-right:34px}
+#qx{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:none;width:26px;height:26px;padding:0;border:0;background:none;color:var(--red);font-size:14px;letter-spacing:0}
+#inside{position:absolute;z-index:6;left:50%;top:72px;transform:translateX(-50%);display:none;text-align:center;width:max-content;max-width:calc(100% - 24px)}
+#inside.open{top:44px;background:rgba(20,5,8,.92);border:1px solid var(--red);padding:9px 16px;box-shadow:0 0 18px rgba(255,59,59,.35)}
+#in-title{font-size:15px;letter-spacing:.2em;color:#fff;font-weight:700}
+#in-note{color:#ffd3d3;margin:3px 0 7px;font-size:11px}
+#inside:not(.open) #in-title,#inside:not(.open) #in-note{display:none}
+#in-btn{font-size:11.5px;padding:8px 14px;border-color:var(--red)}
 </style>
 </head>
 <body>
@@ -103,7 +121,7 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
 
 <main>
   <aside class="panel" id="left">
-    <div class="sec"><h3>SEARCH</h3><input type="text" id="q" placeholder="name or type" autocomplete="off"></div>
+    <div class="sec"><h3>SEARCH</h3><div class="qbox"><input type="text" id="q" placeholder="name or type" autocomplete="off"><button id="qx" type="button" title="Clear search" aria-label="Clear search">✕</button></div></div>
     <div class="sec">
       <h3>SORT LIST BY</h3>
       <div class="row">
@@ -124,6 +142,7 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
     <canvas id="cv"></canvas>
     <div id="legend"></div>
     <div id="tip"></div>
+    <div id="inside"><div id="in-title"></div><div id="in-note"></div><button id="in-btn" type="button"></button></div>
     <div id="dock">
       <div class="mark">RAMESHVERSE.COM</div>
       <div class="grp" id="gLabels"><small>LABELS</small><button data-l="smart">SMART</button><button data-l="all">ALL</button><button data-l="off">OFF</button></div>
@@ -156,7 +175,7 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
   <h2>CREDITS</h2>
   <p>Sizes and notes: Wikipedia (CC BY-SA), published reports and the maker's own list. Each entry shows its source.</p>
   <p>Distance today and light travel time are worked out from redshift (H0 = 70, matter 0.3).</p>
-  <p>Shapes and the dots inside them are illustrations. Positions of very wide structures are approximate.</p>
+  <p>Local Group and Virgo Supercluster close-ups use real directions and distances; group sizes are approximate. For every structure, the briefing panel says what is measured and what is illustrated.</p>
   <p>Built by Ramesh · rameshverse.com</p>
   <button id="credx">CLOSE</button>
 </div></div>
@@ -167,7 +186,6 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
    Reads largest-structures-data.json from the same folder. */
 'use strict';
 const DATA_URL = 'largest-structures-data.json';
-const GC = { ra:266.405, dec:-28.936 };                     // Milky Way centre, for the sky map and rings
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -176,13 +194,17 @@ const big = v => v == null ? '—' : v >= 1e9 ? +(v/1e9).toFixed(2) + ' billion'
 
 let ALL = [], BY = {}, shown = [], sel = null, view = 'space';
 let labels = 'smart', trueScale = false, showDisc = true, showEdge = true, rotate = true, asc = false, filter = 'all', query = '';
-let hits = [], W = 800, H = 600, DPR = 1, saving = false;
+let names = [], hits = [], W = 800, H = 600, DPR = 1, saving = false;
 
-/* ---------- geometry (Z axis = celestial north) ---------- */
-function unit(ra, dec){ const a = ra*Math.PI/180, d = dec*Math.PI/180; return [Math.cos(d)*Math.cos(a), Math.cos(d)*Math.sin(a), Math.sin(d)]; }
-const EX = unit(GC.ra, GC.dec), EZ = unit(192.85948, 27.12825);
-const EY = [EZ[1]*EX[2]-EZ[2]*EX[1], EZ[2]*EX[0]-EZ[0]*EX[2], EZ[0]*EX[1]-EZ[1]*EX[0]];
-const scaleD = d => trueScale ? d : Math.pow(d, 0.45) * 100;   // units: million light years
+/* ---------- geometry: supergalactic frame (flat plane = supergalactic plane, where nearby galaxies lie) ---------- */
+function eq(ra, dec){ const a = ra*Math.PI/180, d = dec*Math.PI/180; return [Math.cos(d)*Math.cos(a), Math.cos(d)*Math.sin(a), Math.sin(d)]; }
+const SGX = eq(42.3090, 59.5284), SGZ = eq(283.7542, 15.7089);
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const SGY = cross(SGZ, SGX);
+const toSG = v => [SGX, SGY, SGZ].map(a => v[0]*a[0] + v[1]*a[1] + v[2]*a[2]);
+const unit = (ra, dec) => toSG(eq(ra, dec));
+const spot = (ra, dec, d) => unit(ra, dec).map(v => v*d);
+const scaleD = d => trueScale ? d : Math.pow(d, 0.35) * 293;   // units: million light years
 const place = (u, d) => { const r = scaleD(d); return [u[0]*r, u[1]*r, u[2]*r]; };
 const warp = p => { const d = Math.hypot(p[0], p[1], p[2]); if (trueScale || !d) return p; const k = scaleD(d)/d; return [p[0]*k, p[1]*k, p[2]*k]; };
 const centre = c => { const u = unit(c.ra_deg, c.dec_deg), d = (c.contains_us ? c.centre_offset_ly : c.distance_ly)/1e6; return [u[0]*d, u[1]*d, u[2]*d]; };
@@ -206,7 +228,30 @@ function makeCloud(c){
   const b = [n[1]*a[2] - n[2]*a[1], n[2]*a[0] - n[0]*a[2], n[0]*a[1] - n[1]*a[0]];
   const at = (x, y, z) => [0,1,2].map(i => o[i] + a[i]*x*R + b[i]*y*R + n[i]*z*R);
   const pts = [], lines = [], t = family(c);
-  if (t === 'Void'){                                          // empty shell: three circles and a thin skin
+  const S = c.shape || {};
+  const oval = (rx, ry, rz) => {                              // three outline loops of an ellipsoid (in units of R)
+    [[0,1],[0,2],[1,2]].forEach(k => lines.push(Array.from({ length:73 }, (_, i) => { const v = [0,0,0], g = i/72*6.28318; v[k[0]] = Math.cos(g); v[k[1]] = Math.sin(g); return at(v[0]*rx, v[1]*ry, v[2]*rz); })));
+  };
+  if (c.id === 'local-group'){ oval(1, 1, 1); }
+  else if (S.shell || S.stretch){                                  // Ho'oleilana shell, Eridanus ellipsoid
+    const st = S.stretch || 1; oval(1, 1, st);
+    for (let i = 0; i < (S.shell ? 320 : 140); i++){ const v = [gauss(), gauss(), gauss()], l = Math.hypot(...v), k = 1 + gauss()*0.04; pts.push(at(v[0]/l*k, v[1]/l*k, v[2]/l*k*st)); }
+  } else if (S.axes){                                         // quasar groups: one dot cluster per quasar
+    const [x, y, z] = S.axes.map(v => v*1e6/c.size_ly);
+    for (let i = 0; i < S.count; i++){ let v; do v = [rnd()*2 - 1, rnd()*2 - 1, rnd()*2 - 1]; while (Math.hypot(...v) > 1); const q = [v[0]*x, v[1]*y, v[2]*z]; for (let j = 0; j < 4; j++) pts.push(at(q[0] + gauss()*0.012, q[1] + gauss()*0.012, q[2] + gauss()*0.012)); }
+    oval(x, y, z);
+  } else if (S.slab){                                         // thick sheet with real depth
+    const depth = S.slab/2/(c.size_ly/1e6)*2;
+    for (let i = 0; i < 480; i++){ const x = rnd()*2 - 1, y = (rnd()*2 - 1)*0.6; pts.push(at(x*(1 - Math.abs(y)*0.4), y + Math.sin(x*3)*0.12, (rnd() - 0.5)*depth)); }
+  } else if (S.path){                                         // a long spine with real member clusters
+    const P = S.path.map(p => spot(...p));
+    P.slice(1).forEach((b, i) => { for (let j = 0; j < 60; j++){ const f = rnd(); pts.push([0,1,2].map(k => P[i][k] + (b[k] - P[i][k])*f + gauss()*14)); } });
+    c.members.forEach(m => { const p = spot(m.ra, m.dec, m.mly); for (let i = 0; i < 16; i++) pts.push(p.map(v => v + gauss()*9)); });
+    lines.push(P);
+  } else if (c.members){                                             // gather the dots around the real member positions
+    const spread = Math.min(R*0.07, 14);
+    c.members.forEach(m => { const p = spot(m.ra, m.dec, m.mly); for (let i = 0, k = Math.max(2, Math.round(330/c.members.length)); i < k; i++) pts.push(p.map(v => v + gauss()*spread)); });
+  } else if (t === 'Void'){                                          // empty shell: three circles and a thin skin
     [[0,1],[0,2],[1,2]].forEach(k => lines.push(Array.from({ length:73 }, (_, i) => { const v = [0,0,0], g = i/72*6.28318; v[k[0]] = Math.cos(g); v[k[1]] = Math.sin(g); return at(...v); })));
     for (let i = 0; i < 90; i++){ const v = [gauss(), gauss(), gauss()], l = Math.hypot(...v); pts.push(at(...v.map(q => q/l*(1 + gauss()*0.05)))); }
   } else if (c.type === 'Ring' || c.type === 'Arc'){
@@ -222,6 +267,11 @@ function makeCloud(c){
     const knots = Array.from({ length:6 }, () => [gauss()*0.38, gauss()*0.3, gauss()*0.25]);
     for (let i = 0; i < 300; i++){ const k = knots[i % 6]; pts.push(at(k[0] + gauss()*0.14, k[1] + gauss()*0.14, k[2] + gauss()*0.14)); }
   }
+  if (S.loop){                                               // join the points in order around the centre
+    const P = c.members.map(m => spot(m.ra, m.dec, m.mly));
+    const ang = p => Math.atan2([0,1,2].reduce((t,i) => t + (p[i]-o[i])*b[i], 0), [0,1,2].reduce((t,i) => t + (p[i]-o[i])*a[i], 0));
+    P.sort((p,q) => ang(p) - ang(q)); lines.push([...P, P[0]]);
+  }
   return CLOUD[c.id] = { pts, lines, R };
 }
 
@@ -230,27 +280,133 @@ const cam = { yaw:2.3, pitch:0.45, dist:2500, tdist:2500, t:[0,0,0], tt:[0,0,0] 
 let basis;
 function setBasis(){
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-  basis = { f:[-cp*cy, -cp*sy, -sp], r:[-sy, cy, 0], u:[-sp*cy, -sp*sy, cp] };
+  const f = [-cp*cy, -cp*sy, -sp];
+  basis = { f, r:[-sy, cy, 0], u:[-sp*cy, -sp*sy, cp], eye:[0,1,2].map(i => cam.t[i] - f[i]*cam.dist), k:Math.min(W, H)*1.15 };
 }
 function project(p){
-  const eye = [0,1,2].map(i => cam.t[i] - basis.f[i]*cam.dist);
-  const v = [p[0]-eye[0], p[1]-eye[1], p[2]-eye[2]];
-  const dot = a => v[0]*a[0] + v[1]*a[1] + v[2]*a[2];
-  const z = dot(basis.f);
-  if (z < cam.dist*0.02) return null;
-  const k = Math.min(W, H) * 1.15 / z;
-  return [W/2 + dot(basis.r)*k, H/2 - dot(basis.u)*k, z, k];
+  const { f, r, u, eye } = basis, x = p[0] - eye[0], y = p[1] - eye[1], z = p[2] - eye[2];
+  const d = x*f[0] + y*f[1] + z*f[2];
+  if (d < cam.dist*0.02) return null;
+  const k = basis.k/d;
+  return [W/2 + (x*r[0] + y*r[1])*k, H/2 - (x*u[0] + y*u[1] + z*u[2])*k, d, k];
+}
+// camera distance at which the edge of the observable universe sits fully between the panels and buttons
+function fitAll(){
+  const m = document.querySelector('main').classList, wide = window.innerWidth > 980;
+  const side = wide ? Math.max(m.contains('hl') ? 0 : 290, m.contains('hr') ? 0 : 320) : 0;
+  const rad = Math.max(90, Math.min(W/2 - side - 14, H/2 - $('dock').offsetHeight - 34));
+  return scaleD(46500) * Math.hypot(1, Math.min(W, H)*1.15/rad);
 }
 function home(instant){
-  cam.tt = [0,0,0]; cam.tdist = trueScale ? 45000 : 9000;
+  cam.tt = [0,0,0]; cam.tdist = fitAll();
   if (instant){ cam.t = cam.tt.slice(); cam.dist = cam.tdist; }
 }
 function fly(){
   const c = BY[sel]; if (!c) return;
+  const F = focused();
+  if (F){ cam.tt = centre(c).map(v => v*(sel === 'local-group' ? 0.6 : 0.85)); cam.tdist = F.view; cam.pitch = F.pitch; return; }
+  if (c.id === 'observable-universe'){ cam.tt = [0,0,0]; cam.tdist = fitAll(); return; }
   const r = Math.max(5, c.size_ly/2e6), m = centre(c);
   cam.tt = warp(m);
-  const span = Math.hypot(...warp([m[0] + r, m[1], m[2]]).map((v,i) => v - cam.tt[i]));
-  cam.tdist = c.id === 'observable-universe' ? (trueScale ? 140000 : 9000) : clamp((trueScale ? r : Math.max(span, scaleD(Math.hypot(...m) + r) - scaleD(Math.hypot(...m))))*3.6, trueScale ? 20 : 250, 9000);
+  const cl = CLOUD[c.id] || makeCloud(c);
+  const far = [...cl.pts, ...cl.lines.flat()].map(p => Math.hypot(...warp(p).map((v,i) => v - cam.tt[i]))).sort((x,y) => x - y);
+  const ext = far.length ? far[Math.floor(far.length*0.95)] : r;
+  cam.tdist = clamp(ext*3.3, trueScale ? 20 : 60, fitAll());
+}
+
+/* ---------- close-up views: true scale, real positions ---------- */
+const FOCUS = {
+  'local-group':        { view:9.5, pitch:0.55, rings:[[1,'1 MILLION LY'],[2.5,'2.5 MILLION LY'],[5,'5 MILLION LY']] },
+  'virgo-supercluster': { view:145, pitch:0.75, rings:[[10,'10 MILLION LY'],[25,'25 MILLION LY'],[54,'54 MILLION LY']] },
+  'laniakea-supercluster': { view:700, pitch:0.6, rings:[[100,'100 MILLION LY'],[250,'250 MILLION LY']] }
+};
+let inside = null;
+const focused = () => inside && FOCUS[sel] ? FOCUS[sel] : null;
+const INSIDE = {
+  'local-group':           ['LOOK INSIDE · SEE ITS GALAXIES', 'INSIDE THE LOCAL GROUP', 'Each dot is a single galaxy, not a large structure.'],
+  'virgo-supercluster':    ['LOOK INSIDE · SEE ITS GROUPS', 'INSIDE THE VIRGO SUPERCLUSTER', 'These are its galaxy groups and galaxies, not other large structures.'],
+  'laniakea-supercluster': ['LOOK INSIDE · SEE ITS CLUSTERS', 'INSIDE LANIAKEA', 'These are its main galaxy clusters, not other large structures.']
+};
+function banner(){
+  const t = INSIDE[sel], el = $('inside');
+  el.style.display = t ? 'block' : 'none';
+  $('legend').style.display = inside ? 'none' : '';
+  el.classList.toggle('open', !!inside);
+  if (!t) return;
+  $('in-title').textContent = inside ? t[1] : ''; $('in-note').textContent = inside ? t[2] : '';
+  $('in-btn').textContent = inside ? '← BACK TO ALL STRUCTURES' : '◎ ' + t[0];
+}
+function enter(){ inside = { was:trueScale }; showScale(true); fly(); cam.dist = cam.tdist*3; banner(); }
+function leave(){ if (!inside) return; showScale(inside.was); inside = null; banner(); }
+
+// flat spiral galaxy with its real tilt: inclination, position angle of the long axis, near side
+function disc(ra, dec, mly, diam, inc, pa, nearPA){
+  const a = ra*Math.PI/180, d = dec*Math.PI/180, rad = Math.PI/180;
+  const n = eq(ra, dec), east = [-Math.sin(a), Math.cos(a), 0], north = [-Math.sin(d)*Math.cos(a), -Math.sin(d)*Math.sin(a), Math.cos(d)];
+  const sky = p => [0,1,2].map(i => north[i]*Math.cos(p*rad) + east[i]*Math.sin(p*rad));
+  const A = sky(pa), K = sky(nearPA), B = [0,1,2].map(i => K[i]*Math.cos(inc*rad) - n[i]*Math.sin(inc*rad));
+  return spiral(toSG(n).map(v => v*mly), toSG(A), toSG(B), diam/2e6);
+}
+function spiral(o, A, B, R){
+  const pts = [];
+  for (let i = 0; i < 520; i++){
+    const f = (i % 260)/260, arm = i < 260 ? 0 : Math.PI, r = R*(0.08 + 0.92*f), g = arm + f*5.2 + Math.sin(i*12.9898)*0.35;
+    pts.push([0,1,2].map(k => o[k] + A[k]*r*Math.cos(g) + B[k]*r*Math.sin(g)));
+  }
+  return pts;
+}
+let DISCS = null;
+function discs(){
+  if (DISCS) return DISCS;
+  const pole = eq(192.859, 27.128), gc = eq(266.405, -28.936);      // Milky Way: galactic plane
+  const o = toSG(gc).map(v => v*0.026), A = toSG(gc), B = toSG(cross(pole, gc));
+  return DISCS = [spiral(o, A, B, 87400/2e6), disc(10.685, 41.269, 2.5, 152000, 77, 38, 308), disc(23.462, 30.660, 2.73, 61100, 54, 23, 293)];
+}
+
+function drawFocus(F){
+  const c = BY[sel], col = colour(c), origin = project([0,0,0]);
+  F.rings.forEach(([d, label]) => {
+    if (!showDisc) return;
+    path(circle(g => [d*Math.cos(g), d*Math.sin(g), 0]), 'rgba(255,176,0,.28)');
+    const q = project([basis.r[0]*d, basis.r[1]*d, 0]); if (q) text(label, q[0], q[1] - 7, 'rgba(255,200,80,.8)', 9, 'center');
+  });
+  // outline at the real size: a flat disc for the supercluster, a sphere for the group
+  const m = centre(c), R = c.size_ly/2e6;
+  const loop = (i, j) => path(circle(g => { const p = m.slice(); p[i] += R*Math.cos(g); p[j] += R*Math.sin(g); return p; }), col, [3,5]);
+  ctx.globalAlpha = 0.45; loop(0,1); ctx.globalAlpha = 1;
+
+  if (sel === 'local-group') discs().forEach((pts, n) => { ctx.fillStyle = n ? '#bcd4ff' : '#ffe680'; pts.forEach(p => { const q = project(p); if (q) ctx.fillRect(q[0] - 0.7, q[1] - 0.7, 1.4, 1.4); }); });
+
+  const list = [];
+  c.members.forEach(m => {
+    const p = spot(m.ra, m.dec, m.mly), q = project(p); if (!q) return;
+    const big = m.kind !== 'galaxy', size = m.kind === 'group' ? clamp(m.r*q[3]*0.5, 4, 40) : 0;
+    if (m.kind === 'group'){ ctx.fillStyle = col; ctx.globalAlpha = 0.13; ctx.beginPath(); ctx.arc(q[0], q[1], size, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; }
+    if (m.name !== 'Milky Way' && m.name !== 'Local Group') list.push({ m, x:q[0], y:q[1], z:q[2], big });
+    // stalk down to the flat plane, so height above or below it can be read
+    if (big || sel === 'local-group') path([p, [p[0], p[1], 0]], 'rgba(160,190,210,.18)');
+  });
+  list.sort((a,b) => b.z - a.z).forEach(o => {
+    const r = o.m.kind === 'galaxy' ? (sel === 'local-group' ? 2.4 : 1.6) : o.m.kind === 'spiral' ? 4 : 3.2;
+    glow(o.x, o.y, r, o.m.kind === 'galaxy' ? '#dfe8ec' : o.m.kind === 'spiral' ? '#bcd4ff' : col, 0.95);
+    hits.push({ x:o.x, y:o.y, r, c, m:o.m });
+  });
+  if (origin){ glow(origin[0], origin[1], 4, '#ffe680', 1); text(sel === 'local-group' ? 'YOU ARE HERE · MILKY WAY' : 'YOU ARE HERE · LOCAL GROUP', origin[0], origin[1] - 17, '#ffe680', 10, 'center', true); }
+
+  const m31 = sel === 'local-group' && list.find(o => o.m.name.includes('M31'));
+  if (m31 && origin){
+    ctx.strokeStyle = '#ff4646'; ctx.setLineDash([6,5]); ctx.beginPath(); ctx.moveTo(origin[0], origin[1]); ctx.lineTo(m31.x, m31.y); ctx.stroke(); ctx.setLineDash([]);
+    text('2.5 million ly', (origin[0] + m31.x)/2, (origin[1] + m31.y)/2 - 8, '#ff6a6a', 11, 'center', true);
+  }
+  if (labels !== 'off'){
+    const used = origin ? [[origin[0] - 90, origin[1] - 24, origin[0] + 90, origin[1] - 10]] : [];
+    const rank = o => o.m.name === 'Virgo Cluster' || /M31|M33|Magellanic/.test(o.m.name) ? 0 : o.big ? 1 : 2;
+    list.slice().sort((a,b) => rank(a) - rank(b) || a.z - b.z).forEach(o => {
+      const box = [o.x + 8, o.y - 6, o.x + 8 + o.m.name.length*6.1, o.y + 6];
+      if (labels === 'smart'){ if (used.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return; used.push(box); }
+      text(o.m.name, box[0], o.y, o.big ? '#ffffff' : '#9fb2bd', o.big ? 10.5 : 9.5); names.push({ box, c, m:o.m, x:o.x, y:o.y });
+    });
+  }
 }
 
 /* ---------- drawing ---------- */
@@ -260,7 +416,7 @@ function resize(){
   DPR = Math.min(2, window.devicePixelRatio || 1); W = Math.max(200, r.width); H = Math.max(200, r.height);
   cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR); ctx.setTransform(DPR,0,0,DPR,0,0);
 }
-new ResizeObserver(resize).observe($('stage'));
+new ResizeObserver(() => { resize(); if (ALL.length && sel === 'observable-universe') home(); }).observe($('stage'));
 function text(s, x, y, col, size, align, bold){
   ctx.font = (bold ? '700 ' : '') + (size || 10) + 'px "Space Mono",monospace';
   ctx.fillStyle = col || '#cfe8ee'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
@@ -280,10 +436,17 @@ function path(points, col, dash){
 const circle = fn => Array.from({ length:145 }, (_, i) => fn(i/144*6.28318));
 
 function drawSpace(){
-  cam.dist += (cam.tdist - cam.dist)*0.09;
-  cam.t = cam.t.map((v,i) => v + (cam.tt[i] - v)*0.09);
-  if (rotate && !ptr.down) cam.yaw += 0.0012;
+  const now = performance.now(), dt = Math.min(0.05, (now - (cam.last || now))/1000); cam.last = now;
+  const ease = 1 - Math.exp(-dt*6.5);
+  cam.dist *= Math.pow(cam.tdist/cam.dist, ease);
+  cam.t = cam.t.map((v,i) => v + (cam.tt[i] - v)*ease);
+  if (!ptr.down){
+    if (rotate) cam.yaw += 0.07*dt;
+    const glide = Math.exp(-dt*5);
+    cam.yaw += ptr.vx*dt*60; cam.pitch = clamp(cam.pitch + ptr.vy*dt*60, -1.5, 1.5); ptr.vx *= glide; ptr.vy *= glide;
+  }
   setBasis();
+  const F = focused(); if (F){ drawFocus(F); return; }
   const ring = (d, col, dash) => { const r = scaleD(d); path(circle(g => [r*Math.cos(g), r*Math.sin(g), 0]), col, dash); return project([0, r, 0]); };
   if (showDisc) [[100,'100 MILLION LY'],[1000,'1 BILLION LY'],[10000,'10 BILLION LY']].forEach(([d, label]) => {
     const q = ring(d, 'rgba(255,176,0,.22)'), o = project([0,0,0]);
@@ -301,8 +464,10 @@ function drawSpace(){
     ctx.globalAlpha = on ? 0.95 : sel && sel !== 'observable-universe' ? 0.3 : 0.55;
     ctx.fillStyle = col;
     const d = on ? 2.6 : 1.7;
-    cl.pts.forEach(p => { const q = project(warp(p)); if (q) ctx.fillRect(q[0] - d/2, q[1] - d/2, d, d); });
-    cl.lines.forEach(l => path(l.map(warp), col, on ? [] : [3,4]));
+    const key = trueScale ? 1 : 0, cache = cl.cache || (cl.cache = []);
+    const w = cache[key] || (cache[key] = { pts:cl.pts.map(warp), lines:cl.lines.map(l => l.map(warp)) });
+    for (const p of w.pts){ const q = project(p); if (q && q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H) ctx.fillRect(q[0] - d/2, q[1] - d/2, d, d); }
+    w.lines.forEach(l => path(l, col, on ? [] : [3,4]));
     ctx.globalAlpha = 1;
     // a structure centred on us gets its marker at the top of its shell, not on top of "you are here"
     const mark = c.contains_us && !c.centre_offset_ly ? warp([0, 0, c.size_ly/2e6]) : pos(c);
@@ -319,11 +484,13 @@ function drawSpace(){
   list.forEach(o => { o.r = 3.5; glow(o.x, o.y, o.r, colour(o.c), 0.95); hits.push({ x:o.x, y:o.y, r:o.r, c:o.c }); });
   drawLabels(list);
   if (s) target(s.x, s.y, s.r, s.c.name);
-  if (!trueScale) text('COMPRESSED SCALE · distance ^0.45', W/2, 46, '#00e5ff', 10, 'center');
+  text(!trueScale ? 'COMPRESSED SCALE · distance ^0.35' : W < 600 ? 'TRUE SCALE · near ones look tiny' : 'TRUE SCALE · nearby structures look tiny here, use COMPRESSED to separate them', W/2, W < 600 ? 62 : 46, '#00e5ff', 10, 'center');
 }
 function drawLabels(list){
   if (labels === 'off') return;
-  const used = [];
+  const used = [], me = project([0,0,0]), s = list.find(o => o.c.id === sel);
+  if (me) used.push([me[0] - 95, me[1] + 4, me[0], me[1] + 18]);
+  if (s) used.push([s.x + 14, s.y - 21, s.x + 24 + s.c.name.length*8, s.y - 3]);
   list.slice().sort((a,b) => b.c.size_ly - a.c.size_ly).forEach(o => {
     if (o.c.id === sel) return;
     const x = o.x + 8, box = [x, o.y - 6, x + o.c.name.length*6.1, o.y + 6];
@@ -331,7 +498,7 @@ function drawLabels(list){
       if (used.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
       used.push(box);
     }
-    text(o.c.name, x, o.y, '#dfe8ec', 10);
+    text(o.c.name, x, o.y, '#dfe8ec', 10); names.push({ box, c:o.c });
   });
 }
 function target(x, y, r, name){
@@ -339,11 +506,13 @@ function target(x, y, r, name){
   ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 9 + p, 0, 6.2832); ctx.stroke(); ctx.lineWidth = 1;
   const flip = x + r + 30 + name.length*8 > W - (W < 980 || document.querySelector('main').classList.contains('hr') ? 0 : 320);
   text(name, flip ? x - r - 18 : x + r + 18, y - 12, '#fff', 13, flip ? 'right' : 'left', true);
+  const w = ctx.measureText(name).width, x1 = flip ? x - r - 18 - w : x + r + 18;
+  names.push({ box:[x1, y - 21, x1 + w, y - 3], c:BY[sel] });
 }
 
 function frame(){
-  ctx.clearRect(0,0,W,H); hits = [];
-  if (ALL.length){ drawSpace(); if (!shown.length) text('No structures match', W/2, H/2, '#ff3b3b', 13, 'center'); }
+  ctx.clearRect(0,0,W,H); hits = []; names = [];
+  if (ALL.length){ drawSpace(); if (!shown.length && !focused()) text('No structures match', W/2, H/2, '#ff3b3b', 13, 'center'); }
   if (saving){ saving = false; savePNG(); }
   requestAnimationFrame(frame);
 }
@@ -384,51 +553,84 @@ function detail(c){
   $('d-fun').innerHTML = esc(c.note) + ' ' + (ABOUT[family(c)] || '') + ' About <b>' + num(times) + '</b> Milky Ways would fit side by side across it.';
   $('d-phys').innerHTML = kv([['Type', c.type], ['Status', c.status], ['Redshift', c.redshift ?? '—'], ['Size source', esc(c.size_source)],
     ['Your list: size', c.my_list_size_ly ? dist(c.my_list_size_ly) : 'not in list'], ['Your list: distance', c.my_list_distance_ly == null ? '—' : c.my_list_distance_ly ? dist(c.my_list_distance_ly) : '0']]);
+  if (c.shape) $('d-fun').innerHTML += ' <br><br><b>Shown in 3D:</b> ' + esc(c.shape.note) + (c.members && c.members.length < 12 ? ' (' + c.members.map(m => esc(m.name)).join(', ') + ')' : '');
   $('d-loc').innerHTML = kv([['Distance today', c.contains_us ? 'we are inside it' : dist(c.distance_ly)], ['Light travel time', c.contains_us ? '—' : dist(c.light_travel_ly).replace(' ly', ' years')],
     ['RA', c.contains_us ? '—' : c.ra_deg.toFixed(1) + '°'], ['Dec', c.contains_us ? '—' : c.dec_deg.toFixed(1) + '°']]);
 }
 function select(id){
   if (!BY[id]) return;
-  sel = id; detail(BY[id]);
+  if (inside && id !== sel) leave();
+  sel = id; detail(BY[id]); $('tip').style.display = 'none';
+  banner();
   document.querySelectorAll('.item').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
   const e = $('list').querySelector('.sel'); if (e) $('list').scrollTop = e.offsetTop - $('list').offsetTop - $('list').clientHeight/2;
   history.replaceState(null, '', '#c=' + id);
 }
+function deselect(){
+  if (!sel) return;
+  if (inside) overview();
+  sel = null; $('inside').style.display = 'none';
+  if (inside) overview();                                    // leaving a close-up returns to all structures
+  document.querySelectorAll('.item').forEach(e => e.classList.remove('sel'));
+  $('d-name').textContent = 'Nothing selected'; $('d-alias').textContent = ''; $('d-big').innerHTML = '';
+  $('d-fun').textContent = 'Click a structure in the list or in the 3D view.'; $('d-phys').innerHTML = $('d-loc').innerHTML = '';
+  history.replaceState(null, '', location.pathname + location.search);
+}
 function legend(){ $('legend').innerHTML = Object.entries(TYPES).filter(t => t[0] !== 'Other').map(t => '<b style="color:' + t[1] + '">' + t[0].toUpperCase() + '</b>').join(''); }
-function setScale(t){ trueScale = t; $('scTrue').classList.toggle('on', t); $('scComp').classList.toggle('on', !t); home(); }
+function showScale(t){ trueScale = t; $('scTrue').classList.toggle('on', t); $('scComp').classList.toggle('on', !t); }
+function setScale(t){ leave(); showScale(t); home(); }
 
 /* ---------- controls ---------- */
-const ptr = { down:false, moved:false, x:0, y:0 };
+const ptr = { down:false, moved:false, x:0, y:0, vx:0, vy:0, t:0 };
 const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const nearest = (x, y) => { let best = null, bd = 1e9; hits.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < Math.max(h.r + 5, 9) && d < bd){ best = h; bd = d; } }); return best; };
 const fingers = new Map(); let pinch = 0;
-function zoom(f){ cam.tdist = clamp(cam.tdist/f, 5, 200000);  }
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e)); [ptr.x, ptr.y] = at(e); ptr.down = true; ptr.moved = fingers.size > 1; pinch = 0; });
+function zoom(f){
+  const F = focused(), next = cam.tdist/f;
+  if (F && next > F.view*3){ overview(); return; }          // zooming out of a close-up brings every structure back
+  cam.tdist = clamp(next, 0.25, fitAll()*1.15);
+}
+function overview(){
+  leave(); showScale(false);
+  cam.tt = [0,0,0]; cam.t = [0,0,0]; cam.dist = 700; cam.tdist = 1600;
+}
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e)); [ptr.x, ptr.y] = at(e); ptr.down = true; ptr.moved = fingers.size > 1; pinch = 0; ptr.vx = ptr.vy = 0; });
 cv.addEventListener('pointermove', e => {
   const [x,y] = at(e);
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [x,y]);
   if (fingers.size === 2){ const [a,b] = [...fingers.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (pinch) zoom(d/pinch); pinch = d; return; }
   if (ptr.down){
     if (Math.abs(x - ptr.x) + Math.abs(y - ptr.y) > 2) ptr.moved = true;
-    { cam.yaw -= (x - ptr.x)*0.006; cam.pitch = clamp(cam.pitch + (y - ptr.y)*0.006, -1.5, 1.5); }
+    ptr.vx = -(x - ptr.x)*0.006; ptr.vy = (y - ptr.y)*0.006; ptr.t = performance.now();
+    cam.yaw += ptr.vx; cam.pitch = clamp(cam.pitch + ptr.vy, -1.5, 1.5);
     ptr.x = x; ptr.y = y;
   }
   const h = !ptr.down && nearest(x,y), tip = $('tip');
   cv.style.cursor = h ? 'pointer' : 'grab';
-  if (h){ tip.style.display = 'block'; tip.style.left = Math.min(x + 14, W - 200) + 'px'; tip.style.top = (y + 14) + 'px'; tip.innerHTML = '<b>' + esc(h.c.name) + '</b><br>' + dist(h.c.size_ly) + ' across'; }
-  else tip.style.display = 'none';
+  if (h) showTip(h, x, y);
+  else if (!ptr.down && e.pointerType === 'mouse') tip.style.display = 'none';
 });
+function showTip(h, x, y){
+  const tip = $('tip');
+  tip.style.display = 'block'; tip.style.left = Math.min(x + 14, W - 200) + 'px'; tip.style.top = (y + 14) + 'px';
+  tip.innerHTML = h.m ? '<b>' + esc(h.m.name) + '</b><br>' + dist(Math.round(h.m.mly*1e6)) + ' away' : '<b>' + esc(h.c.name) + '</b><br>' + dist(h.c.size_ly) + ' across';
+}
 function release(e){
-  if (e.type === 'pointerup' && ptr.down && !ptr.moved){ const h = nearest(...at(e)); if (h) select(h.c.id); }
+  if (performance.now() - ptr.t > 80 || fingers.size > 1) ptr.vx = ptr.vy = 0;
+  if (e.type === 'pointerup' && ptr.down && !ptr.moved){ const [x,y] = at(e), h = nearest(x,y) || names.find(n => x >= n.box[0] && x <= n.box[2] && y >= n.box[1] - 3 && y <= n.box[3] + 3);
+    if (h && h.m) showTip(h, x, y); else { $('tip').style.display = 'none'; if (!h) deselect(); else if (h.c.id !== sel) select(h.c.id); } }
   fingers.delete(e.pointerId); pinch = 0; ptr.down = fingers.size > 0;
 }
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
 cv.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY*0.0016)); }, { passive:false });
-cv.addEventListener('dblclick', e => { const h = nearest(...at(e)); if (h){ select(h.c.id); fly(); } });
+cv.addEventListener('dblclick', e => { const h = nearest(...at(e)); if (h && !h.m){ select(h.c.id); fly(); } });
 
 $('list').onclick = e => { const i = e.target.closest('.item'); if (i){ select(i.dataset.id); fly(); } };
-$('q').oninput = e => { query = e.target.value; apply(); };
+const search = v => { query = v; $('qx').style.display = v ? 'block' : 'none'; apply(); };
+$('q').oninput = e => search(e.target.value);
+$('q').onkeydown = e => { if (e.key === 'Escape'){ e.target.value = ''; search(''); } };
+$('qx').onclick = () => { $('q').value = ''; search(''); $('q').focus(); };
 $('sort').onchange = apply;
 $('dir').onclick = () => { asc = !asc; $('dir').textContent = asc ? '↑ ASC' : '↓ DESC'; apply(); };
 $('filters').innerHTML = FILTERS.map(f => '<button data-f="' + f[0] + '">' + f[1] + '</button>').join('');
@@ -440,7 +642,8 @@ $('scComp').classList.add('on'); $('discBtn').classList.add('on'); $('rot').clas
 $('discBtn').onclick = () => { showDisc = !showDisc; $('discBtn').classList.toggle('on', showDisc); };
 $('rot').onclick = () => { rotate = !rotate; $('rot').classList.toggle('on', rotate); };
 $('edgeBtn').classList.add('on'); $('edgeBtn').onclick = () => { showEdge = !showEdge; $('edgeBtn').classList.toggle('on', showEdge); };
-$('home').onclick = () => home(); $('fly').onclick = fly;
+$('in-btn').onclick = () => { if (inside){ leave(); fly(); } else enter(); };
+$('home').onclick = () => { if (focused()) select('observable-universe'); home(); }; $('fly').onclick = fly;
 const main = document.querySelector('main'); main.id = 'main';
 $('pL').onclick = () => { $('pL').textContent = main.classList.toggle('hl') ? 'SHOW LEFT' : 'HIDE LEFT'; };
 $('pR').onclick = () => { $('pR').textContent = main.classList.toggle('hr') ? 'SHOW RIGHT' : 'HIDE RIGHT'; };
