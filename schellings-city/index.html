@@ -240,7 +240,13 @@ Schelling's City Simulator - RameshVerse (rameshverse.com)
   #btn-story{width:100%;margin-top:6px;}
   #chart{width:100%;height:75px;display:block;border:1px solid #ffffff14;}
   #groups,#sizes,#looks,#tools{display:flex;flex-wrap:wrap;gap:3px;} #groups .chip,#sizes .chip,#looks .chip,#tools .chip{flex:1 1 30%;padding:6px 1px;}
-  #newrow{display:flex;gap:5px;} #newrow .btn{flex:1;height:29px;padding:0 2px;color:#3dff8a;border-color:#3dff8a;}
+  #tools .chip[data-key="paint0"]{color:#00e5ff;border-color:#00e5ff;}
+  #tools .chip[data-key="paint1"]{color:#ffb000;border-color:#ffb000;}
+  #tools .chip[data-key="paint2"]{color:#ff3d9a;border-color:#ff3d9a;}
+  #tools .chip[data-key="paint0"].on{background:#00e5ff;color:#04070b;}
+  #tools .chip[data-key="paint1"].on{background:#ffb000;color:#04070b;}
+  #tools .chip[data-key="paint2"].on{background:#ff3d9a;color:#04070b;}
+  #newrow{display:flex;gap:5px;margin-top:6px;} #newrow .btn{flex:1;height:29px;padding:0 2px;color:#3dff8a;border-color:#3dff8a;}
   #person{position:fixed;z-index:53;background:rgba(3,4,8,.9);border:1px solid #ffffff24;padding:6px 9px;font-size:10.5px;line-height:1.45;color:#cfd6e0;pointer-events:none;display:flex;gap:9px;align-items:center;}
   #person canvas{width:66px;height:66px;flex:0 0 66px;} #person small{display:block;font-size:9px;letter-spacing:1px;color:#ffb000;} #person b{font-weight:normal;color:#fff;}
   #person em{font-style:normal;} #person em.yes{color:#3dff8a;} #person em.no{color:#ff5a5a;}
@@ -376,7 +382,7 @@ const COLS = ['#00e5ff', '#ffb000', '#ff3d9a'];
 const NAMES = ['CYAN', 'AMBER', 'PINK'];
 const SIZES = [['small', 'SMALL', 700], ['mid', 'MEDIUM', 2600], ['large', 'LARGE', 8000]];
 const LOOKS = [['houses', 'HOUSES'], ['people', 'FACES'], ['blocks', 'BLOCKS'], ['heat', 'HEAT']];
-const TOOLS = [['look', 'ASK A PERSON'], ['paint0', 'PAINT CYAN'], ['paint1', 'PAINT AMBER'], ['paint2', 'PAINT PINK'], ['erase', 'ERASE'], ['pan', 'MOVE']];
+const TOOLS = [['look', 'ASK A PERSON'], ['paint0', 'CYAN FACE'], ['paint1', 'AMBER FACE'], ['paint2', 'PINK FACE'], ['erase', 'ERASE'], ['pan', 'MOVE']];
 const SCENES = {
   easy: { label: 'EASY-GOING', tol: 15, note: 'People are happy if just 15% of neighbours are like them. The city stays mixed.' },
   mild: { label: 'MILD', tol: 35, note: 'People only want about a third of neighbours like them. That sounds fair. Watch what happens.' },
@@ -708,7 +714,7 @@ function drawChart() {
 }
 function mood() {
   const got = Math.round(likePct), asked = 'Asked for ' + S.tol + '% like me · got ' + got + '%';
-  if (!people) return ['EMPTY CITY', 'Pick PAINT CYAN or PAINT AMBER and draw people in.', ''];
+  if (!people) return ['EMPTY CITY', 'Pick CYAN FACE or AMBER FACE and draw people in.', ''];
   if (settled() && randomLike() > 99.9) return ['SETTLED', 'Only one colour lives here, so everyone is happy.', 'settled'];
   if (settled()) return ['SETTLED', likePct > randomLike() + 18 ? asked + '. A divided city nobody asked for.' : asked + '. Still nicely mixed.', 'settled'];
   if (restless() && S.playing) return ['RESTLESS', comma(unhappyN) + ' people are still unhappy. This rule may never settle.', 'learning'];
@@ -961,17 +967,16 @@ function arrange() {
   const wide = W > 900;
   const to = $(wide ? 'ctl2-body' : 'ctl-body');
   if (lower[0].parentNode !== to) to.append(...lower);
-  const row = $('newrow');                                  // NEW CITY and STEP line up with the top row
-  if (wide) { if (row.parentNode !== $('ctl2-body')) $('ctl2-body').prepend(row); }
-  else if (row.parentNode !== $('ctl-body')) $('sceneNote').after(row);
+  const row = $('newrow');                                  // NEW CITY and STEP sit right under PLAY
+  if ($('run').nextElementSibling !== row) $('run').after(row);
+  if ($('sceneNote').previousElementSibling !== $('tools')) $('sceneNote').before($('tools-h'), $('tools'));   // colours sit right under the city buttons
   if (wide !== (statsBox.parentNode === document.body)) {
     if (wide) document.body.appendChild(statsBox); else $('result').prepend(statsBox);
     statsBox.classList.toggle('side', wide);
   }
-  if (row.nextElementSibling !== $('tools-h')) row.after($('tools-h'), $('tools'));      // paint tools sit right under NEW CITY
-  const about = [$('about-h'), $('about')];                  // on wide screens it lives on the left, where there is room
-  if (wide) { if (about[0].parentNode !== $('ctl-body')) $('ctl-body').append(...about); }
-  else if ($('ctl-body').lastElementChild !== about[1]) $('ctl-body').append(...about);
+  const about = [$('about-h'), $('about')];                  // last thing: right panel on wide screens, main panel on phones
+  const last = $(wide ? 'ctl2-body' : 'ctl-body');
+  if (last.lastElementChild !== about[1]) last.append(...about);
   const card = $('person');                                 // under the right panel; on phones inside the panel
   if (wide) { if (card.parentNode !== document.body) document.body.appendChild(card); }
   else if (card.parentNode !== document.body) document.body.appendChild(card);
