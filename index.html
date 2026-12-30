@@ -4577,9 +4577,9 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       if (document.readyState === 'complete' && document.querySelectorAll('.tool').length > 0) {
         add('[OK] site working');
       }
-      // 2. Page speed
+      // 2. Page speed: put at the front, so it is the first line shown
       const speed = speedLine();
-      if (speed) add(speed);
+      if (speed) checks.unshift(speed);
       // 3. Offline support
       checkOffline();
 
@@ -4596,11 +4596,12 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       add(e.detail + (e.detail === 1 ? ' country or territory' : ' countries and territories') + ' spotted | last 7 days');
     });
 
-    slot.textContent = current();
+    slot.textContent = '[..] measuring page speed';   // until the page has loaded
     if (document.readyState === 'complete') {
-      setTimeout(runChecks, 1200);
+      setTimeout(runChecks, 0);
     } else {
-      window.addEventListener('load', () => setTimeout(runChecks, 1200));
+      // one tick after "load", when the browser has filled in the load time
+      window.addEventListener('load', () => setTimeout(runChecks, 0));
     }
   })();
 
@@ -7134,6 +7135,13 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
 <style>
   #updatesList { font-family: 'Space Mono', monospace; color: #ddd; list-style: none; margin: 0; padding: 0; font-size: 0.72rem; line-height: 1.5; }
   #updatesList li { display: grid; grid-template-columns: 8ch minmax(0, 1fr); column-gap: 8px; padding: 4px 0; overflow-wrap: break-word; }
+  /* loading line, and space kept for the lists so nothing jumps */
+  .hud-load { font: 11px 'Space Mono', 'Space Mono Fallback', monospace; color: #ff2b2b; letter-spacing: 1px; padding: 8px 0; }
+  .hud-load::after { content: '█'; margin-left: 4px; animation: hud-blink 0.8s steps(1) infinite; }
+  @keyframes hud-blink { 50% { opacity: 0; } }
+  #updatesList { min-height: 215px; }
+  #countriesList { min-height: 216px; }
+  #countriesReach { min-height: 30px; }
   #updatesList b { color: #ff2b2b; font-weight: 400; white-space: nowrap; }
   #updatesList small { display: block; color: #999; font-size: 0.85em; }
   /* phones: first thing on the page, just above Black Box (same width and spacing) */
@@ -7160,7 +7168,23 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
     function get(store, key) { try { return window[store].getItem(key); } catch (e) { return null; } }
     function set(store, key, val) { try { window[store].setItem(key, val); } catch (e) {} }
 
+    // one line shown while there is nothing to list yet
+    function status(text) {
+      const li = document.createElement('li');
+      li.className = 'hud-load';
+      li.style.display = 'block';
+      li.textContent = text;
+      list.replaceChildren(li);
+    }
+
+    function show() {
+      const collapsed = get('localStorage', COLLAPSE_KEY) === '1';
+      panel.hidden = collapsed;
+      launch.hidden = !collapsed;
+    }
+
     function render() {
+      show();
       if (!items.length) return;
       list.textContent = '';
       items.forEach(it => {
@@ -7178,19 +7202,22 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
         li.append(day, body);
         list.appendChild(li);
       });
-      const collapsed = get('localStorage', COLLAPSE_KEY) === '1';
-      panel.hidden = collapsed;
-      launch.hidden = !collapsed;
     }
 
     async function load() {
+      status('> ACCESSING SYSTEM LOG');
+      show();
       try {
-        const c = JSON.parse(get('sessionStorage', CACHE_KEY));
-        if (c && Date.now() - c.at < CACHE_MS) { items = c.items; render(); return; }
+        const c = JSON.parse(get('localStorage', CACHE_KEY));
+        if (c && c.items.length) {
+          items = c.items;
+          render();                                    // last saved list, at once
+          if (Date.now() - c.at < CACHE_MS) return;    // still fresh: no call needed
+        }
       } catch (e) {}
       try {
         const res = await fetch(API);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(res.status);
         items = (await res.json())
           .map(c => ({ date: c.commit.author.date,
                        m: /^(new|update|fix):\s*(.+)/i.exec(c.commit.message.split('\n')[0]) }))
@@ -7198,9 +7225,12 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
           .slice(0, SHOW)
           .map(c => ({ date: c.date, type: c.m[1].toUpperCase(),
                        text: c.m[2][0].toUpperCase() + c.m[2].slice(1) }));
-        set('sessionStorage', CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
+        set('localStorage', CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
         render();
-      } catch (e) { /* offline or blocked: the panel stays hidden */ }
+        if (!items.length) status('> NO DATA YET');
+      } catch (e) {
+        if (!items.length) status('> SIGNAL LOST');   // offline or blocked, and nothing saved
+      }
     }
 
     launch.addEventListener('click', () => { set('localStorage', COLLAPSE_KEY, '0'); render(); closeBtn.focus({ preventScroll: true }); });
@@ -7454,7 +7484,7 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       period = btn.dataset.period;
       level = 0;   // every period starts at the top 5
       periodBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-      render();
+      if (Object.keys(data).length) render();
     });
 
     moreBtn.addEventListener('click', () => {
@@ -7464,18 +7494,35 @@ body .hud-strip { margin-top: -10px; padding-bottom: 20px; }
       render();
     });
 
+    const DATA_KEY = 'rvCountriesData';
+
+    function status(text) {
+      const line = document.createElement('div');
+      line.className = 'hud-load';
+      line.textContent = text;
+      list.replaceChildren(line);
+      moreBtn.style.display = 'block';
+      moreBtn.style.visibility = 'hidden';   // keeps its space
+    }
+
+    // show the panel now: last saved figures if there are any, otherwise the loading line
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DATA_KEY)); } catch (e) {}
+    if (saved) { data = saved; render(); } else { status('> SCANNING GLOBAL UPLINKS'); }
+    show();
+
     fetch(API)
       .then(r => r.ok ? r.json() : null)
       .then(d => {
-        if (!d) return;
+        if (!d) throw new Error('no data');
         // add this week's number of countries and territories to the rotating status line (always 7 days)
         if (d.reachWeek) window.dispatchEvent(new CustomEvent('rv-reach-loaded', { detail: d.reachWeek }));
         data = d;
-        if (!(d.all || d.week || []).length) return;   // nothing to show yet: panel stays hidden
+        try { localStorage.setItem(DATA_KEY, JSON.stringify(d)); } catch (e) {}
+        moreBtn.style.visibility = '';
         render();
-        show();
       })
-      .catch(() => { /* API unavailable: panel stays hidden */ });
+      .catch(() => { if (!saved) status('> SIGNAL LOST'); });
   })();
 </script>
 
