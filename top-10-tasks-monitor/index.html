@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8" />
 
   <link rel="icon" type="image/png" href="/favicon.png">
 
   <!-- Open Graph (Facebook, WhatsApp, Messenger, Telegram) -->
   <meta property="og:title"       content="Top 10 Task Manager" />
   <meta property="og:description" content="A free productivity tool to track your daily top 10 tasks." />
-  <meta property="og:image"       content="https://rameshverse.com/top-10-tasks-monitor/image-preview/top-10-task-image-preview.jpg" />
+  <meta property="og:image"       content="https://rameshverse.com/images/card-images/top-10-tasks-monitor.webp" />
   <meta property="og:url" content="https://rameshverse.com/top-10-tasks-monitor/" />
   <meta property="og:type"        content="website" />
 
@@ -15,9 +16,8 @@
   <meta name="twitter:card"        content="summary_large_image" />
   <meta name="twitter:title"       content="Top 10 Task Manager" />
   <meta name="twitter:description" content="A free productivity tool to track your daily top 10 tasks." />
-  <meta name="twitter:image"       content="https://rameshverse.com/top-10-tasks-monitor/image-preview/top-10-task-image-preview.jpg" />
+  <meta name="twitter:image"       content="https://rameshverse.com/images/card-images/top-10-tasks-monitor.webp" />
 
-  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="A free productivity tool to track your daily top 10 tasks.">
   <title>Top 10 Task Manager | rameshverse</title>
@@ -108,6 +108,17 @@
       -ms-overflow-style: none;
     }
     .app-scroll::-webkit-scrollbar { display: none; }
+
+    /* ---------- RED SCROLL BAR ---------- */
+    .scroll-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+    .sbar { position: absolute; top: 0; bottom: 8px; right: 3px; width: 10px; }
+    .sbar-thumb {
+      position: absolute; top: 0; right: 0; width: 6px; border-radius: 3px;
+      background: linear-gradient(180deg, var(--red), #7a0e0e);
+      box-shadow: 0 0 8px rgba(255,35,35,0.6);
+      cursor: grab; touch-action: none;
+    }
+    #toggleSize { width: 100%; margin-top: 4px; }
 
     h2 {
       text-align: center;
@@ -317,8 +328,11 @@
       </div>
     </div>
 
-    <div class="app-scroll">
+    <div class="scroll-wrap">
+    <div class="app-scroll" id="scrollArea">
       <div id="tasks"></div>
+
+      <button id="toggleSize" class="primary">+ Add 10 More</button>
 
       <div class="history" id="history">
         <div id="historyList"></div>
@@ -385,11 +399,14 @@
     </div>
 
     </div>
+    <div class="sbar" id="sbar"><div class="sbar-thumb" id="sbarThumb"></div></div>
+    </div>
   </div>
 </div>
 
 <script>
-  const TOTAL = 10;
+  let TOTAL = 10;                 // becomes 20 after "Add 10 More"
+  const sizeKey = 'top10_size';
   const todayKey = 'top10_today';
   const historyKey = 'top10_history';
 
@@ -428,9 +445,24 @@
     progressFillEl.classList.toggle('complete', done === TOTAL);
   }
 
+  const toggleSizeBtn = document.getElementById('toggleSize');
+
+  function applySize(tasks) {
+    const big = localStorage.getItem(sizeKey) === '20' || tasks.length > 10;
+    TOTAL = big ? 20 : 10;
+    document.querySelector('h2').textContent = `Top ${TOTAL} Task Manager`;
+    document.querySelector('.subtitle').textContent = `Mission Queue // Terminate ${big ? 'Twenty' : 'Ten'} Objectives`;
+    document.title = `Top ${TOTAL} Task Manager | rameshverse`;
+    // going back to 10 is allowed only while tasks 11-20 are empty
+    const extraUsed = tasks.slice(10).some(t => t && (t.text || t.start));
+    toggleSizeBtn.textContent = !big ? '+ Add 10 More' : (extraUsed ? 'Clear tasks 11-20 to go back to 10' : '− Back to 10');
+    toggleSizeBtn.disabled = big && extraUsed;
+  }
+
   function render() {
     tasksEl.innerHTML = '';
     const tasks = getToday();
+    applySize(tasks);
     updateProgress(tasks);
 
     for (let i = 0; i < TOTAL; i++) {
@@ -495,6 +527,7 @@
         tasks[i] = data;
         saveToday(tasks);
         startBtn.disabled = done || data.saved || !input.value.trim();
+        applySize(tasks);
       });
 
       startBtn.onclick = () => {
@@ -531,6 +564,18 @@
     toggleHistoryBtn.disabled = getHistory().length === 0;
   }
 
+  toggleSizeBtn.onclick = () => {
+    if (TOTAL === 10) {
+      localStorage.setItem(sizeKey, '20');
+      render();
+      document.querySelectorAll('input[type="text"]')[10]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      localStorage.removeItem(sizeKey);
+      saveToday(getToday().slice(0, 10));
+      render();
+    }
+  };
+
   saveResetBtn.onclick = () => {
     const tasks   = getToday();
     const history = getHistory();
@@ -538,12 +583,16 @@
     saveHistory(history);
     localStorage.removeItem(todayKey);
     render();
+    if (historyEl.style.display === 'block') renderHistory();
   };
 
   toggleHistoryBtn.onclick = () => {
     const isVisible = historyEl.style.display === 'block';
     historyEl.style.display = isVisible ? 'none' : 'block';
-    if (!isVisible) renderHistory();
+    if (!isVisible) {
+      renderHistory();
+      historyEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   function renderHistory() {
@@ -551,7 +600,9 @@
     getHistory().forEach(day => {
       const div = document.createElement('div');
       div.className = 'history-item';
-      div.innerHTML = `<strong>${day.date}</strong>`;
+      const title = document.createElement('strong');
+      title.textContent = day.date;
+      div.appendChild(title);
       day.tasks.forEach((t, idx) => {
         const span = document.createElement('span');
         span.textContent = `${idx + 1}. ${t.text} (${formatTime(t.end - t.start)})`;
@@ -574,12 +625,44 @@
     if (confirm('Delete ALL tasks and history?')) {
       localStorage.removeItem(todayKey);
       localStorage.removeItem(historyKey);
+      localStorage.removeItem(sizeKey);
       historyEl.style.display = 'none';
       render();
     }
   };
 
   render();
+
+  /* ── Red scroll bar ── */
+  const scrollArea = document.getElementById('scrollArea');
+  const sbar = document.getElementById('sbar');
+  const thumb = document.getElementById('sbarThumb');
+
+  function updateBar() {
+    const view = scrollArea.clientHeight, full = scrollArea.scrollHeight;
+    sbar.style.display = full > view + 1 ? 'block' : 'none';
+    if (full <= view + 1) return;
+    const track = sbar.clientHeight;
+    const h = Math.max(36, track * view / full);
+    thumb.style.height = h + 'px';
+    thumb.style.top = (track - h) * scrollArea.scrollTop / (full - view) + 'px';
+  }
+  scrollArea.addEventListener('scroll', updateBar);
+  window.addEventListener('resize', updateBar);
+  const sizeWatch = new ResizeObserver(updateBar);
+  [scrollArea, ...scrollArea.children].forEach(el => sizeWatch.observe(el));
+
+  // drag the bar with mouse or finger
+  thumb.onpointerdown = e => {
+    e.preventDefault();
+    thumb.setPointerCapture(e.pointerId);
+    const startY = e.clientY, startTop = scrollArea.scrollTop;
+    thumb.onpointermove = ev => {
+      const ratio = (scrollArea.scrollHeight - scrollArea.clientHeight) / (sbar.clientHeight - thumb.offsetHeight);
+      scrollArea.scrollTop = startTop + (ev.clientY - startY) * ratio;
+    };
+    thumb.onpointerup = thumb.onpointercancel = () => { thumb.onpointermove = null; };
+  };
 
   /* ── Share logic ── */
   const APP_URL   = window.location.href;
