@@ -173,7 +173,7 @@ main.hl #photo{left:10px}main.hr #photo{right:10px}
 </div></div>
 <div class="modal" id="credbox"><div class="box">
   <h2>CREDITS</h2>
-  <p>Sizes and notes: Wikipedia (CC BY-SA), published reports and the maker's own list. Each entry shows its source.</p>
+  <p>Sizes and notes: <a style="color:#00e5ff" href="https://www.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (<a style="color:#00e5ff" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>) and published reports, selected and converted. Each entry shows its source. The data file of this page is shared under the same licence. Where no size is given, the shape on screen is only an illustration.</p>
   <p>Distance today and light travel time are worked out from redshift (H0 = 70, matter 0.3).</p>
   <p>Local Group and Virgo Supercluster close-ups use real directions and distances; group sizes are approximate. For every structure, the briefing panel says what is measured and what is illustrated.</p>
   <p>Built by Ramesh · rameshverse.com</p>
@@ -222,7 +222,7 @@ function makeCloud(c){
   let sd = h % 2147483646 + 1;
   const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const gauss = () => Math.sqrt(-2*Math.log(rnd())) * Math.cos(6.2832*rnd());
-  const R = c.size_ly/2e6, o = centre(c);
+  const R = (c.size_ly || c.draw_ly)/2e6, o = centre(c);
   const n = unit(c.ra_deg, c.dec_deg);                       // line of sight
   let a = [-n[1], n[0], 0]; const al = Math.hypot(...a) || 1; a = a.map(v => v/al);
   const b = [n[1]*a[2] - n[2]*a[1], n[2]*a[0] - n[0]*a[2], n[0]*a[1] - n[1]*a[0]];
@@ -237,11 +237,11 @@ function makeCloud(c){
     const st = S.stretch || 1; oval(1, 1, st);
     for (let i = 0; i < (S.shell ? 320 : 140); i++){ const v = [gauss(), gauss(), gauss()], l = Math.hypot(...v), k = 1 + gauss()*0.04; pts.push(at(v[0]/l*k, v[1]/l*k, v[2]/l*k*st)); }
   } else if (S.axes){                                         // quasar groups: one dot cluster per quasar
-    const [x, y, z] = S.axes.map(v => v*1e6/c.size_ly);
+    const [x, y, z] = S.axes.map(v => v*1e6/(c.size_ly || c.draw_ly));
     for (let i = 0; i < S.count; i++){ let v; do v = [rnd()*2 - 1, rnd()*2 - 1, rnd()*2 - 1]; while (Math.hypot(...v) > 1); const q = [v[0]*x, v[1]*y, v[2]*z]; for (let j = 0; j < 4; j++) pts.push(at(q[0] + gauss()*0.012, q[1] + gauss()*0.012, q[2] + gauss()*0.012)); }
     oval(x, y, z);
   } else if (S.slab){                                         // thick sheet with real depth
-    const depth = S.slab/2/(c.size_ly/1e6)*2;
+    const depth = S.slab/2/((c.size_ly || c.draw_ly)/1e6)*2;
     for (let i = 0; i < 480; i++){ const x = rnd()*2 - 1, y = (rnd()*2 - 1)*0.6; pts.push(at(x*(1 - Math.abs(y)*0.4), y + Math.sin(x*3)*0.12, (rnd() - 0.5)*depth)); }
   } else if (S.path){                                         // a long spine with real member clusters
     const P = S.path.map(p => spot(...p));
@@ -306,7 +306,7 @@ function fly(){
   const F = focused();
   if (F){ cam.tt = centre(c).map(v => v*(sel === 'local-group' ? 0.6 : 0.85)); cam.tdist = F.view; cam.pitch = F.pitch; return; }
   if (c.id === 'observable-universe'){ cam.tt = [0,0,0]; cam.tdist = fitAll(); return; }
-  const r = Math.max(5, c.size_ly/2e6), m = centre(c);
+  const r = Math.max(5, (c.size_ly || c.draw_ly)/2e6), m = centre(c);
   cam.tt = warp(m);
   const cl = CLOUD[c.id] || makeCloud(c);
   const far = [...cl.pts, ...cl.lines.flat()].map(p => Math.hypot(...warp(p).map((v,i) => v - cam.tt[i]))).sort((x,y) => x - y);
@@ -371,7 +371,7 @@ function drawFocus(F){
     const q = project([basis.r[0]*d, basis.r[1]*d, 0]); if (q) text(label, q[0], q[1] - 7, 'rgba(255,200,80,.8)', 9, 'center');
   });
   // outline at the real size: a flat disc for the supercluster, a sphere for the group
-  const m = centre(c), R = c.size_ly/2e6;
+  const m = centre(c), R = (c.size_ly || c.draw_ly)/2e6;
   const loop = (i, j) => path(circle(g => { const p = m.slice(); p[i] += R*Math.cos(g); p[j] += R*Math.sin(g); return p; }), col, [3,5]);
   ctx.globalAlpha = 0.45; loop(0,1); ctx.globalAlpha = 1;
 
@@ -470,7 +470,7 @@ function drawSpace(){
     w.lines.forEach(l => path(l, col, on ? [] : [3,4]));
     ctx.globalAlpha = 1;
     // a structure centred on us gets its marker at the top of its shell, not on top of "you are here"
-    const mark = c.contains_us && !c.centre_offset_ly ? warp([0, 0, c.size_ly/2e6]) : pos(c);
+    const mark = c.contains_us && !c.centre_offset_ly ? warp([0, 0, (c.size_ly || c.draw_ly)/2e6]) : pos(c);
     const q = project(mark); if (q) list.push({ c, x:q[0], y:q[1], z:q[2] });
   });
   const sun = project([0,0,0]);
@@ -491,7 +491,7 @@ function drawLabels(list){
   const used = [], me = project([0,0,0]), s = list.find(o => o.c.id === sel);
   if (me) used.push([me[0] - 95, me[1] + 4, me[0], me[1] + 18]);
   if (s) used.push([s.x + 14, s.y - 21, s.x + 24 + s.c.name.length*8, s.y - 3]);
-  list.slice().sort((a,b) => b.c.size_ly - a.c.size_ly).forEach(o => {
+  list.slice().sort((a,b) => (b.c.size_ly || b.c.draw_ly) - (a.c.size_ly || a.c.draw_ly)).forEach(o => {
     if (o.c.id === sel) return;
     const x = o.x + 8, box = [x, o.y - 6, x + o.c.name.length*6.1, o.y + 6];
     if (labels === 'smart'){
@@ -524,7 +524,7 @@ function savePNG(){
 }
 
 /* ---------- list + detail ---------- */
-const FILTERS = [['all','ALL', () => true], ['mine','MY LIST', c => c.in_my_list], ['new','ADDED', c => !c.in_my_list], ['disputed','DISPUTED', c => c.status === 'disputed'], ...Object.keys(TYPES).map(t => [t, t.toUpperCase(), c => family(c) === t])];
+const FILTERS = [['all','ALL', () => true], ['disputed','DISPUTED', c => c.status === 'disputed'], ...Object.keys(TYPES).map(t => [t, t.toUpperCase(), c => family(c) === t])];
 function metric(c){
   if ($('sort').value === 'distance_ly') return c.contains_us ? 'we are inside' : dist(c.distance_ly);
   return dist(c.size_ly);
@@ -549,10 +549,9 @@ function detail(c){
   const kv = rows => rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('');
   const times = c.size_ly / 1e5;
   $('d-name').textContent = c.name; $('d-alias').textContent = c.type + (c.status === 'disputed' ? ' · DISPUTED' : '');
-  $('d-big').innerHTML = '<small>SIZE ACROSS</small>' + dist(c.size_ly);
-  $('d-fun').innerHTML = esc(c.note) + ' ' + (ABOUT[family(c)] || '') + ' About <b>' + num(times) + '</b> Milky Ways would fit side by side across it.';
-  $('d-phys').innerHTML = kv([['Type', c.type], ['Status', c.status], ['Redshift', c.redshift ?? '—'], ['Size source', esc(c.size_source)],
-    ['Your list: size', c.my_list_size_ly ? dist(c.my_list_size_ly) : 'not in list'], ['Your list: distance', c.my_list_distance_ly == null ? '—' : c.my_list_distance_ly ? dist(c.my_list_distance_ly) : '0']]);
+  $('d-big').innerHTML = '<small>SIZE ACROSS</small>' + (c.size_ly ? dist(c.size_ly) : 'not given');
+  $('d-fun').innerHTML = esc(c.note) + ' ' + (ABOUT[family(c)] || '') + (c.size_ly ? ' About <b>' + num(times) + '</b> Milky Ways would fit side by side across it.' : '');
+  $('d-phys').innerHTML = kv([['Type', c.type], ['Status', c.status], ['Redshift', c.redshift ?? '—'], ['Size source', esc(c.size_source)]]);
   if (c.shape) $('d-fun').innerHTML += ' <br><br><b>Shown in 3D:</b> ' + esc(c.shape.note) + (c.members && c.members.length < 12 ? ' (' + c.members.map(m => esc(m.name)).join(', ') + ')' : '');
   $('d-loc').innerHTML = kv([['Distance today', c.contains_us ? 'we are inside it' : dist(c.distance_ly)], ['Light travel time', c.contains_us ? '—' : dist(c.light_travel_ly).replace(' ly', ' years')],
     ['RA', c.contains_us ? '—' : c.ra_deg.toFixed(1) + '°'], ['Dec', c.contains_us ? '—' : c.dec_deg.toFixed(1) + '°']]);
@@ -613,7 +612,7 @@ cv.addEventListener('pointermove', e => {
 function showTip(h, x, y){
   const tip = $('tip');
   tip.style.display = 'block'; tip.style.left = Math.min(x + 14, W - 200) + 'px'; tip.style.top = (y + 14) + 'px';
-  tip.innerHTML = h.m ? '<b>' + esc(h.m.name) + '</b><br>' + dist(Math.round(h.m.mly*1e6)) + ' away' : '<b>' + esc(h.c.name) + '</b><br>' + dist(h.c.size_ly) + ' across';
+  tip.innerHTML = h.m ? '<b>' + esc(h.m.name) + '</b><br>' + dist(Math.round(h.m.mly*1e6)) + ' away' : '<b>' + esc(h.c.name) + '</b><br>' + (h.c.size_ly ? dist(h.c.size_ly) + ' across' : 'size not given');
 }
 function release(e){
   if (performance.now() - ptr.t > 80 || fingers.size > 1) ptr.vx = ptr.vy = 0;

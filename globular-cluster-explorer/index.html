@@ -113,7 +113,6 @@ input[type=text]:focus,select:focus{border-color:var(--red);box-shadow:0 0 12px 
           <option value="distance_ly">Distance from Sun</option>
           <option value="from_galactic_centre_ly">From galactic centre</option>
           <option value="mass_solar">Mass</option>
-          <option value="half_light_radius_ly">Half-light radius</option>
           <option value="metallicity_feh">Metallicity</option>
           <option value="age_years">Age</option>
           <option value="name">Name</option>
@@ -161,9 +160,7 @@ input[type=text]:focus,select:focus{border-color:var(--red);box-shadow:0 0 12px 
 </div></div>
 <div class="modal" id="credbox"><div class="box">
   <h2>CREDITS</h2>
-  <p>Positions, metallicity, brightness, half-light radius and concentration: W. E. Harris, <i>Catalog of Parameters for Milky Way Globular Clusters</i>, 2010 edition (Harris 1996, AJ 112, 1487).</p>
-  <p>Newer distances, and clusters found after that catalogue: the object list in <i>galpy</i> (Bovy 2015), based on Gaia-era studies by Vasiliev and Baumgardt.</p>
-  <p>Class, age, size radius, orbit period and some masses: collected by Ramesh Singh. Other masses are estimates from brightness.</p>
+  <p>Positions, distances, brightness, sizes and other figures: <a href="https://en.wikipedia.org/wiki/List_of_globular_clusters" target="_blank" rel="noopener" style="color:#00e5ff">Wikipedia</a>, licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color:#00e5ff">CC BY-SA 4.0</a>. Changed here: selected and converted. The data file of this page is shared under the same licence.</p>
   <p>The close-up star cloud is an illustration, not real star positions.</p>
   <p>Built by Ramesh · rameshverse.com</p>
   <button id="credx">CLOSE</button>
@@ -363,7 +360,7 @@ function drawClose(){
   const c = BY[sel]; if (!c) return;
   if (!cloud || cloud.id !== c.id){ cloud = makeCloud(c); czoom = 1; }
   if (rotate && !ptr.down) spin += 0.0018;
-  const rh = c.half_light_radius_ly, unitPx = Math.min(W, H)/9*czoom;
+  const unitPx = Math.min(W, H)/9*czoom;
   const cy = Math.cos(spin + cam.yaw), sy = Math.sin(spin + cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   ctx.globalCompositeOperation = 'lighter';
   cloud.pts.forEach(p => {
@@ -372,10 +369,7 @@ function drawClose(){
   });
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   text(c.name.toUpperCase(), W/2, 52, '#fff', 16, 'center', true);
-  if (rh){
-    ctx.strokeStyle = 'rgba(0,229,255,.7)'; ctx.setLineDash([5,5]); ctx.beginPath(); ctx.arc(W/2, H/2, unitPx, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
-    text('half the light is inside ' + rh + ' ly', W/2, H/2 - unitPx - 9, '#00e5ff', 10, 'center');
-  } else text('size not available — shape only', W/2, 72, '#ffb000', 10, 'center');
+  text(c.size_radius_ly ? 'radius about ' + c.size_radius_ly + ' ly' : 'size not available — shape only', W/2, 72, c.size_radius_ly ? '#00e5ff' : '#ffb000', 10, 'center');
   text('ILLUSTRATION · NOT REAL STAR POSITIONS', W/2, 90, '#7d8d97', 9, 'center');
 }
 
@@ -418,9 +412,7 @@ function briefing(c){
   if (c.galaxy !== 'Milky Way') out.push('This one belongs to the ' + esc(c.galaxy) + ' galaxy, not ours.');
   if (c.mass_solar){ const r = rank(c, 'mass_solar'); out.push('Holds about <b>' + big(c.mass_solar) + '</b> Suns of mass — number ' + r[0] + ' of ' + r[1] + ' by mass here.'); }
   out.push('Its light left it about <b>' + num(c.distance_ly) + '</b> years ago.');
-  if (c.half_light_radius_ly) out.push('Half of its light comes from within <b>' + c.half_light_radius_ly + ' ly</b> of the middle.');
   if (c.metallicity_feh != null) out.push('Its stars have about <b>1/' + num(Math.max(1, Math.round(Math.pow(10, -c.metallicity_feh)))) + '</b> of the Sun’s share of iron.');
-  if (c.core_collapsed) out.push('Its core has collapsed into a very dense centre.');
   return out.join(' ');
 }
 function detail(c){
@@ -430,11 +422,9 @@ function detail(c){
   $('d-fun').innerHTML = briefing(c);
   $('d-phys').innerHTML = kv([
     ['Mass', c.mass_solar ? big(c.mass_solar) + ' M☉' + (c.mass_source && c.mass_source.startsWith('est') ? ' (est.)' : '') : '—'],
-    ['Half-light radius', c.half_light_radius_ly ? c.half_light_radius_ly + ' ly' : '—'],
-    ...(c.size_radius_ly ? [['Radius (my list)', c.size_radius_ly + ' ly'], ['Radius', (c.size_radius_ly*9.4607e12).toExponential(2).replace(/e\+(\d+)/, ' × 10<sup>$1</sup>') + ' km']] : []),
+    ...(c.size_radius_ly ? [['Radius (Wikipedia)', c.size_radius_ly + ' ly'], ['Radius in km', (c.size_radius_ly*9.4607e12).toExponential(2).replace(/e\+(\d+)/, ' × 10<sup>$1</sup>') + ' km']] : []),
     ['Metallicity [Fe/H]', c.metallicity_feh ?? '—'], ['Age', c.age_years ? big(c.age_years) + ' yr' : '—'],
-    ['Abs. magnitude', c.abs_mag ?? '—'], ['Concentration class', c.class || '—'], ['King concentration', c.concentration ?? '—'],
-    ['Spectral type', c.spectral_type || '—'], ['Radial velocity', c.radial_velocity_kms != null ? c.radial_velocity_kms + ' km/s' : '—'],
+    ['Apparent magnitude', c.apparent_magnitude ?? '—'], ['Size in our sky', c.diameter_arcmin ? c.diameter_arcmin + ' arcmin' : '—'], ['Concentration class', c.class || '—'],
     ['Orbit period', c.orbit_years ? big(c.orbit_years) + ' yr' : '—']]);
   $('d-loc').innerHTML = kv([['Galaxy', esc(c.galaxy)], [c.galaxy === 'Milky Way' ? 'From galactic centre' : 'From its galaxy centre', c.from_galactic_centre_ly != null ? num(c.from_galactic_centre_ly) + ' ly' : '—'],
     ['RA', c.ra_deg.toFixed(3) + '°'], ['Dec', c.dec_deg.toFixed(3) + '°']]);
@@ -529,7 +519,7 @@ function load(obj){
   $('msg').style.display = 'none';
   const h = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   apply(); setView(['space','sky','close'].includes(h.v) ? h.v : 'space'); home(true);
-  select(BY[h.c] ? h.c : BY['omega-centauri'] ? 'omega-centauri' : ALL[0].id);
+  select(BY[h.c] ? h.c : BY['ngc-5139'] ? 'ngc-5139' : ALL[0].id);
 }
 resize();
 fetch(DATA_URL).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(load).catch(err => {
