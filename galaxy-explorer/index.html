@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galaxy Explorer — RameshVerse</title>
+<meta name="description" content="Explore galaxies in 3D: spirals, ellipticals, dwarfs and more, from our neighbours to billions of light years, with real sky photos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04070b;--red:#ff3b3b;--amber:#ffb000;--cyan:#00e5ff;--text:#cfe8ee;--dim:#7d8d97;--edge:rgba(255,59,59,.5)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:'Space Mono',ui-monospace,Consolas,monospace;font-size:12px}
+body{display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit}
+button{background:rgba(5,6,8,.72);color:#e6eef2;border:1px solid var(--edge);padding:5px 10px;cursor:pointer;letter-spacing:.1em;font-size:10.5px}
+button:hover{color:#fff;border-color:var(--red);background:rgba(255,59,59,.18);box-shadow:0 0 10px rgba(255,59,59,.45)}
+button.on{color:#fff;border-color:var(--red);background:rgba(255,59,59,.3);box-shadow:0 0 12px rgba(255,59,59,.5)}
+header{position:relative;flex:none;height:50px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid rgba(255,59,59,.6);background:linear-gradient(180deg,#1c080b,#0a0809)}
+header .sp{flex:1}
+header h1{position:absolute;left:50%;transform:translateX(-50%);margin:0;font-size:18px;letter-spacing:.3em;color:#fff;text-shadow:0 0 14px rgba(255,59,59,.8);white-space:nowrap}
+header h1 b{color:var(--red)}
+main{flex:1;min-height:0;position:relative}
+#stage{position:absolute;inset:0;background:radial-gradient(ellipse at center,#07111a 0,#03060a 80%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.panel{position:absolute;top:0;bottom:0;z-index:5;display:flex;flex-direction:column;backdrop-filter:blur(8px);background:linear-gradient(180deg,rgba(26,7,9,.9),rgba(11,8,9,.84) 160px,rgba(7,11,16,.82))}
+#left{left:0;width:290px;border-right:1px solid var(--edge)}
+#right{right:0;width:320px;border-left:1px solid var(--edge);overflow-y:auto}
+main.hl #left,main.hr #right{display:none}
+.sec{padding:11px 14px;border-bottom:1px solid rgba(255,59,59,.18)}
+h3{margin:0 0 7px;font-size:10px;letter-spacing:.3em;color:var(--red);font-weight:400}
+input[type=text],select{width:100%;background:#05080c;color:#fff;border:1px solid var(--edge);padding:8px 9px;outline:0}
+input[type=text]:focus,select:focus{border-color:var(--red);box-shadow:0 0 12px rgba(255,59,59,.4)}
+.row{display:flex;gap:6px}
+.row select{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips button{font-size:9.5px;padding:4px 7px}
+#list{flex:1;min-height:80px;overflow-y:auto}
+.item{display:flex;align-items:center;gap:8px;padding:7px 14px;cursor:pointer;border-bottom:1px solid rgba(255,59,59,.09);font-size:12.5px}
+.item:hover{background:rgba(255,59,59,.1)}
+.item.sel{background:linear-gradient(90deg,rgba(255,59,59,.3),rgba(255,59,59,.05));box-shadow:inset 3px 0 var(--red)}
+.item i{width:9px;height:9px;border-radius:50%;flex:none}
+.item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item em{font-style:normal;color:var(--dim);font-size:10.5px;white-space:nowrap}
+.dhead{padding:14px;border-bottom:1px solid var(--edge);background:rgba(255,59,59,.08)}
+.dhead .tl{color:var(--red);font-size:9px;letter-spacing:.34em}
+#d-name{margin:6px 0 4px;font-size:20px;color:#fff;text-transform:uppercase;letter-spacing:.07em;line-height:1.2}
+#d-alias{color:#f0d4d4;font-size:11px}
+#d-big{margin-top:9px;font-size:22px;font-weight:700;color:#ff5a5a;text-shadow:0 0 8px rgba(255,59,59,.9)}
+#d-big small{display:block;font-size:9px;font-weight:400;letter-spacing:3px;color:#ff9a9a}
+#d-fun{color:#ffd3d3;line-height:1.7;border-left:3px solid var(--red);background:rgba(255,59,59,.07);padding:9px 11px;min-height:60px}
+.kv{display:grid;grid-template-columns:auto 1fr}
+.kv span{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.kv span:nth-child(odd){color:var(--dim);text-transform:uppercase;letter-spacing:.1em;font-size:10px;padding-right:12px}
+.kv span:nth-child(even){text-align:right;color:#fff}
+#tabs{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:8;display:flex;gap:6px;white-space:nowrap}
+#dock button{padding:5px 8px}
+#tabs button{padding:7px 16px;font-size:11px;letter-spacing:.18em}
+#dock{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);z-index:7;display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;width:max-content;max-width:calc(100% - 615px);min-width:300px}
+.grp{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center}
+.grp small{flex:0 0 100%;order:2;text-align:center;color:var(--red);font-size:8.5px;letter-spacing:.24em;text-shadow:0 0 4px #000}
+.mark{flex:0 0 100%;text-align:center;color:rgba(255,255,255,.25);font-size:10px;letter-spacing:.42em}
+#legend{position:absolute;z-index:4;top:12px;left:50%;transform:translateX(-50%);text-align:center;font-size:9px;letter-spacing:.2em;color:var(--dim);pointer-events:none;white-space:nowrap}
+#legend{background:rgba(3,8,12,.85);padding:4px 6px}
+#legend b{font-weight:400;margin:0 7px}#legend b::before{content:"● "}
+#legend{letter-spacing:.1em;white-space:normal;width:max-content;max-width:calc(100% - 20px)}
+#photo{position:absolute;top:36px;bottom:130px;left:300px;right:330px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none}
+main.hl #photo{left:10px}main.hr #photo{right:10px}
+#photo .frame{position:relative;flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#pimg{position:absolute;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+#pmsg{position:relative;color:var(--amber);text-align:center;padding:10px}
+#pcap{font-size:10px;color:var(--dim);letter-spacing:.14em;text-align:center}
+#tip{position:absolute;display:none;z-index:9;pointer-events:none;background:rgba(3,8,12,.95);border:1px solid var(--cyan);padding:5px 8px;font-size:11px;white-space:nowrap}
+.modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,4,8,.85)}
+.modal .box{max-width:560px;max-height:100%;overflow:auto;border:1px solid var(--red);background:#07090e;padding:22px 26px;line-height:1.65}
+.modal h2{margin:0 0 10px;font-size:14px;letter-spacing:.2em;color:var(--red)}
+@media (max-width:1200px){#dock{max-width:calc(100% - 20px)}header h1{position:static;transform:none;font-size:13px;letter-spacing:.14em}}
+@media (max-width:980px){
+  body{overflow:auto}
+  header{height:auto;min-height:50px;flex-wrap:wrap;padding:8px 10px}
+  header h1{order:-1;flex:0 0 100%;text-align:center}
+  main{display:flex;flex-direction:column}
+  #stage{order:-1;position:relative;inset:auto;height:75vh;min-height:520px;flex:none}
+  .panel{position:static;width:auto!important}
+  #list{max-height:340px;flex:none}
+  #legend{font-size:8px}
+  #photo{left:6px!important;right:6px!important;bottom:150px}
+  #tabs button{padding:7px 9px;letter-spacing:.08em}
+  #dock{gap:4px 8px}
+  .grp small,.mark{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <button id="back">← RV</button>
+  <span class="sp"></span>
+  <h1>GALAXY <b>EXPLORER</b></h1>
+  <button id="save">SAVE PNG</button>
+  <button id="share">SHARE</button>
+  <button id="credits">CREDITS</button>
+</header>
+
+<main>
+  <aside class="panel" id="left">
+    <div class="sec"><h3>SEARCH</h3><input type="text" id="q" placeholder="name, M, NGC or IC number" autocomplete="off"></div>
+    <div class="sec">
+      <h3>SORT LIST BY</h3>
+      <div class="row">
+        <select id="sort">
+          <option value="distance_ly">Distance from Sun</option>
+          
+          <option value="size_ly">Size</option>
+          <option value="visual_magnitude">Brightness (magnitude)</option>
+          <option value="name">Name</option>
+        </select>
+        <button id="dir" title="Reverse the order">↑ ASC</button>
+      </div>
+      <div class="chips" id="filters"></div>
+    </div>
+    <div class="sec"><h3 id="count" style="margin:0">GALAXIES</h3></div>
+    <div id="list"></div>
+  </aside>
+
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="legend"></div>
+    <div id="photo"><div class="frame"><img id="pimg" alt=""><div id="pmsg"></div></div><div id="pcap"></div></div>
+    <div id="tip"></div>
+    <div id="dock">
+      <div class="mark">RAMESHVERSE.COM</div>
+      <div class="grp" id="gLabels"><small>LABELS</small><button data-l="smart">SMART</button><button data-l="all">ALL</button><button data-l="off">OFF</button></div>
+      <div class="grp g3d"><small>SCALE</small><button id="scTrue">TRUE</button><button id="scComp">COMPRESSED</button></div>
+      <div class="grp g3d"><small>GUIDES</small><button id="discBtn">DISTANCE RINGS</button></div>
+      <div class="grp g3d"><small>CAMERA</small><button id="home">HOME</button><button id="fly">FLY TO</button><button id="rot">ROTATE</button></div>
+      <div class="grp gph"><small>PHOTO ZOOM</small><button id="zIn">IN</button><button id="zOut">OUT</button><button id="zFit">FIT</button></div>
+      <div class="grp"><small>PANELS</small><button id="pL">HIDE LEFT</button><button id="pR">HIDE RIGHT</button></div>
+    </div>
+    <div id="tabs"><button data-v="space">3D SPACE</button><button data-v="sky">SKY MAP</button><button data-v="photo">SKY PHOTO</button></div>
+  </section>
+
+  <aside class="panel" id="right">
+    <div class="dhead">
+      <div class="tl">TARGET LOCKED</div>
+      <h2 id="d-name">—</h2>
+      <div id="d-alias"></div>
+      <div id="d-big"></div>
+    </div>
+    <div class="sec"><h3>BRIEFING</h3><div id="d-fun"></div></div>
+    <div class="sec"><h3>PHYSICAL</h3><div class="kv" id="d-phys"></div></div>
+    <div class="sec"><h3>LOCATION</h3><div class="kv" id="d-loc"></div></div>
+  </aside>
+</main>
+
+<div class="modal" id="leave"><div class="box" style="text-align:center">
+  <h2>LEAVE GALAXY EXPLORER?</h2>
+  <p>You are about to go back to the RameshVerse home page.</p>
+  <button id="stay">STAY</button> <button id="go">LEAVE</button>
+</div></div>
+<div class="modal" id="credbox"><div class="box">
+  <h2>CREDITS</h2>
+  <p>Positions, sizes, names, shapes and many distances: the deep-sky catalogue of <i>Stellarium</i> (version 3.23).</p>
+  <p>Nearby galaxy distances: Wikipedia, list of nearest galaxies (CC BY-SA). Others are typical published values that were not checked, or estimates from redshift. Each galaxy shows its source.</p>
+  <p>Sky photos: Digitized Sky Survey (DSS2), served by CDS Strasbourg (hips2fits).</p>
+  <p>Galaxy distances and sizes are estimates. Very far ones depend on the cosmological model used.</p>
+  <p>Built by Ramesh · rameshverse.com</p>
+  <button id="credx">CLOSE</button>
+</div></div>
+<div class="modal" id="msg"><div class="box"></div></div>
+
+<script>
+/* GALAXY EXPLORER — RameshVerse
+   Reads galaxy-explorer-data.json from the same folder. */
+'use strict';
+const DATA_URL = 'galaxy-explorer-data.json';
+const GC = { ra:266.405, dec:-28.936 };                     // Milky Way centre, for the sky map and rings
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = v => v == null ? '—' : v.toLocaleString('en-US', { maximumSignificantDigits:4 });
+const big = v => v == null ? '—' : v >= 1e9 ? +(v/1e9).toFixed(2) + ' billion' : v >= 1e6 ? +(v/1e6).toFixed(2) + ' million' : num(v);
+
+let ALL = [], BY = {}, shown = [], sel = null, view = 'space';
+let labels = 'smart', trueScale = false, showDisc = true, rotate = true, asc = true, filter = 'all', query = '';
+let hits = [], W = 800, H = 600, DPR = 1, saving = false;
+
+/* ---------- geometry (Z axis = celestial north) ---------- */
+function unit(ra, dec){ const a = ra*Math.PI/180, d = dec*Math.PI/180; return [Math.cos(d)*Math.cos(a), Math.cos(d)*Math.sin(a), Math.sin(d)]; }
+const EX = unit(GC.ra, GC.dec), EZ = unit(192.85948, 27.12825);
+const EY = [EZ[1]*EX[2]-EZ[2]*EX[1], EZ[2]*EX[0]-EZ[0]*EX[2], EZ[0]*EX[1]-EZ[1]*EX[0]];
+const scaleD = d => trueScale ? d : Math.pow(d, 0.4) * 100;   // units: million light years
+const place = (u, d) => { const r = scaleD(d); return [u[0]*r, u[1]*r, u[2]*r]; };
+const pos = c => place(unit(c.ra_deg, c.dec_deg), c.distance_ly/1e6);
+const dist = ly => ly == null ? '—' : ly >= 1e9 ? +(ly/1e9).toFixed(2) + ' billion ly' : ly >= 1e6 ? +(ly/1e6).toPrecision(3) + ' million ly' : num(ly) + ' ly';
+
+const TYPES = { 'Spiral':'#6fa8ff', 'Barred spiral':'#37e6c8', 'Lenticular':'#c79bff', 'Elliptical':'#ffb000', 'Irregular':'#ff5c7a', 'Dwarf':'#b9a58f', 'Other':'#dfe8ec' };
+const colour = c => TYPES[c.type] || '#9fb0b8';
+const dotR = c => clamp(Math.log10(c.size_ly || 8000)*2.4 - 7, 2, 7);
+
+/* ---------- camera ---------- */
+const cam = { yaw:2.3, pitch:0.45, dist:2500, tdist:2500, t:[0,0,0], tt:[0,0,0] };
+let basis;
+function setBasis(){
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  basis = { f:[-cp*cy, -cp*sy, -sp], r:[-sy, cy, 0], u:[-sp*cy, -sp*sy, cp] };
+}
+function project(p){
+  const eye = [0,1,2].map(i => cam.t[i] - basis.f[i]*cam.dist);
+  const v = [p[0]-eye[0], p[1]-eye[1], p[2]-eye[2]];
+  const dot = a => v[0]*a[0] + v[1]*a[1] + v[2]*a[2];
+  const z = dot(basis.f);
+  if (z < cam.dist*0.02) return null;
+  const k = Math.min(W, H) * 1.15 / z;
+  return [W/2 + dot(basis.r)*k, H/2 - dot(basis.u)*k, z, k];
+}
+function home(instant){
+  cam.tt = [0,0,0]; cam.tdist = trueScale ? 320 : 2000;
+  if (instant){ cam.t = cam.tt.slice(); cam.dist = cam.tdist; }
+}
+function fly(){
+  const c = BY[sel]; if (!c) return;
+  cam.tt = pos(c); cam.tdist = trueScale ? Math.max(0.8, c.distance_ly/1e6*0.8) : clamp(scaleD(c.distance_ly/1e6)*1.6, 250, 1200);
+}
+
+/* ---------- drawing ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+function resize(){
+  const r = $('stage').getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = Math.max(200, r.width); H = Math.max(200, r.height);
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR); ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+new ResizeObserver(resize).observe($('stage'));
+function text(s, x, y, col, size, align, bold){
+  ctx.font = (bold ? '700 ' : '') + (size || 10) + 'px "Space Mono",monospace';
+  ctx.fillStyle = col || '#cfe8ee'; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+function glow(x, y, r, col, alpha){
+  ctx.globalAlpha = alpha*0.22; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r*2.3, 0, 6.2832); ctx.fill();
+  ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r*0.35, 0, 6.2832); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function path(points, col, dash){
+  ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash(dash || []); ctx.beginPath();
+  let pen = false;
+  points.forEach(p => { const q = project(p); if (!q){ pen = false; return; } pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; });
+  ctx.stroke(); ctx.setLineDash([]);
+}
+const circle = fn => Array.from({ length:145 }, (_, i) => fn(i/144*6.28318));
+const RINGS = [[1,'1 MILLION LY'],[10,'10 MILLION LY'],[100,'100 MILLION LY'],[1000,'1 BILLION LY']];
+
+function drawSpace(){
+  cam.dist += (cam.tdist - cam.dist)*0.09;
+  cam.t = cam.t.map((v,i) => v + (cam.tt[i] - v)*0.09);
+  if (rotate && !ptr.down) cam.yaw += 0.0012;
+  setBasis();
+  if (showDisc){
+    RINGS.forEach(([d, label]) => {
+      const r = scaleD(d);
+      path(circle(a => [0,1,2].map(i => (EX[i]*Math.cos(a) + EY[i]*Math.sin(a))*r)), 'rgba(255,176,0,.22)');
+      const q = project(EY.map(v => v*r)), o = project([0,0,0]);
+      if (q && o && Math.hypot(q[0] - o[0], q[1] - o[1]) > 45) text(label, q[0], q[1], 'rgba(255,200,80,.75)', 9, 'center');
+    });
+  }
+  const sun = project([0,0,0]);
+  if (sun){ glow(sun[0], sun[1], 4, '#ffe680', 1); text('MILKY WAY (YOU)', sun[0] - 9, sun[1] - 10, '#ffe680', 10, 'right', true); }
+
+  const list = [];
+  shown.forEach(c => { const q = project(pos(c)); if (q) list.push({ c, x:q[0], y:q[1], z:q[2] }); });
+  list.sort((a,b) => b.z - a.z);
+  const s = list.find(o => o.c.id === sel);
+  if (s){
+    if (sun){
+      ctx.strokeStyle = '#ff4646'; ctx.setLineDash([6,5]); ctx.beginPath(); ctx.moveTo(sun[0], sun[1]); ctx.lineTo(s.x, s.y); ctx.stroke(); ctx.setLineDash([]);
+      text(dist(s.c.distance_ly), sun[0] + (s.x - sun[0])*0.5, sun[1] + (s.y - sun[1])*0.5, '#ff6a6a', 11, 'center', true);
+    }
+  }
+  list.forEach(o => {
+    const r = dotR(o.c) * (W < 600 ? 0.6 : 1) * clamp(Math.pow(cam.dist/o.z, 0.5), 0.6, 1.9);
+    glow(o.x, o.y, r, colour(o.c), 0.95); o.r = r; hits.push({ x:o.x, y:o.y, r, c:o.c });
+  });
+  drawLabels(list.slice().reverse());
+  if (s) target(s.x, s.y, s.r, s.c.name);
+  if (!trueScale) text('COMPRESSED SCALE · distance ^0.4', W/2, 46, '#00e5ff', 10, 'center');
+}
+const famous = c => /Galaxy|Magellanic|Virgo A|Centaurus A/.test(c.name) ? 1 : 0;
+function drawLabels(list){
+  if (labels === 'off') return;
+  const used = [];
+  list.slice().sort((a,b) => (famous(b.c) - famous(a.c)) || (b.c.size_ly || 0) - (a.c.size_ly || 0)).forEach(o => {
+    if (o.c.id === sel) return;
+    const x = o.x + o.r + 4, box = [x, o.y - 6, x + o.c.name.length*6.1, o.y + 6];
+    if (labels === 'smart'){
+      if (used.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+      used.push(box);
+    }
+    text(o.c.name, x, o.y, famous(o.c) ? '#fff' : '#9fb8c2', 10);
+  });
+}
+function target(x, y, r, name){
+  const p = 3*Math.sin(performance.now()/250);
+  ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r + 9 + p, 0, 6.2832); ctx.stroke(); ctx.lineWidth = 1;
+  const flip = x + r + 30 + name.length*8 > W - (W < 980 || document.querySelector('main').classList.contains('hr') ? 0 : 320);
+  text(name, flip ? x - r - 18 : x + r + 18, y - 12, '#fff', 13, flip ? 'right' : 'left', true);
+}
+
+/* ---------- sky map ---------- */
+function drawSky(){
+  const narrow = W < 980, side = narrow ? 30 : 0;
+  const pl = narrow || $('main').classList.contains('hl') ? side : 322, pr = narrow || $('main').classList.contains('hr') ? 14 : 340;
+  const w = Math.max(100, W - pl - pr), h = Math.min(H - 190, w*0.55), y0 = Math.max(56, (H - 130 - h)/2);
+  const xy = (ra, dec) => [pl + w*(((540 - ra) % 360)/360), y0 + h*(90 - dec)/180];    // RA 180 in the middle, east to the left
+  ctx.strokeStyle = 'rgba(0,229,255,.18)';
+  for (let i = 0; i <= 8; i++){ const x = pl + w*i/8; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + h); ctx.stroke(); }
+  for (let i = 0; i <= 6; i++){ const y = y0 + h*i/6; ctx.beginPath(); ctx.moveTo(pl, y); ctx.lineTo(pl + w, y); ctx.stroke(); text((90 - i*30) + '°', pl - 5, y, '#6f8794', 9, 'right'); }
+  for (let i = 0; i <= 8; i++) text(((12 - i*3 + 24) % 24) + 'h', pl + w*i/8, y0 + h + 11, '#6f8794', 9, 'center');
+  ctx.fillStyle = 'rgba(120,170,210,.5)';                              // Milky Way band
+  for (let l = 0; l < 360; l += 1.2){
+    const a = l*Math.PI/180, v = [0,1,2].map(i => EX[i]*Math.cos(a) + EY[i]*Math.sin(a));
+    const p = xy((Math.atan2(v[1], v[0])*180/Math.PI + 360) % 360, Math.asin(v[2])*180/Math.PI);
+    ctx.fillRect(p[0], p[1], 2, 2);
+  }
+  const g = xy(GC.ra, GC.dec); glow(g[0], g[1], 6, '#ffb000', .8); text('MILKY WAY CENTRE', g[0] + 9, g[1] + 12, '#ffd24a', 9);
+  const list = shown.map(c => { const p = xy(c.ra_deg, c.dec_deg), r = dotR(c)*0.75; glow(p[0], p[1], r, colour(c), .9); hits.push({ x:p[0], y:p[1], r, c }); return { c, x:p[0], y:p[1], r }; });
+  drawLabels(list);
+  const s = list.find(o => o.c.id === sel); if (s) target(s.x, s.y, s.r, s.c.name);
+}
+
+/* ---------- real sky photo (DSS2 from CDS) ---------- */
+let pzoom = 1, pkey = '';
+function showPhoto(){
+  const c = BY[sel]; if (!c || view !== 'photo') return;
+  const base = clamp((c.size_arcmin ? c.size_arcmin[0] : 3)*1.6/60, 0.05, 12);
+  const fov = clamp(base*pzoom, 0.02, 20), key = c.id + fov.toFixed(3);
+  if (key === pkey) return;
+  pkey = key;
+  const img = $('pimg'), msg = $('pmsg');
+  msg.textContent = 'LOADING SKY PHOTO…'; img.style.visibility = 'hidden';
+  img.onload = () => { msg.textContent = ''; img.style.visibility = 'visible'; };
+  img.onerror = () => { msg.textContent = 'Photo could not be loaded. Check the internet connection and try again.'; pkey = ''; };
+  img.src = 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS/P/DSS2/color&width=1200&height=900&projection=TAN&format=jpg&ra=' + c.ra_deg + '&dec=' + c.dec_deg + '&fov=' + fov.toFixed(4);
+  $('pcap').textContent = c.name.toUpperCase() + ' · WIDTH OF VIEW ' + (fov >= 1 ? fov.toFixed(1) + '°' : Math.round(fov*60) + ' arcmin') + ' · PHOTO: DSS2 / CDS';
+}
+
+function frame(){
+  ctx.clearRect(0,0,W,H); hits = [];
+  if (ALL.length){
+    if (view === 'space') drawSpace(); else if (view === 'sky') drawSky();
+    if (view !== 'photo' && !shown.length) text('No galaxies match', W/2, H/2, '#ff3b3b', 13, 'center');
+  }
+  if (saving){ saving = false; savePNG(); }
+  requestAnimationFrame(frame);
+}
+function savePNG(){
+  text('RAMESHVERSE.COM', W - 12, 16, 'rgba(255,255,255,.5)', 11, 'right');
+  const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height;
+  const g = o.getContext('2d'); g.fillStyle = '#04070b'; g.fillRect(0,0,o.width,o.height); g.drawImage(cv,0,0);
+  const a = document.createElement('a'); a.download = 'galaxies.png'; a.href = o.toDataURL(); a.click();
+}
+
+/* ---------- list + detail ---------- */
+const FILTERS = [['all','ALL', () => true], ['messier','MESSIER', c => [c.name, ...c.aliases].some(n => /^(M|Messier) \d+$|\(M ?\d+\)$|^M\d+$/.test(n))], ['local','LOCAL GROUP', c => c.group === 'Local Group'], ...Object.keys(TYPES).map(t => [t, t.toUpperCase(), c => c.type === t])];
+function metric(c){
+  const k = $('sort').value, v = c[k];
+  if (k === 'name' || k === 'distance_ly') return dist(c.distance_ly);
+  if (v == null) return '—';
+  return k === 'visual_magnitude' ? 'mag ' + v : num(v) + ' ly';
+}
+function apply(){
+  const test = FILTERS.find(f => f[0] === filter)[2], q = query.toLowerCase().replace(/\s+/g,''), k = $('sort').value, d = asc ? 1 : -1;
+  shown = ALL.filter(c => test(c) && (!q || [c.name, ...c.aliases].some(n => n.toLowerCase().replace(/\s+/g,'').includes(q))));
+  shown.sort((a,b) => k === 'name' ? d*a.name.localeCompare(b.name, undefined, { numeric:true }) : a[k] == null ? (b[k] == null ? 0 : 1) : b[k] == null ? -1 : d*(a[k] - b[k]));
+  $('list').innerHTML = shown.map(c => '<div class="item' + (c.id === sel ? ' sel' : '') + '" data-id="' + c.id + '"><i style="background:' + colour(c) + '"></i><span>' + esc(c.name) + '</span><em>' + metric(c) + '</em></div>').join('');
+  $('count').textContent = 'GALAXIES ' + shown.length + ' / ' + ALL.length;
+  $('filters').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+}
+const ABOUT = {
+  'Spiral':'A flat, rotating disc with arms winding out from a central bulge. Gas in the arms keeps making new stars.',
+  'Barred spiral':'A spiral galaxy with a straight bar of stars across its centre. The Milky Way is one of these.',
+  'Lenticular':'A disc galaxy with a bulge but no real spiral arms, and little gas left for new stars.',
+  'Elliptical':'A smooth, rounded swarm of mostly old stars. The largest galaxies known are of this kind.',
+  'Irregular':'A galaxy with no regular shape, often gas-rich or pulled about by a neighbour.',
+  'Dwarf':'A small, faint galaxy. Many of them circle larger galaxies such as ours.',
+  'Other':'An unusual or unclassified object, such as a ring galaxy, a merging system or a quasar.' };
+function briefing(c){
+  const out = [ABOUT[c.type] || ''];
+  if (c.distance_ly < 1e9) out.push('The light you see left it about <b>' + dist(c.distance_ly).replace(' ly', '') + '</b> years ago.');
+  else out.push('It is so far that the expansion of the universe matters, so its distance is only a rough figure.');
+  if (c.size_ly) out.push('It spans roughly <b>' + dist(c.size_ly) + '</b> across.');
+  if (c.group) out.push('It belongs to: ' + esc(c.group) + '.');
+  return out.join(' ');
+}
+function detail(c){
+  const kv = rows => rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('');
+  $('d-name').textContent = c.name; $('d-alias').textContent = c.aliases.join(' · ');
+  $('d-big').innerHTML = '<small>DISTANCE FROM US</small>' + dist(c.distance_ly);
+  $('d-fun').innerHTML = briefing(c);
+  const a = c.size_arcmin;
+  $('d-phys').innerHTML = kv([['Type', c.type], ['Shape code', c.morphology ? esc(c.morphology) : '—'], ['Size across', c.size_ly ? dist(c.size_ly) : '—'],
+    ['Size in our sky', a ? a[0] + (a[1] ? ' × ' + a[1] : '') + ' arcmin' : '—'], ['Visual magnitude', c.visual_magnitude ?? '—']]);
+  $('d-loc').innerHTML = kv([['Group', c.group ? esc(c.group) : '—'],
+    ['RA', c.ra_deg.toFixed(3) + '°'], ['Dec', c.dec_deg.toFixed(3) + '°'], ['Distance source', esc(c.distance_source)]]);
+}
+function select(id){
+  if (!BY[id]) return;
+  sel = id; detail(BY[id]);
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('sel', e.dataset.id === id));
+  const e = $('list').querySelector('.sel'); if (e) $('list').scrollTop = e.offsetTop - $('list').offsetTop - $('list').clientHeight/2;
+  pzoom = 1; showPhoto();
+  history.replaceState(null, '', '#c=' + id + '&v=' + view);
+}
+function setView(v){
+  view = v; $('tip').style.display = 'none';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.g3d').forEach(e => e.style.display = v === 'space' ? '' : 'none');
+  document.querySelector('.gph').style.display = v === 'photo' ? '' : 'none';
+  $('photo').style.display = v === 'photo' ? 'flex' : 'none';
+  $('save').style.display = v === 'photo' ? 'none' : '';
+  showPhoto();
+  $('gLabels').style.display = v === 'photo' ? 'none' : '';
+  $('legend').innerHTML = v === 'photo' ? '' : Object.entries(TYPES).map(t => '<b style="color:' + t[1] + '">' + t[0].toUpperCase() + '</b>').join('');
+  if (sel) history.replaceState(null, '', '#c=' + sel + '&v=' + v);
+}
+function setScale(t){ trueScale = t; $('scTrue').classList.toggle('on', t); $('scComp').classList.toggle('on', !t); home(); }
+
+/* ---------- controls ---------- */
+const ptr = { down:false, moved:false, x:0, y:0 };
+const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const nearest = (x, y) => { let best = null, bd = 1e9; hits.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < Math.max(h.r + 5, 9) && d < bd){ best = h; bd = d; } }); return best; };
+const fingers = new Map(); let pinch = 0;
+function zoom(f){ if (view === 'space') cam.tdist = clamp(cam.tdist/f, 0.3, 30000);  }
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, at(e)); [ptr.x, ptr.y] = at(e); ptr.down = true; ptr.moved = fingers.size > 1; pinch = 0; });
+cv.addEventListener('pointermove', e => {
+  const [x,y] = at(e);
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [x,y]);
+  if (fingers.size === 2){ const [a,b] = [...fingers.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (pinch) zoom(d/pinch); pinch = d; return; }
+  if (ptr.down){
+    if (Math.abs(x - ptr.x) + Math.abs(y - ptr.y) > 2) ptr.moved = true;
+    if (view === 'space'){ cam.yaw -= (x - ptr.x)*0.006; cam.pitch = clamp(cam.pitch + (y - ptr.y)*0.006, -1.5, 1.5); }
+    ptr.x = x; ptr.y = y;
+  }
+  const h = !ptr.down && nearest(x,y), tip = $('tip');
+  cv.style.cursor = h ? 'pointer' : 'grab';
+  if (h){ tip.style.display = 'block'; tip.style.left = Math.min(x + 14, W - 200) + 'px'; tip.style.top = (y + 14) + 'px'; tip.innerHTML = '<b>' + esc(h.c.name) + '</b><br>' + dist(h.c.distance_ly); }
+  else tip.style.display = 'none';
+});
+function release(e){
+  if (e.type === 'pointerup' && ptr.down && !ptr.moved){ const h = nearest(...at(e)); if (h) select(h.c.id); }
+  fingers.delete(e.pointerId); pinch = 0; ptr.down = fingers.size > 0;
+}
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+cv.addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY*0.0016)); }, { passive:false });
+cv.addEventListener('dblclick', e => { const h = nearest(...at(e)); if (h && view === 'space'){ select(h.c.id); fly(); } });
+
+$('list').onclick = e => { const i = e.target.closest('.item'); if (i){ select(i.dataset.id); if (view === 'space') fly(); } };
+$('q').oninput = e => { query = e.target.value; apply(); };
+$('sort').onchange = apply;
+$('dir').onclick = () => { asc = !asc; $('dir').textContent = asc ? '↑ ASC' : '↓ DESC'; apply(); };
+$('filters').innerHTML = FILTERS.map(f => '<button data-f="' + f[0] + '">' + f[1] + '</button>').join('');
+$('filters').onclick = e => { if (e.target.dataset.f){ filter = e.target.dataset.f; apply(); } };
+$('tabs').onclick = e => { if (e.target.dataset.v) setView(e.target.dataset.v); };
+$('gLabels').onclick = e => { if (!e.target.dataset.l) return; labels = e.target.dataset.l; $('gLabels').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.l === labels)); };
+$('gLabels').querySelector('[data-l=smart]').classList.add('on');
+$('scTrue').onclick = () => setScale(true); $('scComp').onclick = () => setScale(false);
+$('scComp').classList.add('on'); $('discBtn').classList.add('on'); $('rot').classList.add('on');
+$('discBtn').onclick = () => { showDisc = !showDisc; $('discBtn').classList.toggle('on', showDisc); };
+$('rot').onclick = () => { rotate = !rotate; $('rot').classList.toggle('on', rotate); };
+$('zIn').onclick = () => { pzoom = clamp(pzoom/1.5, 0.15, 8); showPhoto(); };
+$('zOut').onclick = () => { pzoom = clamp(pzoom*1.5, 0.15, 8); showPhoto(); };
+$('zFit').onclick = () => { pzoom = 1; showPhoto(); };
+$('home').onclick = () => home(); $('fly').onclick = fly;
+const main = document.querySelector('main'); main.id = 'main';
+$('pL').onclick = () => { $('pL').textContent = main.classList.toggle('hl') ? 'SHOW LEFT' : 'HIDE LEFT'; };
+$('pR').onclick = () => { $('pR').textContent = main.classList.toggle('hr') ? 'SHOW RIGHT' : 'HIDE RIGHT'; };
+$('save').onclick = () => { saving = true; };
+$('share').onclick = () => { navigator.clipboard.writeText(location.href).then(() => { $('share').textContent = 'COPIED'; setTimeout(() => $('share').textContent = 'SHARE', 1500); }).catch(() => prompt('Copy this link:', location.href)); };
+$('credits').onclick = () => { $('credbox').style.display = 'flex'; };
+$('credx').onclick = () => { $('credbox').style.display = 'none'; };
+$('back').onclick = () => { $('leave').style.display = 'flex'; };
+$('stay').onclick = () => { $('leave').style.display = 'none'; };
+$('go').onclick = () => { location.href = '/'; };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ $('leave').style.display = $('credbox').style.display = 'none'; return; }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if ('123'.includes(e.key)) setView(['space','sky','photo'][e.key - 1]);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    const i = shown.findIndex(c => c.id === sel), n = shown[clamp(i + (e.key === 'ArrowDown' ? 1 : -1), 0, shown.length - 1)];
+    if (n){ select(n.id); if (view === 'space') fly(); } e.preventDefault();
+  }
+});
+
+/* ---------- load ---------- */
+function load(obj){
+  ALL = obj.galaxies; BY = {}; ALL.forEach(c => BY[c.id] = c);
+  $('msg').style.display = 'none';
+  const h = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+  apply(); setView(['space','sky','photo'].includes(h.v) ? h.v : 'space'); home(true);
+  select(BY[h.c] ? h.c : BY['andromeda-galaxy'] ? 'andromeda-galaxy' : ALL[0].id);
+}
+resize();
+fetch(DATA_URL).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(load).catch(err => {
+  $('msg').style.display = 'flex';
+  $('msg').firstElementChild.innerHTML = '<h2>DATA FILE NOT LOADED</h2>Could not read <b>' + DATA_URL + '</b> (' + esc(err.message) + '). Keep it in the same folder as this page.<br><br>Or choose it by hand: <input type="file" id="pick" accept=".json">';
+  $('pick').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => load(JSON.parse(t))).catch(() => alert('Not a valid data file')); };
+});
+requestAnimationFrame(frame);
+</script>
+
+<script src="/libraries/config.js"></script>
+<script src="/libraries/view-counter.js"></script>
+<script src="/tools-data.js"></script>
+<script src="/libraries/watermark-center.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "aa7dc56982544317888a1a6701eb38c5", "spa": false}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
